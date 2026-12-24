@@ -433,7 +433,7 @@ export function TastePage() {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleRebuild()}
-                  className="u-btn-secondary min-h-10 px-2.5 text-xs"
+                  className="u-btn-secondary px-2.5 text-xs"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t.taste.rebuildBtn}</span>
@@ -442,7 +442,7 @@ export function TastePage() {
                   type="button"
                   disabled={busy || focusedProfile.learned.length === 0}
                   onClick={() => void handleResetLearned()}
-                  className="u-btn-secondary min-h-10 px-2.5 text-xs"
+                  className="u-btn-secondary px-2.5 text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t.taste.resetBtn}</span>
@@ -489,7 +489,7 @@ export function TastePage() {
                               setOverrideTarget(item);
                               setOverrideWeight(item.weight);
                             }}
-                            className="u-btn-secondary min-h-9 px-2 text-[11px]"
+                            className="u-btn-secondary px-2 text-[11px]"
                           >
                             {t.taste.overrideBtn}
                           </button>
@@ -523,7 +523,7 @@ export function TastePage() {
           <button
             type="button"
             onClick={() => setWeightDraft(DEFAULT_WEIGHTS)}
-            className="u-btn-secondary min-h-9 px-2.5 text-[11px]"
+            className="u-btn-secondary px-2.5 text-[11px]"
           >
             {t.taste.weightsReset}
           </button>
@@ -628,7 +628,7 @@ export function TastePage() {
               type="number"
               min={0.05}
               step={0.05}
-              className="u-input min-h-10 text-xs tabular-nums"
+              className="u-input text-xs tabular-nums"
               value={dailyCap}
               onChange={(e) => setDailyCap(e.target.value)}
             />
@@ -642,7 +642,7 @@ export function TastePage() {
               type="number"
               min={0.5}
               step={0.5}
-              className="u-input min-h-10 text-xs tabular-nums"
+              className="u-input text-xs tabular-nums"
               value={monthlyCap}
               onChange={(e) => setMonthlyCap(e.target.value)}
             />

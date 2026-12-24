@@ -339,7 +339,7 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
                     key={a.code}
                     type="button"
                     onClick={() => toggleItem('allergies', a.code)}
-                    className="u-chip min-h-10 px-2.5 py-1 text-xs"
+                    className="u-chip px-2.5 py-1 text-xs"
                     data-active={active}
                   >
                     {a.labelEn}
@@ -368,7 +368,7 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
                     key={rule.code}
                     type="button"
                     onClick={() => toggleItem('dietaryRestrictions', rule.code)}
-                    className="u-chip min-h-10 px-2.5 py-1 text-xs"
+                    className="u-chip px-2.5 py-1 text-xs"
                     data-active={active}
                   >
                     {rule.labelEn}

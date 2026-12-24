@@ -21,6 +21,7 @@ worker-configuration.d.ts.bak
 # Testing & coverage
 coverage/
 test-results/
+playwright-report/
 
 # OS / Editor
 .DS_Store

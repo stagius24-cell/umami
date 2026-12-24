@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
@@ -11,6 +11,10 @@ export function AuthScreen() {
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    document.title = `${mode === 'login' ? t.auth.signIn : t.auth.createAccount} — ${t.brand}`;
+  }, [mode, t.auth.createAccount, t.auth.signIn, t.brand]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +35,7 @@ export function AuthScreen() {
   };
 
   return (
-    <div
+    <main
       className="flex min-h-dvh items-center justify-center px-4 py-8"
       style={{ backgroundColor: 'var(--canvas)', color: 'var(--ink)' }}
     >
@@ -151,6 +155,6 @@ export function AuthScreen() {
           <span>{t.auth.privacyNote}</span>
         </p>
       </div>
-    </div>
+    </main>
   );
 }

@@ -280,7 +280,7 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
                       key={code}
                       type="button"
                       onClick={() => toggleTag(code)}
-                      className="u-chip min-h-10 px-2.5 py-1 text-xs"
+                      className="u-chip px-2.5 py-1 text-xs"
                       data-active={active}
                     >
                       {t.tags[code]}

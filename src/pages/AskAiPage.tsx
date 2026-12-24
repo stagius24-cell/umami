@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { MessageCircle, Send, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
@@ -26,6 +26,7 @@ export function AskAiPage() {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
+  const lastCompositionEndRef = useRef(0);
 
   const selectedProfiles = useMemo(
     () => profiles.filter((p) => selectedProfileIds.includes(p.id)),
@@ -132,7 +133,7 @@ export function AskAiPage() {
           <button
             type="button"
             onClick={() => setActiveTab('scan')}
-            className="ml-auto inline-flex min-h-9 items-center gap-1 font-semibold underline underline-offset-2"
+            className="ml-auto inline-flex min-h-11 items-center gap-1 px-2 font-semibold underline underline-offset-2"
             style={{ color: 'var(--primary)' }}
           >
             <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
@@ -222,7 +223,17 @@ export function AskAiPage() {
           placeholder={t.ask.placeholder}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          onCompositionEnd={() => {
+            lastCompositionEndRef.current = Date.now();
+          }}
           onKeyDown={(e) => {
+            if (
+              e.nativeEvent.isComposing ||
+              e.keyCode === 229 ||
+              Date.now() - lastCompositionEndRef.current < 50
+            ) {
+              return;
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               void sendQuestion(question);

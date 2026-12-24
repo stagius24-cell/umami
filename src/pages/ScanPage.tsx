@@ -555,7 +555,7 @@ export function ScanPage() {
 
         {/* Action row (all >= 44px touch targets) */}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary flex-1 text-xs">
+          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary flex-1 whitespace-nowrap px-3 text-xs">
             <Languages className="h-4 w-4" aria-hidden="true" />
             <span>{t.scan.waiterBtn}</span>
           </button>
@@ -683,7 +683,7 @@ export function ScanPage() {
           <button
             type="button"
             onClick={() => setQuality('standard')}
-            className="u-chip min-h-10 text-xs"
+            className="u-chip text-xs"
             data-active={quality === 'standard'}
           >
             {t.scan.qualityStandard}
@@ -691,7 +691,7 @@ export function ScanPage() {
           <button
             type="button"
             onClick={() => setQuality('dense')}
-            className="u-chip min-h-10 text-xs"
+            className="u-chip text-xs"
             data-active={quality === 'dense'}
           >
             {t.scan.qualityDense}
@@ -719,7 +719,7 @@ export function ScanPage() {
                       type="button"
                       onClick={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
                       aria-label={`Remove page ${idx + 1}`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full"
                     >
                       <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} aria-hidden="true" />
                     </button>
@@ -820,7 +820,7 @@ export function ScanPage() {
               <button
                 type="button"
                 onClick={() => setBranchModalOpen(true)}
-                className="u-btn-secondary min-h-10 px-3 text-xs"
+                className="u-btn-secondary px-3 text-xs"
               >
                 {activeRestaurant ? t.modals.changeBranch : t.modals.identifyBranch}
               </button>
@@ -837,7 +837,7 @@ export function ScanPage() {
                     )
                   }
                   disabled={researchLoading}
-                  className="u-btn-secondary min-h-10 text-xs"
+                  className="u-btn-secondary text-xs"
                 >
                   <Search className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{researchLoading ? t.scan.researching : t.scan.researchBtn}</span>
@@ -846,7 +846,7 @@ export function ScanPage() {
                   <button
                     type="button"
                     onClick={() => setShowCitations((v) => !v)}
-                    className="u-btn-secondary min-h-10 text-xs"
+                    className="u-btn-secondary text-xs"
                   >
                     <span>{showCitations ? t.modals.hideSources : `${t.modals.sourcesLabel} (${activeResearch.sources.length})`}</span>
                   </button>
@@ -857,7 +857,7 @@ export function ScanPage() {
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="u-btn-secondary min-h-10 text-xs"
+                    className="u-btn-secondary text-xs"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -903,7 +903,7 @@ export function ScanPage() {
                     key={p.id}
                     type="button"
                     onClick={() => toggleProfileSelection(p.id)}
-                    className="u-chip min-h-10 text-xs"
+                    className="u-chip text-xs"
                     data-active={selectedProfileIds.includes(p.id)}
                   >
                     {p.name} ({p.role})
@@ -920,7 +920,7 @@ export function ScanPage() {
                 key={m}
                 type="button"
                 onClick={() => setRankingMode(m)}
-                className="u-chip min-h-10 text-xs"
+                className="u-chip text-xs"
                 data-active={rankingMode === m}
               >
                 {t.modes[m]}
@@ -1084,14 +1084,14 @@ export function ScanPage() {
                   onChange={(e) => setMenuQuery(e.target.value)}
                   placeholder={t.scan.searchMenu}
                   aria-label={t.scan.searchMenu}
-                  className="u-input pl-9 pr-9"
+                  className="u-input pl-9 pr-12"
                 />
                 {menuQuery && (
                   <button
                     type="button"
                     onClick={() => setMenuQuery('')}
                     aria-label="Clear search"
-                    className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full"
+                    className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1104,7 +1104,7 @@ export function ScanPage() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className="u-chip min-h-10 text-xs"
+                  className="u-chip text-xs"
                   data-active={selectedCategory === cat}
                 >
                   {cat === 'all' ? t.scan.allCategories : cat}
@@ -1153,7 +1153,7 @@ export function ScanPage() {
                 key={tabId}
                 type="button"
                 onClick={() => setBranchTab(tabId)}
-                className="u-chip min-h-10 px-2 text-xs"
+                className="u-chip px-2 text-xs"
                 data-active={branchTab === tabId}
               >
                 {t.scan.tabs[tabId]}
@@ -1223,7 +1223,7 @@ export function ScanPage() {
                 <form
                   onSubmit={confirmManualBranch}
                   className="space-y-2.5 rounded-xl border p-3"
-                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)' }}
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--muted)' }}
                 >
                   <p className="text-xs font-semibold">
                     {parsedMapMeta.provider === 'naver_map' ? 'Naver Map' : 'KakaoMap'}
@@ -1277,7 +1277,7 @@ export function ScanPage() {
               {storefrontDetected && (
                 <div
                   className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)' }}
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--muted)' }}
                 >
                   <p className="text-xs">
                     <strong>{storefrontDetected.nativeName || storefrontDetected.name}</strong>

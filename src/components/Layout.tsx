@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   BookOpen,
   Compass,
@@ -46,8 +46,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { id: 'taste', label: t.nav.taste, icon: UserRound },
   ];
 
+  const activeNavLabel = navItems.find((item) => item.id === activeTab)?.label ?? t.nav.scan;
+
+  useEffect(() => {
+    document.title = `${activeNavLabel} — ${t.brand}`;
+  }, [activeNavLabel, t.brand]);
+
   return (
     <div className="min-h-dvh" style={{ backgroundColor: 'var(--canvas)', color: 'var(--ink)' }}>
+      <a href="#main-content" className="u-skip-link">
+        {t.layout.skipToContent}
+      </a>
       <div
         className="mx-auto flex min-h-dvh w-full max-w-xl flex-col border-x"
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}
@@ -62,7 +71,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setActiveTab('scan')}
-            className="flex min-h-11 items-center gap-2.5 text-left"
+            className="flex min-h-11 min-w-0 items-center gap-2.5 text-left"
           >
             <span
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-serif-display text-lg font-bold"
@@ -71,15 +80,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               旨
             </span>
-            <span className="flex flex-col leading-tight">
+            <span className="flex min-w-0 flex-col leading-tight">
               <span className="font-serif-display text-lg font-semibold tracking-tight">{t.brand}</span>
-              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              <span className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {t.tagline}
               </span>
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {(!isOnline || pendingSyncCount > 0) && (
               <button
                 type="button"
@@ -121,7 +130,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pb-28 pt-4 focus:outline-none">
+          {children}
+        </main>
 
         {toast && (
           <div
@@ -140,7 +151,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <nav
           aria-label={t.layout.primaryNav}
-          className="fixed bottom-0 left-1/2 z-30 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+          className="fixed bottom-0 left-1/2 z-30 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md"
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'color-mix(in oklab, var(--surface) 95%, transparent)',

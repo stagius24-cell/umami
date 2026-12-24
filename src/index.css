@@ -58,7 +58,7 @@
   --danger-bg: var(--umami-danger-bg-light);
 
   --font-serif: "Shippori Mincho", "Noto Serif JP", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", "Noto Sans KR", system-ui, -apple-system, sans-serif;
 
   scrollbar-color: var(--border-strong) transparent;
   accent-color: var(--primary);
@@ -116,19 +116,39 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
+html {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 html,
 body {
   background-color: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
 }
 
 /* Subtle washi paper surface grain without heavy gradients */
 body {
+  overflow-wrap: break-word;
   background-image: radial-gradient(color-mix(in oklab, var(--ink) 3.5%, transparent) 0.5px, transparent 0.5px);
   background-size: 18px 18px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
 }
 
 .font-serif-display {
@@ -140,37 +160,204 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Semantic surface classes */
-.u-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+@layer components {
+  /* Semantic surface classes */
+  .u-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .u-card-elevated {
+    background-color: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .u-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.625rem 0.75rem;
+    font-family: inherit;
+    font-size: max(1rem, 1em);
+    line-height: 1.4;
+    color: var(--ink);
+    background-color: var(--elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+  }
+
+  .u-input::placeholder {
+    color: var(--ink-muted);
+    opacity: 0.85;
+  }
+
+  .u-input:user-invalid {
+    border-color: var(--danger);
+  }
+
+  .u-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1rem;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--primary-ink);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: opacity 150ms ease, transform 120ms ease;
+  }
+
+  .u-btn-primary:hover:not(:disabled) {
+    opacity: 0.92;
+  }
+
+  .u-btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .u-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .u-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+    border-radius: 10px;
+    background-color: var(--elevated);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    transition: background-color 150ms ease;
+  }
+
+  .u-btn-secondary:hover:not(:disabled) {
+    background-color: var(--muted);
+  }
+
+  .u-btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .u-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0.4rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface);
+    color: var(--ink);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .u-chip[data-active="true"] {
+    background-color: var(--primary);
+    color: var(--primary-ink);
+    border-color: var(--primary);
+  }
+
+  /* Native <dialog> modal rules (Modern Web Guidance) */
+  dialog.u-dialog {
+    margin: auto;
+    width: min(calc(100vw - 1.5rem), 34rem);
+    max-height: min(90dvh, 48rem);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 20px 48px rgb(0 0 0 / 0.24);
+  }
+
+  dialog.u-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(18 22 20 / 0.56);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Waiter card uses high contrast inside modal for staff readability */
+  .u-waiter-sheet {
+    background-color: #fffef9;
+    color: #161816;
+    border: 2px solid #1f392c;
+  }
+
+  .u-waiter-allergy {
+    background-color: #fef1f1;
+    color: #7d191a;
+    border: 2px solid #9e2a2b;
+  }
+
+  /* Hide scrollbars cleanly inside horizontal pill strips */
+  .u-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .u-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Skip link: hidden offscreen until keyboard focus */
+  .u-skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 60;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    background-color: var(--primary);
+    color: var(--primary-ink);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+    text-decoration: none;
+  }
+
+  .u-skip-link:not(:focus-visible):not(:active) {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 
-.u-card-elevated {
-  background-color: var(--elevated);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.u-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.625rem 0.75rem;
-  font-family: inherit;
-  font-size: max(1rem, 1em);
-  line-height: 1.4;
-  color: var(--ink);
-  background-color: var(--elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-}
-
-.u-input::placeholder {
-  color: var(--ink-muted);
-  opacity: 0.85;
-}
-
+/* Keep focus outlines unlayered so they always win */
 .u-input:focus-visible,
 button:focus-visible,
 a:focus-visible,
@@ -182,137 +369,11 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-.u-input:user-invalid {
-  border-color: var(--danger);
-}
-
-.u-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  padding: 0.625rem 1rem;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  border-radius: 10px;
-  background-color: var(--primary);
-  color: var(--primary-ink);
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: opacity 150ms ease, transform 120ms ease;
-}
-
-.u-btn-primary:hover:not(:disabled) {
-  opacity: 0.92;
-}
-
-.u-btn-primary:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.u-btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.u-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.55rem 0.9rem;
-  font-weight: 600;
-  font-size: 0.875rem;
-  border-radius: 10px;
-  background-color: var(--elevated);
-  color: var(--ink);
-  border: 1px solid var(--border-strong);
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.u-btn-secondary:hover:not(:disabled) {
-  background-color: var(--muted);
-}
-
-.u-btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.u-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0.4rem 0.85rem;
-  border-radius: 9999px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  border: 1px solid var(--border-strong);
-  background-color: var(--surface);
-  color: var(--ink);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.u-chip[data-active="true"] {
-  background-color: var(--primary);
-  color: var(--primary-ink);
-  border-color: var(--primary);
-}
-
-/* Native <dialog> modal rules (Modern Web Guidance) */
-dialog.u-dialog {
-  margin: auto;
-  width: min(calc(100vw - 1.5rem), 34rem);
-  max-height: min(90dvh, 48rem);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background-color: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 20px 48px rgb(0 0 0 / 0.24);
-}
-
-dialog.u-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: rgb(18 22 20 / 0.56);
-  backdrop-filter: blur(2px);
-}
-
-/* Waiter card uses high contrast inside modal for staff readability */
-.u-waiter-sheet {
-  background-color: #fffef9;
-  color: #161816;
-  border: 2px solid #1f392c;
-}
-
-.u-waiter-allergy {
-  background-color: #fef1f1;
-  color: #7d191a;
-  border: 2px solid #9e2a2b;
-}
-
-/* Hide scrollbars cleanly inside horizontal pill strips */
-.u-no-scrollbar {
-  scrollbar-width: none;
-}
-.u-no-scrollbar::-webkit-scrollbar {
-  display: none;
+/* Prevent iOS Safari auto-zoom on touch inputs even with text-xs */
+@media (pointer: coarse) {
+  .u-input {
+    font-size: max(1rem, 1em);
+  }
 }
 
 /* Windows High Contrast / Forced Colors fallback */
@@ -328,7 +389,8 @@ dialog::backdrop {
     color: CanvasText;
   }
   .u-btn-primary,
-  .u-chip[data-active="true"] {
+  .u-chip[data-active="true"],
+  .u-skip-link:focus-visible {
     background-color: Highlight;
     color: HighlightText;
     border: 1px solid Highlight;

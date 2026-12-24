@@ -81,7 +81,7 @@ export function WaiterCardModal({
               key={opt.code}
               type="button"
               onClick={() => setSelectedLang(opt.code)}
-              className="u-chip min-h-10 px-3 text-xs"
+              className="u-chip px-3 text-xs"
               data-active={selectedLang === opt.code}
             >
               {opt.label}

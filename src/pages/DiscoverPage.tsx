@@ -452,7 +452,7 @@ export function DiscoverPage() {
                   key={clusterId}
                   type="button"
                   onClick={() => setWalkFilter(clusterId)}
-                  className="u-chip min-h-10 shrink-0 text-xs"
+                  className="u-chip shrink-0 text-xs"
                   data-active={walkFilter === clusterId}
                 >
                   {t.discover.walkClusters[clusterId]} ({clusterCounts[clusterId]})

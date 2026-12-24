@@ -74,9 +74,9 @@ export function ModalDialog({
     >
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
         <div className="min-w-0">
-          <h1 id={titleId} className="font-serif-display text-lg font-semibold leading-snug">
+          <h2 id={titleId} className="font-serif-display text-lg font-semibold leading-snug">
             {title}
-          </h1>
+          </h2>
           {subtitle && (
             <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
               {subtitle}

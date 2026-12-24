@@ -158,7 +158,7 @@ export function DiaryPage() {
             type="button"
             disabled={!isOnline || syncing}
             onClick={() => void handleSync()}
-            className="u-btn-secondary min-h-10 px-3 text-xs"
+            className="u-btn-secondary px-3 text-xs"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{t.diary.syncNow}</span>
@@ -418,7 +418,7 @@ export function DiaryPage() {
                         <button
                           type="button"
                           onClick={() => openEdit(entry)}
-                          className="u-btn-secondary min-h-10 px-3 text-xs"
+                          className="u-btn-secondary px-3 text-xs"
                         >
                           <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
@@ -427,7 +427,7 @@ export function DiaryPage() {
                           type="button"
                           disabled={busyDeleteId === entry.id}
                           onClick={() => void handleDelete(entry)}
-                          className="u-btn-secondary min-h-10 px-3 text-xs"
+                          className="u-btn-secondary px-3 text-xs"
                           style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
