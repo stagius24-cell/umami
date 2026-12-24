@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="40" fill="#284638"/>
+  <circle cx="96" cy="96" r="62" fill="none" stroke="#DCE5DC" stroke-width="4" opacity="0.5"/>
+  <text x="96" y="114" text-anchor="middle" font-family="serif" font-size="68" fill="#F7F4EE">旨</text>
+  <circle cx="140" cy="54" r="9" fill="#B5583B"/>
+</svg>
