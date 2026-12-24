@@ -50,14 +50,17 @@
 ## Remote Infrastructure Status
 - **GitHub:** `main` pushed to `origin` (`https://github.com/stagius24-cell/umami.git`).
 - **Live URL:** `https://umami-food-companion.stagius24.workers.dev` (Worker `umami-food-companion`, `has_assets: true`, `compatibility_date: "2026-12-24"`).
-- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds).
+- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds). Latest verified build: `022535b7-9f0c-4790-a015-089d7f203ba7` (`6af4d1c`, version `4ef57961-8868-4999-9d7c-ee66b71c0123`, `success`).
 - **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`, `0002_external_map_links.sql`; all 12 Umami tables, additive external map columns/index, and `d1_migrations` verified).
 - **Cloudflare R2:** `umami-media` created (`Standard`, `ENAM`, public `r2.dev` domain disabled — private).
 - **Worker Secrets & Vars:** `SESSION_SECRET` generated and bound as `secret_text`; `APP_ENV: "production"` in `wrangler.jsonc`.
 - **Live Production Verification (`https://umami-food-companion.stagius24.workers.dev`):**
-  - `GET /` → `200` (contains `Umami`); `GET /manifest.webmanifest` → `200`.
+  - `GET /` → `200` with CSP, HSTS (`max-age=31536000; includeSubDomains`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`.
+  - `GET /icons/icon-180.png` (`9,950B`), `icon-192.png` (`15,845B`), `icon-512.png` (`41,588B`), `icon-maskable-512.png` (`25,950B`) → all `200 image/png`.
+  - `GET /sw.js` → `200`, `cache-control: no-cache, no-store, must-revalidate`, contains `umami-shell-v2`.
   - `GET /api/health` → `200` (`{ ok: true, env: "production", providers: { geminiConfigured: false, placesConfigured: false } }`).
-  - Smoke E2E: `POST /api/auth/register` (`201`) → `GET /api/auth/me` & `/api/profiles` (`200`) → `POST /api/menus/dev-fixture` (`201`) → `POST /api/recommendations/rank` (`200`, Top 3) → `POST /api/ask` (`503 provider_not_configured`) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
+  - `POST /api/auth/login` with cross-origin `Origin: https://evil.example` → `403 csrf_origin_mismatch`.
+  - South Korea (`KR`) smoke E2E: `POST /api/auth/register` (`201`) → `POST /api/restaurants/parse-maps-url` (Naver Map `명동교자`, `200`, `provider: "naver_map"`, `countryHint: "KR"`, `externalPlaceId: "naver:11679371"`) → `POST /api/restaurants` without `googlePlaceId` (`201`) → `POST /api/restaurants/:id/research` (`503 provider_not_configured` for `GEMINI_API_KEY`, skipping Google Places) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
 
 ## Open Decisions / External Setup Required
 1. **API credentials & Worker secrets**: Add `GEMINI_API_KEY` and `GOOGLE_PLACES_API_KEY` to `umami-food-companion` (`SESSION_SECRET` is already set; live AI/Places routes currently return honest `503 provider_not_configured`).
