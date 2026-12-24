@@ -121,6 +121,13 @@ menuRoutes.post('/scan', async (c) => {
 
   const { images, targetLanguage, restaurantId, forceRescan, highAccuracy } = parsed.data;
 
+  if (restaurantId) {
+    const ownsRest = await c.env.DB.prepare('SELECT id FROM restaurants WHERE id = ? AND user_id = ?')
+      .bind(restaurantId, user.id)
+      .first();
+    if (!ownsRest) return c.json({ error: 'Restaurant not found' }, 404);
+  }
+
   const validatedImages: Array<{
     bytes: Uint8Array;
     base64: string;
@@ -225,6 +232,23 @@ menuRoutes.post('/scan', async (c) => {
     ),
   ];
 
+  let defaultCuisine = 'japanese';
+  if (restaurantId) {
+    const rMeta = await c.env.DB.prepare('SELECT primary_cuisine, country_code FROM restaurants WHERE id = ? AND user_id = ?')
+      .bind(restaurantId, user.id)
+      .first<{ primary_cuisine: string | null; country_code: string | null }>();
+    if (rMeta?.primary_cuisine) defaultCuisine = rMeta.primary_cuisine;
+    else if (rMeta?.country_code === 'KR') defaultCuisine = 'korean';
+    else if (rMeta?.country_code === 'VN') defaultCuisine = 'vietnamese';
+    else if (rMeta?.country_code === 'TH') defaultCuisine = 'thai';
+  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('ko')) {
+    defaultCuisine = 'korean';
+  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('vi')) {
+    defaultCuisine = 'vietnamese';
+  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('th')) {
+    defaultCuisine = 'thai';
+  }
+
   for (const dish of extraction.data.dishes) {
     const dishId = crypto.randomUUID();
     const canonical = resolveCanonicalDish(dish.originalName, dish.translatedName);
@@ -256,7 +280,7 @@ menuRoutes.post('/scan', async (c) => {
         createdAt: now,
         updatedAt: now,
       },
-      'japanese',
+      defaultCuisine,
     );
 
     stmts.push(

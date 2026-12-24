@@ -1,13 +1,45 @@
 import { findMatchingAllergenDefinition } from './allergens';
+import { detectLanguageFromScript } from './mapLinks';
 
 export interface WaiterPhraseSet {
   languageName: string;
   greeting: string;
   orderLead: string;
   quantityLabel: (qty: number) => string;
-  noAllergenLine: (itemsJa: string[]) => string;
+  noAllergenLine: (items: string[]) => string;
   confirmBrothLine: string;
   thankYou: string;
+}
+
+export function resolveWaiterLanguage(opts: {
+  menuLanguage?: string | null;
+  dishOriginalName?: string | null;
+  countryCode?: string | null;
+}): string {
+  const rawMenuLang = (opts.menuLanguage ?? '').toLowerCase().slice(0, 2);
+  if (rawMenuLang === 'ja' || rawMenuLang === 'ko' || rawMenuLang === 'vi' || rawMenuLang === 'fr' || rawMenuLang === 'es' || rawMenuLang === 'th') {
+    return rawMenuLang;
+  }
+
+  const fromScript = detectLanguageFromScript(opts.dishOriginalName);
+  if (fromScript) return fromScript;
+
+  const country = (opts.countryCode ?? '').toUpperCase();
+  const countryMap: Record<string, string> = {
+    KR: 'ko',
+    JP: 'ja',
+    VN: 'vi',
+    TH: 'th',
+    FR: 'fr',
+    ES: 'es',
+    US: 'en',
+    GB: 'en',
+    AU: 'en',
+    CA: 'en',
+  };
+  if (country in countryMap) return countryMap[country]!;
+
+  return 'ja';
 }
 
 export function buildWaiterPhrases(languageCode: string | null | undefined): WaiterPhraseSet {
@@ -40,11 +72,12 @@ export function buildWaiterPhrases(languageCode: string | null | undefined): Wai
   if (lang === 'ko') {
     return {
       languageName: 'Korean',
-      greeting: '안녕하세요! 이것을 주문하고 싶습니다:',
-      orderLead: '주문 메뉴:',
-      quantityLabel: (qty) => `${qty}개`,
-      noAllergenLine: (items) => `다음 재료는 알레르기/제한 때문에 먹을 수 없습니다: ${items.join(', ')}. 확인 부탁드립니다.`,
-      confirmBrothLine: '육수나 소스에 이 재료가 들어가나요?',
+      greeting: '안녕하세요! 이 메뉴로 주문하고 싶습니다.',
+      orderLead: '주문할 메뉴:',
+      quantityLabel: (qty) => `${qty}개 주세요`,
+      noAllergenLine: (items) =>
+        `알레르기/제한으로 다음 재료를 먹을 수 없습니다: ${items.join(', ')}. 조리 전에 확인 부탁드립니다.`,
+      confirmBrothLine: '육수나 양념·소스에 이 재료가 들어가나요?',
       thankYou: '감사합니다!',
     };
   }
@@ -107,6 +140,7 @@ export function translateRestrictionForWaiter(
   const lang = (languageCode ?? 'ja').toLowerCase().slice(0, 2);
   if (!def) return restriction;
   if (lang === 'ja') return `${def.labelJa} (${def.labelEn})`;
+  if (lang === 'ko') return `${def.labelKo} (${def.labelEn})`;
   if (lang === 'vi') return `${def.labelVi} (${def.labelEn})`;
   return def.labelEn;
 }

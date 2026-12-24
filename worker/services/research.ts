@@ -5,6 +5,40 @@ import { runGroundedRestaurantResearch, ProviderNotConfiguredError } from './gem
 import { wrapUntrustedData } from '../middleware/security';
 import { deduplicateClaims } from '../../shared/engine/evidence';
 
+export const COUNTRY_SEARCH_TEMPLATES: Record<
+  string,
+  { language: string; suffixTemplates: string[] }
+> = {
+  JP: {
+    language: 'ja',
+    suffixTemplates: ['おすすめメニュー', '人気メニュー', '口コミ', '名物', '食べログ'],
+  },
+  KR: {
+    language: 'ko',
+    suffixTemplates: ['추천 메뉴', '대표 메뉴', '후기', '메뉴 가격'],
+  },
+  VN: {
+    language: 'vi',
+    suffixTemplates: ['món ngon nổi tiếng', 'thực đơn nên thử', 'đánh giá'],
+  },
+  FR: {
+    language: 'fr',
+    suffixTemplates: ['spécialités menu', 'avis plats recommandés'],
+  },
+  TH: {
+    language: 'th',
+    suffixTemplates: ['เมนูแนะนำ', 'รีวิว'],
+  },
+  IT: {
+    language: 'it',
+    suffixTemplates: ['piatti tipici', 'recensioni menu'],
+  },
+  ES: {
+    language: 'es',
+    suffixTemplates: ['platos recomendados', 'reseñas'],
+  },
+};
+
 export function buildNativeSearchQueries(restaurant: Restaurant): {
   language: string;
   queries: string[];
@@ -14,44 +48,12 @@ export function buildNativeSearchQueries(restaurant: Restaurant): {
   const target = [baseName, branch].filter(Boolean).join(' ').trim();
   const country = (restaurant.countryCode ?? 'JP').toUpperCase();
 
-  if (country === 'JP') {
+  const template = COUNTRY_SEARCH_TEMPLATES[country];
+  if (template) {
     return {
-      language: 'ja',
-      queries: [
-        `${target} おすすめメニュー`,
-        `${target} 人気メニュー`,
-        `${target} 口コミ`,
-        `${target} 名物`,
-        `${target} 食べログ`,
-      ],
+      language: template.language,
+      queries: template.suffixTemplates.map((suffix) => `${target} ${suffix}`),
     };
-  }
-
-  if (country === 'VN') {
-    return {
-      language: 'vi',
-      queries: [`${target} món ngon nổi tiếng`, `${target} thực đơn nên thử`, `${target} đánh giá`],
-    };
-  }
-
-  if (country === 'FR') {
-    return { language: 'fr', queries: [`${target} spécialités menu`, `${target} avis plats recommandés`] };
-  }
-
-  if (country === 'KR') {
-    return { language: 'ko', queries: [`${target} 추천 메뉴`, `${target} 맛집 후기`] };
-  }
-
-  if (country === 'TH') {
-    return { language: 'th', queries: [`${target} เมนูแนะนำ`, `${target} รีวิว`] };
-  }
-
-  if (country === 'IT') {
-    return { language: 'it', queries: [`${target} piatti tipici`, `${target} recensioni menu`] };
-  }
-
-  if (country === 'ES') {
-    return { language: 'es', queries: [`${target} platos recomendados`, `${target} reseñas`] };
   }
 
   return {
@@ -62,8 +64,8 @@ export function buildNativeSearchQueries(restaurant: Restaurant): {
 
 /**
  * Executes native-language restaurant research STRICTLY in request memory by default.
- * v3 Section 18: Raw Google Places review snippets and derived web research notes/citations
- * are NOT persisted in D1 until provider-specific TOS permissions are confirmed.
+ * Never requires a Google Place ID — works seamlessly with manual names, storefront photos,
+ * Naver Map URLs, and KakaoMap URLs (e.g. South Korea).
  */
 export async function executeRestaurantResearch(
   env: WorkerEnv,
@@ -72,6 +74,7 @@ export async function executeRestaurantResearch(
   options: { targetLanguage: 'en' | 'vi'; dishNamesHint?: string[] },
 ): Promise<ResearchBundle> {
   const fetchedAt = new Date().toISOString();
+  const country = (restaurant.countryCode ?? 'JP').toUpperCase();
   const { language, queries } = buildNativeSearchQueries(restaurant);
   const sources: ResearchSource[] = [];
   let placesSampleSummary = '';
@@ -116,12 +119,29 @@ export async function executeRestaurantResearch(
         console.error(JSON.stringify({ message: 'places details failed during ephemeral research', err: err instanceof Error ? err.message : String(err) }));
       }
     }
+  } else {
+    placesReviewSampleNote = 'No Google Place ID linked — research runs directly from confirmed branch identity and web grounding.';
   }
+
+  const ecosystemHint =
+    country === 'KR'
+      ? 'Prioritize public Korean review/food sources such as Naver Place, KakaoMap, CatchTable, and Korean food blogs where indexed.'
+      : country === 'JP'
+        ? 'Prioritize public Japanese review/food sources such as Tabelog, Retty, Gurunavi, and Japanese food blogs where indexed.'
+        : '';
+
+  const externalRef =
+    restaurant.externalMapProvider && restaurant.externalMapUri
+      ? `External map reference (identifier only, do not fetch directly): ${wrapUntrustedData('external_map_ref', `${restaurant.externalMapProvider}: ${restaurant.externalMapUri}`, 300)}`
+      : '';
 
   const prompt = [
     'Research this EXACT restaurant branch using Google Search.',
+    `Country: ${country}`,
     `Restaurant: ${restaurant.name}${restaurant.nativeName ? ` (${restaurant.nativeName})` : ''}`,
     `Branch / Address: ${restaurant.formattedAddress ?? restaurant.branchLabel ?? restaurant.city ?? 'Unknown — mark branchConfirmed=false if ambiguous'}`,
+    ecosystemHint,
+    externalRef,
     'Native-language queries:',
     ...queries.map((q) => `- ${q}`),
     options.dishNamesHint && options.dishNamesHint.length > 0

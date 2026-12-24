@@ -8,7 +8,7 @@ import {
   mapRestaurantRow,
 } from '../services/db';
 import {
-  parseGoogleMapsUrl,
+  parseRestaurantMapUrl,
   searchNearbyPlaces,
   searchTextPlaces,
   type PlaceCandidate,
@@ -26,6 +26,9 @@ import { checkRateLimit } from '../middleware/rateLimit';
 // v3 Section 18: Do NOT persist Google-provided coordinates or raw reviews by default.
 const confirmBranchSchema = z.object({
   googlePlaceId: z.string().max(180).nullable().optional(),
+  externalMapProvider: z.enum(['google_maps', 'naver_map', 'kakao_map', 'manual', 'storefront']).nullable().optional(),
+  externalPlaceId: z.string().max(180).nullable().optional(),
+  externalMapUri: z.string().max(600).nullable().optional(),
   name: z.string().trim().min(1).max(180),
   nativeName: z.string().max(180).nullable().optional(),
   branchLabel: z.string().max(120).nullable().optional(),
@@ -184,9 +187,12 @@ restaurantRoutes.post('/parse-maps-url', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { url?: string } | null;
   if (!body?.url) return c.json({ error: 'URL is required' }, 400);
 
-  const parsed = parseGoogleMapsUrl(body.url);
-  if (!parsed.valid || parsed.isShortLink) {
-    return c.json({ parsed, candidates: [] }, parsed.valid ? 200 : 400);
+  const parsed = parseRestaurantMapUrl(body.url);
+  if (!parsed.valid) {
+    return c.json({ parsed, candidates: [] }, 400);
+  }
+  if (parsed.provider === 'naver_map' || parsed.provider === 'kakao_map' || parsed.isShortLink) {
+    return c.json({ parsed, candidates: [] }, 200);
   }
 
   let candidates: PlaceCandidate[] = [];
@@ -270,20 +276,33 @@ restaurantRoutes.post('/', async (c) => {
     if (existing) {
       return c.json({ restaurant: mapRestaurantRow(existing) });
     }
+  } else if (d.externalPlaceId) {
+    const existingExt = await c.env.DB.prepare(
+      'SELECT * FROM restaurants WHERE user_id = ? AND external_place_id = ? LIMIT 1',
+    )
+      .bind(user.id, d.externalPlaceId)
+      .first<Record<string, unknown>>();
+    if (existingExt) {
+      return c.json({ restaurant: mapRestaurantRow(existingExt) });
+    }
   }
 
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
     `INSERT INTO restaurants (
-      id, user_id, google_place_id, name, native_name, branch_label, formatted_address,
+      id, user_id, google_place_id, external_map_provider, external_place_id, external_map_uri,
+      name, native_name, branch_label, formatted_address,
       city, country_code, primary_cuisine, price_level,
       google_maps_uri, website_uri, verified_branch
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
       user.id,
       d.googlePlaceId ?? null,
+      d.externalMapProvider ?? null,
+      d.externalPlaceId ?? null,
+      sanitizeExternalUrl(d.externalMapUri),
       d.name,
       d.nativeName ?? null,
       d.branchLabel ?? null,

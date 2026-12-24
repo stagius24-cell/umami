@@ -86,7 +86,7 @@ interface AppContextValue {
   submitMealCreate: (payload: CreateMealPayload) => Promise<{ offline: boolean; conflict?: SyncConflict }>;
   submitMealUpdate: (id: string, payload: UpdateMealPayload) => Promise<{ offline: boolean; conflict?: boolean }>;
   submitMealDelete: (id: string, expectedRevision?: number) => Promise<{ offline: boolean }>;
-  syncOfflineQueue: () => Promise<void>;
+  syncOfflineQueue: (force?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -386,9 +386,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeMenu, rerunRanking],
   );
 
-  const syncOfflineQueue = useCallback(async () => {
+  const syncOfflineQueue = useCallback(async (force = false) => {
     if (!navigator.onLine) return;
-    const result = await flushMutationQueue();
+    const result = await flushMutationQueue({ force });
     setPendingSyncCount(result.remaining);
     if (result.conflicts.length > 0) {
       setSyncConflicts((prev) => [...prev, ...result.conflicts]);
@@ -540,11 +540,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       void syncOfflineQueue();
     };
     const onOffline = () => setIsOnline(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void syncOfflineQueue();
+      }
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [syncOfflineQueue]);
 

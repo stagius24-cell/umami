@@ -7,14 +7,14 @@
   - Deduplication by independent source (canonical URL / claim signature), not search hits.
   - Shrinkage toward neutral `50` using two equivalent neutral observations.
   - Uncertain dish matches excluded; zero valid claims return `null` (unavailable).
-  - Supporting ($\ge 60$) and conflicting ($\le 45$) claims preserved visibly.
+  - Supporting (≥ 60) and conflicting (≤ 45) claims preserved visibly.
 - **`recommendations.test.ts`**:
   - Missing-dimension normalization formula $S = \sum_{i \in A} w_i s_i / \sum_{i \in A} w_i$.
   - All v3 mode presets (`best_match`, `most_popular`, `eat_like_local`, `best_value`, `try_something_new`, `family_match`, `light_meal`, `quick_meal`).
   - Tie-breaker order: `overallScore` → `personalTasteScore` → `evidenceConfidence` → lower known price → stable `dish.id`.
   - Empty $A$ returns `unranked: true`; zero active weights return `unranked: true` + user warning.
   - Value requires credible basis (price alone returns `null`).
-  - Discovery novelty boost ($\le +10$) only when unfamiliar AND baseline taste $\ge 60$, capped at `100`, never boosts disliked/excluded dishes.
+  - Discovery novelty boost (≤ +10) only when unfamiliar AND baseline taste ≥ 60, capped at `100`, never boosts disliked/excluded dishes.
   - Family mode uses **minimum** individual taste score + independent hard restrictions.
   - AI-inferred dishes never labeled `"safe"`; restriction status uses `'no_detected_conflict' | 'warning' | 'blocked'`.
 - **`tasteLearning.test.ts`**:
@@ -28,19 +28,34 @@
 - **`securityAndUtils.test.ts`**:
   - Zod v4 `scanMenuRequestSchema` enforces max 4 pages/scan.
   - Prompt-injection wrapper, SSRF-safe Google Maps URL parser, CSV formula guard, FX conversion, Japanese waiter ordering phrases.
+- **`phase8Hardening.test.ts`**:
+  - Magic-byte JPEG/PNG/WebP validation, malformed base64 non-throwing guard, pre-decode size cap, spoofed MIME rejection.
+  - Exponential offline retry backoff (`computeBackoffDelayMs`, capped at 5 min).
+  - Deep key & array-length parity between `en.ts` and `vi.ts`.
+  - Localized waiter phrases (`ja`, `ko`, `vi`, `en`), `resolveWaiterLanguage` (script + country code), and Korean allergen translations (`갑각류·조개류`).
+  - SSRF-safe `parseRestaurantMapUrl` across Naver Map, KakaoMap, Google Maps KR/JP, and untrusted hosts.
+  - `buildDirectionLinks` returns **only** `Open in Naver Map` + `Open in KakaoMap` for `KR` and Google Maps for `JP`.
+  - `buildNativeSearchQueries` covers KR (`추천 메뉴`, `대표 메뉴`, `후기`, `메뉴 가격`) and JP (`おすすめメニュー`, `人気メニュー`, `口コミ`, `名物`, `食べログ`).
 
 ## 2. Cloudflare Workers + D1 Integration Tests (`pnpm test:workers`, `tests/workers/api.test.ts`)
-- Auth register/login/logout/me/cascading delete + cross-user data isolation.
+- Auth register/login/logout/me/cascading delete + session invalidation + cross-user data isolation.
 - Dev Fixture (`is_dev_fixture = 1`) menu → deterministic provisional ranking → rating creation (`too_fatty`) → measurable shift in subsequent ranking with zero AI calls.
 - Rating edit (`PUT /api/diary/:id`) and soft delete (`DELETE /api/diary/:id`) rebuild learned preferences cleanly (reversibility).
 - Duplicate `mutationId` returns cached result without duplicating rows or double-teaching.
 - Stale `expectedRevision` returns `409 Conflict` with authoritative server revision.
 - Atomic budget reservation reserves across user + global caps, rejects when exhausted (`429 budget_exceeded`), settles actual cost, and retains uncertain reservations.
 - Missing `GEMINI_API_KEY` / `GOOGLE_PLACES_API_KEY` returns `503 provider_not_configured` (never fake data).
+- Family mode (`family_match`) evaluates child allergies independently and builds `familyBundle` totals.
+- Dish correction (`PATCH /api/menus/dishes/:id`) re-normalizes attributes and immediately blocks matched allergies.
+- Wrong-branch (`verifiedBranch: false`) and sparse research exclude unverified claims (`dishReviewScore === null`) and fall back cleanly.
+- Cross-origin CSRF guard (`403 csrf_origin_mismatch`), malformed base64 (`400`), cross-tenant `restaurantId` rejection (`404`), CSV formula neutralization.
+- Manual learned-taste overrides persist across `POST /api/profiles/:id/rebuild-taste`.
+- South Korea (`KR`) Naver Map URL parsing without Places calls, Place-ID-less save & dedup, and Place-ID-less grounded research path.
 
-## 3. Phase 8 Field Testing (California Japanese Restaurants, Pre-Trip)
-- Real vertical, handwritten, dimly lit, and 4-page printed Japanese menus (verify adaptive 1280px vs high-res crop legibility).
-- Ambiguous chain/branch names (verify exact branch prompt, never mixed reviews).
-- Sparse/zero-review restaurants (verify honest insufficient-evidence note and graceful menu-only fallback).
-- Real Android Chrome + iOS Safari camera capture, PWA install, and offline rating queue sync.
-- Measure actual p50/p95 latency, token counts, and Google Search grounding billing.
+## 3. California Pre-Trip Field-Testing Checklist (Once API Keys Are Added)
+- [ ] Real vertical, handwritten, dimly lit, and 4-page printed Japanese menus (verify adaptive 1280px vs 2048px legibility).
+- [ ] Korean restaurant test in California / Seoul (Hangul menu scan, manual/Naver Map branch link, Naver/Kakao direction buttons, Korean Show to Waiter card).
+- [ ] Ambiguous chain/branch names (verify exact branch prompt, never mixed reviews).
+- [ ] Sparse/zero-review restaurants (verify honest insufficient-evidence note and graceful menu-only fallback).
+- [ ] Real Android Chrome (`beforeinstallprompt` install, camera capture, maskable icon) + iOS Safari (`Add to Home Screen`, `180×180` icon, EXIF orientation, offline rating sync).
+- [ ] Measure actual p50/p95 latency, token counts, and Google Search grounding billing against `$2–10/month` target.

@@ -1,6 +1,15 @@
 // Umami Service Worker — Versioned App Shell Cache + Offline Navigation Fallback
-const CACHE_NAME = 'umami-shell-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.svg', '/icons/icon-512.svg'];
+const CACHE_NAME = 'umami-shell-v2';
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icons/icon-180.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-192.svg',
+  '/icons/icon-512.svg',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

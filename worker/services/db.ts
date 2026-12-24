@@ -146,6 +146,11 @@ export function mapRestaurantRow(r: Record<string, unknown>): Restaurant {
   return {
     id: String(r.id),
     googlePlaceId: r.google_place_id ? String(r.google_place_id) : null,
+    externalMapProvider: r.external_map_provider
+      ? (String(r.external_map_provider) as Restaurant['externalMapProvider'])
+      : null,
+    externalPlaceId: r.external_place_id ? String(r.external_place_id) : null,
+    externalMapUri: r.external_map_uri ? String(r.external_map_uri) : null,
     name: String(r.name),
     nativeName: r.native_name ? String(r.native_name) : null,
     branchLabel: r.branch_label ? String(r.branch_label) : null,

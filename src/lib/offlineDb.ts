@@ -13,6 +13,7 @@ export type QueuedMutation =
       payload: CreateMealPayload;
       createdAt: string;
       attempts: number;
+      nextRetryAt?: number;
     }
   | {
       mutationId: string;
@@ -21,6 +22,7 @@ export type QueuedMutation =
       payload: UpdateMealPayload;
       createdAt: string;
       attempts: number;
+      nextRetryAt?: number;
     }
   | {
       mutationId: string;
@@ -29,6 +31,7 @@ export type QueuedMutation =
       expectedRevision?: number;
       createdAt: string;
       attempts: number;
+      nextRetryAt?: number;
     };
 
 export interface SyncConflict {
@@ -36,6 +39,11 @@ export interface SyncConflict {
   serverRevision: number;
   serverEntry?: MealRatingRecord;
   message: string;
+}
+
+export function computeBackoffDelayMs(attempts: number): number {
+  const safeAttempts = Math.max(0, Math.min(attempts, 8));
+  return Math.min(300_000, 2000 * Math.pow(2, safeAttempts));
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -128,16 +136,20 @@ export async function removeMutation(mutationId: string): Promise<void> {
   db.close();
 }
 
-export async function flushMutationQueue(): Promise<{
+export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
   synced: number;
   conflicts: SyncConflict[];
   remaining: number;
 }> {
   const pending = await listPendingMutations();
+  const now = Date.now();
   let synced = 0;
   const conflicts: SyncConflict[] = [];
 
   for (const mut of pending) {
+    if (!opts?.force && mut.nextRetryAt && mut.nextRetryAt > now) {
+      continue;
+    }
     try {
       if (mut.kind === 'create') {
         await api.diary.create({ ...mut.payload, mutationId: mut.mutationId });
@@ -160,12 +172,23 @@ export async function flushMutationQueue(): Promise<{
           message: err.message,
         });
         await removeMutation(mut.mutationId);
-      } else if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
-        // Non-retryable client error; drop after surfacing nothing destructive.
+      } else if (
+        err instanceof ApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 408 &&
+        err.status !== 429
+      ) {
+        // Non-retryable client error; remove to prevent permanent queue blockage.
         await removeMutation(mut.mutationId);
       } else {
-        // Network/offline/5xx: keep queued with incremented attempt count.
-        await enqueueMutation({ ...mut, attempts: mut.attempts + 1 });
+        // Network/offline/5xx: keep queued with exponential backoff (capped at 5 min).
+        const nextAttempts = mut.attempts + 1;
+        await enqueueMutation({
+          ...mut,
+          attempts: nextAttempts,
+          nextRetryAt: Date.now() + computeBackoffDelayMs(nextAttempts),
+        });
         break;
       }
     }

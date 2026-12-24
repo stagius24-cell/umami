@@ -196,6 +196,13 @@ diaryRoutes.post('/', async (c) => {
     .first();
   if (!ownsProfile) return c.json({ error: 'Profile not found' }, 404);
 
+  if (d.restaurantId) {
+    const ownsRest = await c.env.DB.prepare('SELECT id FROM restaurants WHERE id = ? AND user_id = ?')
+      .bind(d.restaurantId, user.id)
+      .first();
+    if (!ownsRest) return c.json({ error: 'Restaurant not found' }, 404);
+  }
+
   let photoR2Key: string | null = null;
   if (d.photoBase64 && d.photoMimeType) {
     const bytes = decodeBase64ToBytes(d.photoBase64);

@@ -11,6 +11,7 @@ import {
   Store,
 } from 'lucide-react';
 import type { DiscoveryMode, Restaurant } from '@shared/types/domain';
+import { buildDirectionLinks } from '@shared/data/mapLinks';
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 
@@ -34,10 +35,10 @@ function formatPriceLevel(level: string | null): string | null {
   if (!level) return null;
   const map: Record<string, string> = {
     PRICE_LEVEL_FREE: 'Free',
-    PRICE_LEVEL_INEXPENSIVE: '¥',
-    PRICE_LEVEL_MODERATE: '¥¥',
-    PRICE_LEVEL_EXPENSIVE: '¥¥¥',
-    PRICE_LEVEL_VERY_EXPENSIVE: '¥¥¥¥',
+    PRICE_LEVEL_INEXPENSIVE: '$',
+    PRICE_LEVEL_MODERATE: '$$',
+    PRICE_LEVEL_EXPENSIVE: '$$$',
+    PRICE_LEVEL_VERY_EXPENSIVE: '$$$$',
   };
   return map[level] ?? level.replaceAll('PRICE_LEVEL_', '').toLowerCase();
 }
@@ -145,8 +146,10 @@ export function DiscoverPage() {
     try {
       const { restaurant } = await api.restaurants.confirmBranch({
         googlePlaceId: place.googlePlaceId,
+        externalMapProvider: 'google_maps',
         name: place.name,
         formattedAddress: place.formattedAddress,
+        countryCode: place.countryCode,
         primaryCuisine: place.primaryCuisine,
         priceLevel: place.priceLevel,
         googleMapsUri: place.googleMapsUri,
@@ -176,6 +179,12 @@ export function DiscoverPage() {
         : `Using ${restaurant.name}.`,
     );
     setActiveTab('scan');
+  };
+
+  const renderDirectionLabel = (provider: string, fallback: string) => {
+    if (provider === 'naver_map') return t.discover.openNaverMap;
+    if (provider === 'kakao_map') return t.discover.openKakaoMap;
+    return fallback || t.discover.directions;
   };
 
   return (
@@ -254,9 +263,9 @@ export function DiscoverPage() {
               onChange={(e) => setPriceLevel(e.target.value)}
             >
               <option value="">{t.discover.anyPrice}</option>
-              <option value="PRICE_LEVEL_INEXPENSIVE">¥ Budget</option>
-              <option value="PRICE_LEVEL_MODERATE">¥¥ Moderate</option>
-              <option value="PRICE_LEVEL_EXPENSIVE">¥¥¥ Upscale</option>
+              <option value="PRICE_LEVEL_INEXPENSIVE">$ Budget</option>
+              <option value="PRICE_LEVEL_MODERATE">$$ Moderate</option>
+              <option value="PRICE_LEVEL_EXPENSIVE">$$$ Upscale</option>
             </select>
 
             <label className="sr-only" htmlFor="discover-radius">
@@ -317,6 +326,14 @@ export function DiscoverPage() {
             const dist = formatDistance(place.distanceMeters);
             const priceText = formatPriceLevel(place.priceLevel);
             const busy = selectingId === place.googlePlaceId;
+            const links = buildDirectionLinks({
+              name: place.name,
+              formattedAddress: place.formattedAddress,
+              countryCode: place.countryCode,
+              googleMapsUri: place.googleMapsUri,
+              latitude: place.latitude,
+              longitude: place.longitude,
+            });
             return (
               <article key={place.googlePlaceId} className="u-card-elevated space-y-2.5 p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -382,17 +399,18 @@ export function DiscoverPage() {
                   >
                     {t.discover.selectBranch}
                   </button>
-                  {place.googleMapsUri && (
+                  {links.map((link) => (
                     <a
-                      href={place.googleMapsUri}
+                      key={link.provider}
+                      href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="u-btn-secondary text-xs"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t.discover.directions}</span>
+                      <span>{renderDirectionLabel(link.provider, link.label)}</span>
                     </a>
-                  )}
+                  ))}
                 </div>
               </article>
             );
@@ -420,12 +438,13 @@ export function DiscoverPage() {
         {savedRestaurants.length === 0 ? (
           <p className="u-card p-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
             No confirmed branches yet. Search above, load the sample Tokyo Izakaya fixture on Scan, or add a branch
-            manually during menu scanning.
+            via Naver Map, KakaoMap, storefront photo, or manual entry during menu scanning.
           </p>
         ) : (
           <div className="space-y-2.5">
             {savedRestaurants.map((rest) => {
               const isActive = activeRestaurant?.id === rest.id;
+              const links = buildDirectionLinks(rest);
               return (
                 <article
                   key={rest.id}
@@ -445,7 +464,7 @@ export function DiscoverPage() {
                         )}
                       </h3>
                       <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                        {[rest.nativeName, rest.city, rest.formattedAddress].filter(Boolean).join(' · ') || 'Manual entry'}
+                        {[rest.nativeName, rest.city, rest.countryCode, rest.formattedAddress].filter(Boolean).join(' · ') || 'Manual entry'}
                       </p>
                     </div>
                     {isActive && (
@@ -473,17 +492,18 @@ export function DiscoverPage() {
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Research</span>
                     </button>
-                    {rest.googleMapsUri && (
+                    {links.map((link) => (
                       <a
-                        href={rest.googleMapsUri}
+                        key={link.provider}
+                        href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="u-btn-secondary text-xs"
                       >
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t.discover.directions}</span>
+                        <span>{renderDirectionLabel(link.provider, link.label)}</span>
                       </a>
-                    )}
+                    ))}
                   </div>
                 </article>
               );

@@ -65,7 +65,7 @@ export function DiaryPage() {
   const handleSync = async () => {
     setSyncing(true);
     try {
-      await syncOfflineQueue();
+      await syncOfflineQueue(true);
     } finally {
       setSyncing(false);
     }

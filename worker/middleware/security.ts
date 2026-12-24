@@ -6,10 +6,25 @@ export async function securityHeaders(c: Context, next: Next): Promise<void> {
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   c.header('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
+  if (new URL(c.req.url).protocol === 'https:') {
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   // Avoid overriding asset headers awkwardly; apply CSP cleanly for API responses.
   if (c.req.path.startsWith('/api/')) {
     c.header('Cache-Control', 'no-store');
   }
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export async function sameOriginMutationGuard(c: Context, next: Next): Promise<Response | void> {
+  if (MUTATING_METHODS.has(c.req.method.toUpperCase())) {
+    const origin = c.req.header('Origin');
+    if (origin && origin !== new URL(c.req.url).origin) {
+      return c.json({ error: 'Cross-origin request blocked', code: 'csrf_origin_mismatch' }, 403);
+    }
+  }
+  await next();
 }
 
 export function sanitizeExternalUrl(raw: string | null | undefined): string | null {

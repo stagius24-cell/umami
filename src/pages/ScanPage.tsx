@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  ExternalLink,
   FlaskConical,
   ImagePlus,
   Languages,
@@ -18,7 +19,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { Dish, RankedDish, RecommendationMode } from '@shared/types/domain';
+import type { Dish, ExternalMapProvider, RankedDish, RecommendationMode } from '@shared/types/domain';
+import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
+import { formatCurrency } from '@shared/data/currency';
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import {
   compressMenuImage,
@@ -95,8 +98,21 @@ export function ScanPage() {
   const [branchNotice, setBranchNotice] = useState<string | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
   const [manualName, setManualName] = useState('');
-  const [manualCity, setManualCity] = useState('Tokyo');
+  const [manualNativeName, setManualNativeName] = useState('');
+  const [manualCountry, setManualCountry] = useState('JP');
+  const [manualCity, setManualCity] = useState('');
   const [manualAddress, setManualAddress] = useState('');
+  const [parsedMapMeta, setParsedMapMeta] = useState<{
+    provider: ExternalMapProvider;
+    externalPlaceId: string | null;
+    shareUrl: string | null;
+  } | null>(null);
+  const [storefrontDetected, setStorefrontDetected] = useState<{
+    name: string;
+    nativeName: string | null;
+    branchHint: string | null;
+    countryCode: string;
+  } | null>(null);
 
   const selectedProfiles = useMemo(
     () => profiles.filter((p) => selectedProfileIds.includes(p.id)),
@@ -233,13 +249,35 @@ export function ScanPage() {
   const handleMapsUrlParse = async () => {
     if (!mapsUrl.trim()) return;
     setBranchNotice(null);
+    setParsedMapMeta(null);
     setBranchBusy(true);
     try {
       const res = await api.restaurants.parseMapsUrl(mapsUrl.trim());
       setBranchResults(res.candidates);
+      if (res.parsed.valid && (res.parsed.provider === 'naver_map' || res.parsed.provider === 'kakao_map' || res.parsed.provider === 'google_maps')) {
+        setParsedMapMeta({
+          provider: res.parsed.provider,
+          externalPlaceId: res.parsed.externalPlaceId,
+          shareUrl: res.parsed.shareUrl,
+        });
+        if (res.parsed.countryHint) setManualCountry(res.parsed.countryHint);
+        if (res.parsed.query) {
+          setManualName(res.parsed.query);
+          if (detectLanguageFromScript(res.parsed.query)) {
+            setManualNativeName(res.parsed.query);
+          }
+        }
+      }
       if (res.notice) setBranchNotice(res.notice);
       else if (res.parsed.reason) setBranchNotice(res.parsed.reason);
-      else if (res.parsed.query && res.candidates.length === 0) {
+      else if (res.parsed.provider === 'naver_map' || res.parsed.provider === 'kakao_map') {
+        const providerLabel = res.parsed.provider === 'naver_map' ? 'Naver Map' : 'KakaoMap';
+        setBranchNotice(
+          res.parsed.query
+            ? `Parsed ${providerLabel} branch "${res.parsed.query}" — confirm below (no Google Place ID needed).`
+            : `Saved ${providerLabel} link — enter the restaurant name below to confirm (no Google Place ID needed).`,
+        );
+      } else if (res.parsed.query && res.candidates.length === 0) {
         setManualName(res.parsed.query);
         setBranchNotice(`Parsed name "${res.parsed.query}" — confirm manually if Places is unconfigured.`);
       }
@@ -255,15 +293,26 @@ export function ScanPage() {
     e.target.value = '';
     if (!file) return;
     setBranchNotice(null);
+    setStorefrontDetected(null);
     setBranchBusy(true);
     try {
       const img = await compressMenuImage(file, 'standard');
       const { detection } = await api.restaurants.identifyStorefront(img.dataUrlOrBase64, img.mimeType);
       const clue = detection.nativeName || detection.restaurantName;
       if (clue) {
+        const scriptLang = detectLanguageFromScript(clue);
+        const inferredCountry = scriptLang === 'ko' ? 'KR' : scriptLang === 'ja' ? 'JP' : manualCountry;
         setBranchQuery(clue);
         setManualName(detection.restaurantName || clue);
-        setBranchNotice(`Detected signage: "${clue}" (${Math.round(detection.confidence * 100)}% confidence). Search or confirm manually.`);
+        setManualNativeName(detection.nativeName || '');
+        setManualCountry(inferredCountry);
+        setStorefrontDetected({
+          name: detection.restaurantName || clue,
+          nativeName: detection.nativeName ?? null,
+          branchHint: detection.branchHint ?? null,
+          countryCode: inferredCountry,
+        });
+        setBranchNotice(`Detected signage: "${clue}" (${Math.round(detection.confidence * 100)}% confidence). Confirm directly below or search.`);
       } else {
         setBranchNotice('Could not read restaurant name from storefront photo.');
       }
@@ -274,12 +323,35 @@ export function ScanPage() {
     }
   };
 
+  const confirmStorefrontBranch = async () => {
+    if (!storefrontDetected) return;
+    try {
+      const { restaurant } = await api.restaurants.confirmBranch({
+        googlePlaceId: null,
+        externalMapProvider: 'storefront',
+        name: storefrontDetected.name,
+        nativeName: storefrontDetected.nativeName,
+        branchLabel: storefrontDetected.branchHint,
+        countryCode: storefrontDetected.countryCode,
+        verifiedBranch: true,
+      });
+      await refreshRestaurants();
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
+      setBranchModalOpen(false);
+      showToast(`Confirmed from storefront: ${restaurant.name}`);
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Failed to save storefront branch.');
+    }
+  };
+
   const confirmPlaceCandidate = async (place: DiscoveryPlace) => {
     try {
       const { restaurant } = await api.restaurants.confirmBranch({
         googlePlaceId: place.googlePlaceId,
+        externalMapProvider: 'google_maps',
         name: place.name,
         formattedAddress: place.formattedAddress,
+        countryCode: place.countryCode,
         primaryCuisine: place.primaryCuisine,
         priceLevel: place.priceLevel,
         googleMapsUri: place.googleMapsUri,
@@ -300,14 +372,19 @@ export function ScanPage() {
     if (!manualName.trim()) return;
     try {
       const { restaurant } = await api.restaurants.confirmBranch({
+        googlePlaceId: null,
+        externalMapProvider: parsedMapMeta?.provider ?? 'manual',
+        externalPlaceId: parsedMapMeta?.externalPlaceId ?? null,
+        externalMapUri: parsedMapMeta?.shareUrl ?? null,
         name: manualName.trim(),
+        nativeName: manualNativeName.trim() || null,
         city: manualCity.trim() || null,
         formattedAddress: manualAddress.trim() || null,
-        countryCode: 'JP',
+        countryCode: manualCountry,
         verifiedBranch: true,
       });
       await refreshRestaurants();
-      await linkRestaurantToActiveMenu(restaurant, false);
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
       setBranchModalOpen(false);
       showToast(`Linked branch: ${restaurant.name}`);
     } catch (err) {
@@ -761,6 +838,24 @@ export function ScanPage() {
                     <span>{showCitations ? 'Hide Sources' : `Sources (${activeResearch.sources.length})`}</span>
                   </button>
                 )}
+                {buildDirectionLinks(activeRestaurant).map((link) => (
+                  <a
+                    key={link.provider}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="u-btn-secondary min-h-10 text-xs"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {link.provider === 'naver_map'
+                        ? t.discover.openNaverMap
+                        : link.provider === 'kakao_map'
+                          ? t.discover.openKakaoMap
+                          : t.discover.directions}
+                    </span>
+                  </a>
+                ))}
               </div>
             )}
 
@@ -853,7 +948,7 @@ export function ScanPage() {
               )}
               {recommendation.familyBundle.estimatedTotalDisplay && (
                 <div className="text-xs font-semibold tabular-nums">
-                  {t.scan.estTotal}: ¥{recommendation.familyBundle.estimatedTotalLocal?.toLocaleString()} (≈{' '}
+                  {t.scan.estTotal}: {formatCurrency(recommendation.familyBundle.estimatedTotalLocal ?? 0, recommendation.familyBundle.localCurrency)} (≈{' '}
                   {recommendation.familyBundle.estimatedTotalDisplay.formatted})
                 </div>
               )}
@@ -936,6 +1031,7 @@ export function ScanPage() {
         onClose={() => setWaiterDish(null)}
         dish={waiterDish}
         menuLanguage={activeMenu?.detectedLanguage ?? 'ja'}
+        countryCode={activeRestaurant?.countryCode}
         selectedProfiles={selectedProfiles}
       />
 
@@ -1015,26 +1111,70 @@ export function ScanPage() {
           )}
 
           {branchTab === 'url' && (
-            <div className="space-y-2.5">
-              <label htmlFor="maps-url-input" className="block text-xs font-semibold">
-                Paste full Google Maps URL (parsed locally — zero SSRF)
-              </label>
-              <input
-                id="maps-url-input"
-                type="url"
-                className="u-input"
-                placeholder="https://www.google.com/maps/place/..."
-                value={mapsUrl}
-                onChange={(e) => setMapsUrl(e.target.value)}
-              />
-              <button type="button" onClick={handleMapsUrlParse} disabled={branchBusy} className="u-btn-primary w-full">
-                Parse Branch URL
-              </button>
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label htmlFor="maps-url-input" className="block text-xs font-semibold">
+                  Paste Google Maps, Naver Map, or KakaoMap share URL (parsed locally — zero SSRF)
+                </label>
+                <input
+                  id="maps-url-input"
+                  type="url"
+                  className="u-input"
+                  placeholder="https://map.naver.com/… or https://place.map.kakao.com/… or google.com/maps/…"
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                />
+                <button type="button" onClick={handleMapsUrlParse} disabled={branchBusy} className="u-btn-primary w-full">
+                  Parse Branch URL
+                </button>
+              </div>
+              {parsedMapMeta && (parsedMapMeta.provider === 'naver_map' || parsedMapMeta.provider === 'kakao_map') && (
+                <form
+                  onSubmit={confirmManualBranch}
+                  className="space-y-2.5 rounded-xl border p-3"
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)' }}
+                >
+                  <p className="text-xs font-semibold">
+                    {parsedMapMeta.provider === 'naver_map' ? 'Naver Map' : 'KakaoMap'} link ready
+                  </p>
+                  <div className="space-y-1">
+                    <label htmlFor="url-quick-name" className="block text-xs font-semibold">Restaurant Name *</label>
+                    <input
+                      id="url-quick-name"
+                      required
+                      className="u-input"
+                      value={manualName}
+                      onChange={(e) => setManualName(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="url-quick-country" className="block text-xs font-semibold">Country</label>
+                    <select
+                      id="url-quick-country"
+                      className="u-input"
+                      value={manualCountry}
+                      onChange={(e) => setManualCountry(e.target.value)}
+                    >
+                      <option value="KR">South Korea (KR)</option>
+                      <option value="JP">Japan (JP)</option>
+                      <option value="VN">Vietnam (VN)</option>
+                      <option value="US">United States (US)</option>
+                      <option value="TH">Thailand (TH)</option>
+                      <option value="FR">France (FR)</option>
+                      <option value="IT">Italy (IT)</option>
+                      <option value="ES">Spain (ES)</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="u-btn-primary w-full text-xs">
+                    Confirm &amp; Save Branch (No Google Place ID needed)
+                  </button>
+                </form>
+              )}
             </div>
           )}
 
           {branchTab === 'photo' && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                 Upload a storefront signage photo so Gemini can read the restaurant name.
               </p>
@@ -1043,14 +1183,60 @@ export function ScanPage() {
                 <span>{branchBusy ? 'Reading signage…' : 'Photo of Storefront'}</span>
                 <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleStorefrontPhoto} />
               </label>
+              {storefrontDetected && (
+                <div
+                  className="space-y-2 rounded-xl border p-3"
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)' }}
+                >
+                  <p className="text-xs">
+                    <strong>{storefrontDetected.nativeName || storefrontDetected.name}</strong>
+                    {storefrontDetected.branchHint ? ` · ${storefrontDetected.branchHint}` : ''} ({storefrontDetected.countryCode})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void confirmStorefrontBranch()}
+                    className="u-btn-primary w-full text-xs"
+                  >
+                    Confirm Detected Branch (No Place ID needed)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {branchTab === 'manual' && (
             <form onSubmit={confirmManualBranch} className="space-y-3">
               <div className="space-y-1">
+                <label htmlFor="man-country" className="block text-xs font-semibold">Country</label>
+                <select
+                  id="man-country"
+                  className="u-input"
+                  value={manualCountry}
+                  onChange={(e) => setManualCountry(e.target.value)}
+                >
+                  <option value="JP">Japan (JP)</option>
+                  <option value="KR">South Korea (KR)</option>
+                  <option value="VN">Vietnam (VN)</option>
+                  <option value="US">United States (US)</option>
+                  <option value="TH">Thailand (TH)</option>
+                  <option value="FR">France (FR)</option>
+                  <option value="IT">Italy (IT)</option>
+                  <option value="ES">Spain (ES)</option>
+                </select>
+              </div>
+              <div className="space-y-1">
                 <label htmlFor="man-name" className="block text-xs font-semibold">Restaurant Name *</label>
                 <input id="man-name" required className="u-input" value={manualName} onChange={(e) => setManualName(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="man-native-name" className="block text-xs font-semibold">Native Name (optional)</label>
+                <input
+                  id="man-native-name"
+                  className="u-input"
+                  placeholder="e.g. 명동교자 / 鳥貴族"
+                  value={manualNativeName}
+                  onChange={(e) => setManualNativeName(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <label htmlFor="man-city" className="block text-xs font-semibold">City</label>
@@ -1060,6 +1246,11 @@ export function ScanPage() {
                 <label htmlFor="man-addr" className="block text-xs font-semibold">Branch / Address</label>
                 <input id="man-addr" className="u-input" value={manualAddress} onChange={(e) => setManualAddress(e.target.value)} />
               </div>
+              {parsedMapMeta?.shareUrl && (
+                <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  Linked map URL: {parsedMapMeta.shareUrl}
+                </p>
+              )}
               <button type="submit" className="u-btn-primary w-full">Confirm Branch</button>
             </form>
           )}

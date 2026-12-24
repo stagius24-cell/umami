@@ -124,6 +124,8 @@ export const vi: TranslationDict = {
     savedBranches: 'Chi nhánh đã xác nhận',
     selectBranch: 'Chọn chi nhánh này',
     directions: 'Bản đồ',
+    openNaverMap: 'Mở trên Naver Map',
+    openKakaoMap: 'Mở trên KakaoMap',
     empty: 'Tìm theo thành phố/món hoặc bấm Dùng GPS để xem quán gần đây.',
   },
   ask: {

@@ -1,4 +1,5 @@
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_BASE64_LENGTH = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 16;
 
 export function stripDataUrlPrefix(input: string): string {
   const idx = input.indexOf(',');
@@ -7,12 +8,19 @@ export function stripDataUrlPrefix(input: string): string {
 
 export function decodeBase64ToBytes(base64Input: string): Uint8Array {
   const clean = stripDataUrlPrefix(base64Input).replace(/\s+/g, '');
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+  if (!clean || clean.length > MAX_BASE64_LENGTH) {
+    return new Uint8Array(0);
   }
-  return bytes;
+  try {
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  } catch {
+    return new Uint8Array(0);
+  }
 }
 
 export function validateImageMagicBytes(bytes: Uint8Array, declaredMime: string): boolean {

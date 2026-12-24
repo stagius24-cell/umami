@@ -19,15 +19,23 @@
 | Phase 5 — Restaurant Intelligence | Complete (live keys pending) | Branch verifier modal (`Search / GPS`, `Maps URL`, `Storefront`, `Manual`), parallel `AbortController`-cancellable ephemeral `ResearchBundle` enrichment, `SourceCitations` transparency card, compact **Ask AI** contextual assistant (`AskAiPage`). |
 | Phase 6 — Discovery & Family | Complete (live keys pending) | Lightweight `DiscoverPage` (`<search>`, opt-in GPS, filters, 7 discovery modes, saved branches), multi-profile family selection & combined summary (`Math.min` taste scores with independent per-member restrictions), `DiaryPage` with local filters, JSON/CSV export, photo display, edit/delete. |
 | Phase 7 — Travel Readiness | Complete (MVP) | Installable PWA manifest, versioned service worker (`/sw.js`), SVG icons, IndexedDB offline cache + mutation queue + `409` conflict panel (`offlineDb.ts`), EN/VI UI & translation toggles, offline FX currency conversion, API usage & budget caps dashboard. |
-| Phase 8 — Field Testing & Deploy | Pending | Requires live API keys, real Japanese/handwritten menu field testing, remote D1/R2 IDs, and production deploy. |
+| Phase 8 — Hardening, KR Compatibility & Deploy | Complete (live keys pending) | PNG PWA icons (`180/192/512/maskable`), `public/_headers` (CSP/HSTS/no-cache SW), `sameOriginMutationGuard` CSRF protection, base64 bounds + restaurant ownership checks, EXIF-aware camera compression, offline backoff + `visibilitychange` sync, install prompt + iOS Safari tip, full South Korea (`KR`) Naver/Kakao compatibility, and expanded test coverage. Live Japanese/Korean menu field tests await API keys. |
+
+## South Korea (`KR`) Compatibility
+- Additive D1 migration `migrations/0002_external_map_links.sql` adds `external_map_provider`, `external_place_id`, and `external_map_uri` (plus `idx_restaurants_external_place`) to `restaurants`, keeping the lean **8 MVP domain tables** intact.
+- Google Place ID is never required for menu scanning, branch saving, storefront confirmation, or grounded research (`executeRestaurantResearch` skips `getPlaceDetails` when `googlePlaceId` is null).
+- Local zero-SSRF URL parsing (`parseGoogleMapsUrl` / `parseRestaurantMapUrl`) supports Google Maps, **Naver Map** (`map.naver.com`, `m.map.naver.com`, `m.place.naver.com`, `pcmap.place.naver.com`, `naver.me`), and **KakaoMap** (`map.kakao.com`, `m.map.kakao.com`, `place.map.kakao.com`, `kko.to`, `kko.kakao.com`).
+- `buildDirectionLinks` renders **"Open in Naver Map"** and **"Open in KakaoMap"** links (never Google Maps) when `country_code === 'KR'` (or Korean address is inferred) across both **Discover** and **Scan**.
+- Added Korean search-grounding templates (`추천 메뉴`, `대표 메뉴`, `후기`, `메뉴 가격`) alongside Japanese/VN/FR/TH/IT/ES templates in `COUNTRY_SEARCH_TEMPLATES`.
+- Upgraded Korean ordering phrases (`안녕하세요! 이 메뉴로 주문하고 싶습니다.`, `${qty}개 주세요`, allergen & broth notes), `labelKo` allergen synonyms, and 1-tap `日本語` / `한국어` / `Tiếng Việt` / `English` chips on `WaiterCardModal`.
 
 ## Verification Snapshot
 - `pnpm types` — generated `worker-configuration.d.ts` with v3 budget vars.
-- `pnpm db:migrate:local` — applied `0001_initial.sql` cleanly (8 MVP domain tables + 4 supporting tables, 28 SQL statements).
+- `pnpm db:migrate:local` — applied `0001_initial.sql` and `0002_external_map_links.sql` cleanly (8 MVP domain tables + 4 supporting tables, additive external map columns + index).
 - `pnpm typecheck` — passed (`0` errors across `tsconfig.app.json` and `tsconfig.worker.json`).
-- `pnpm test:unit` (Vitest `4.1.12`) — `4` files, `19/19` tests passed (`evidence`, `recommendations`, `tasteLearning`, `securityAndUtils`).
-- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `1` file, `3/3` integration tests passed (auth + cross-user isolation + `503 provider_not_configured`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` conflict → delete reversal, atomic budget ledger reserve/settle/uncertain/exhaustion).
-- `pnpm build` & `pnpm deploy:dry-run` — passed (`dist/worker/index.js` 1,540.99 kB, `dist/client/assets/index-*.js` 396.13 kB, CSS 32.95 kB, 11 assets, Total Upload 1,504.88 KiB / gzip 237.76 KiB; all D1, R2, and budget bindings verified).
+- `pnpm test:unit` (Vitest `4.1.12`) — `5` files, `26/26` tests passed (`evidence`, `recommendations`, `tasteLearning`, `securityAndUtils`, `phase8Hardening`).
+- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `1` file, `9/9` integration tests passed (auth/isolation/`503`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` → delete reversal, atomic budget ledger, family mode independent allergies, dish correction, wrong-branch fallback, CSRF/base64/ownership/CSV security, manual override persistence + account deletion, KR Naver Map URL + Place-ID-less save/dedup/research).
+- `pnpm build` & `pnpm deploy:dry-run` — passed (`dist/worker/index.js` 1,552.30 kB, `dist/client/assets/index-*.js` 408.81 kB, CSS 32.95 kB, 16 assets, Total Upload 1,515.92 KiB / gzip 240.68 KiB; all D1, R2, and budget bindings verified).
 - **Live Vite + Worker HTTP E2E smoke test** (`http://localhost:5173`):
   1. `POST /api/auth/register` (`201` + `umami_session` cookie), `GET /api/auth/me` (`200`), `GET /api/profiles` (`200`).
   2. `POST /api/menus/dev-fixture` (`201`, `isDevFixture: true`) → `POST /api/recommendations/rank` (`best_match` top 3 + `best_value`, baseline `Rich Tonkotsu Pork Ramen` `personalTasteScore = 50`).
@@ -42,8 +50,8 @@
 ## Remote Infrastructure Status
 - **GitHub:** `main` pushed to `origin` (`https://github.com/stagius24-cell/umami.git`).
 - **Live URL:** `https://umami-food-companion.stagius24.workers.dev` (Worker `umami-food-companion`, `has_assets: true`, `compatibility_date: "2026-12-24"`).
-- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds). Verified auto-triggered build `2261de01-4d2c-43cc-95cc-60cb23cc83ce` succeeded (`c3b65d6`).
-- **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`; all 12 Umami tables + `d1_migrations` verified).
+- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds).
+- **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`, `0002_external_map_links.sql`; all 12 Umami tables, additive external map columns/index, and `d1_migrations` verified).
 - **Cloudflare R2:** `umami-media` created (`Standard`, `ENAM`, public `r2.dev` domain disabled — private).
 - **Worker Secrets & Vars:** `SESSION_SECRET` generated and bound as `secret_text`; `APP_ENV: "production"` in `wrangler.jsonc`.
 - **Live Production Verification (`https://umami-food-companion.stagius24.workers.dev`):**

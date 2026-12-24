@@ -230,4 +230,378 @@ describe('Umami v3 Worker + D1 integration', () => {
     });
     expect(r4.allowed).toBe(false);
   });
+
+  it('evaluates family mode allergies independently and builds familyBundle with totals', async () => {
+    const { cookie } = await registerAndGetCookie('family@example.com', 'Parent');
+    const profList = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const parentId = profList.profiles[0].id;
+
+    // Create child profile with strict shellfish allergy
+    const childRes = await SELF.fetch('https://example.com/api/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ name: 'Mina', role: 'child', avatarColor: '#b35437' }),
+    });
+    expect(childRes.status).toBe(201);
+    const { profile: child } = (await childRes.json()) as { profile: { id: string } };
+
+    const prefRes = await SELF.fetch(`https://example.com/api/profiles/${child.id}/preferences`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ allergies: ['shellfish'], spiceTolerance: 0 }),
+    });
+    expect(prefRes.status).toBe(200);
+
+    const fixRes = await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ targetLanguage: 'en' }),
+    });
+    const { menu, research } = (await fixRes.json()) as {
+      menu: { id: string; dishes: Array<{ id: string; possibleAllergens: string[]; confirmedIngredients: string[]; inferredIngredients: string[] }> };
+      research: unknown;
+    };
+
+    const rankRes = await SELF.fetch('https://example.com/api/recommendations/rank', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ menuId: menu.id, profileIds: [parentId, child.id], mode: 'family_match', research }),
+    });
+    expect(rankRes.status).toBe(200);
+    const ranked = (await rankRes.json()) as {
+      rankedDishes: Array<{
+        dish: { possibleAllergens: string[]; originalName: string };
+        restrictionStatus: string;
+        perProfileRestrictions: Array<{ profileId: string; status: string }>;
+      }>;
+      familyBundle?: {
+        perProfileTopPicks: unknown[];
+        sharedNoConflictDishes: unknown[];
+        childFriendlyDishes: unknown[];
+        estimatedTotalLocal: number | null;
+      };
+    };
+
+    expect(ranked.familyBundle).toBeDefined();
+    expect(ranked.familyBundle!.perProfileTopPicks).toHaveLength(2);
+    expect(Array.isArray(ranked.familyBundle!.sharedNoConflictDishes)).toBe(true);
+    expect(Array.isArray(ranked.familyBundle!.childFriendlyDishes)).toBe(true);
+    expect(ranked.familyBundle!.estimatedTotalLocal).not.toBeNull();
+
+    // Any dish mentioning shrimp/shellfish must be blocked independently for the child & overall
+    const shellfishDish = ranked.rankedDishes.find((r) =>
+      r.dish.possibleAllergens.some((a) => a.toLowerCase().includes('shellfish') || a.toLowerCase().includes('shrimp')),
+    );
+    expect(shellfishDish).toBeDefined();
+    expect(shellfishDish!.restrictionStatus).toBe('blocked');
+    expect(shellfishDish!.perProfileRestrictions.find((p) => p.profileId === child.id)?.status).toBe('blocked');
+  });
+
+  it('supports user dish correction with re-normalization and immediate restriction impact', async () => {
+    const { cookie } = await registerAndGetCookie('correct@example.com', 'Corrector');
+    const profList = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const profileId = profList.profiles[0].id;
+
+    await SELF.fetch(`https://example.com/api/profiles/${profileId}/preferences`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ allergies: ['peanut'] }),
+    });
+
+    const fixRes = await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ targetLanguage: 'en' }),
+    });
+    const { menu } = (await fixRes.json()) as {
+      menu: { id: string; dishes: Array<{ id: string; originalName: string }> };
+    };
+    const target = menu.dishes.find((d) => d.originalName.includes('だしまき')) ?? menu.dishes[0];
+
+    const patchRes = await SELF.fetch(`https://example.com/api/menus/dishes/${target.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        possibleAllergens: ['peanut'],
+        confirmedIngredients: ['egg', 'peanut oil'],
+        protein: 'egg',
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const { dish: patched } = (await patchRes.json()) as { dish: { userCorrected: boolean; possibleAllergens: string[] } };
+    expect(patched.userCorrected).toBe(true);
+    expect(patched.possibleAllergens).toContain('peanut');
+
+    const rankRes = await SELF.fetch('https://example.com/api/recommendations/rank', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ menuId: menu.id, profileIds: [profileId], mode: 'best_match' }),
+    });
+    const ranked = (await rankRes.json()) as { rankedDishes: Array<{ dish: { id: string }; restrictionStatus: string }> };
+    expect(ranked.rankedDishes.find((r) => r.dish.id === target.id)?.restrictionStatus).toBe('blocked');
+  });
+
+  it('excludes unverified branch research and falls back cleanly on sparse evidence', async () => {
+    const { cookie } = await registerAndGetCookie('branch@example.com', 'BranchCheck');
+    const profList = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const profileId = profList.profiles[0].id;
+
+    const fixRes = await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ targetLanguage: 'en' }),
+    });
+    const { menu, research } = (await fixRes.json()) as {
+      menu: { id: string };
+      research: Record<string, unknown> & { claims: Array<Record<string, unknown>> };
+    };
+
+    const unverifiedResearch = {
+      ...research,
+      verifiedBranch: false,
+      claims: research.claims.map((c) => ({ ...c, branchConfirmed: false })),
+    };
+
+    const rankUnverified = (await (
+      await SELF.fetch('https://example.com/api/recommendations/rank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          menuId: menu.id,
+          profileIds: [profileId],
+          mode: 'most_popular',
+          research: unverifiedResearch,
+        }),
+      })
+    ).json()) as { rankedDishes: Array<{ dishReviewScore: number | null; overallScore: number | null }> };
+
+    expect(rankUnverified.rankedDishes.every((r) => r.dishReviewScore === null)).toBe(true);
+    expect(rankUnverified.rankedDishes.every((r) => r.overallScore !== null)).toBe(true);
+  });
+
+  it('blocks cross-origin mutations, rejects malformed base64 & foreign restaurantId, and guards CSV export', async () => {
+    const userA = await registerAndGetCookie('sec-a@example.com', 'SecA');
+    const userB = await registerAndGetCookie('sec-b@example.com', 'SecB');
+
+    // Cross-origin mutation guard
+    const csrfRes = await SELF.fetch('https://example.com/api/diary', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: userA.cookie,
+        Origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ dishName: 'Blocked' }),
+    });
+    expect(csrfRes.status).toBe(403);
+    const csrfBody = (await csrfRes.json()) as { code: string };
+    expect(csrfBody.code).toBe('csrf_origin_mismatch');
+
+    // Create restaurant under User A
+    const restA = (await (
+      await SELF.fetch('https://example.com/api/restaurants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: userA.cookie },
+        body: JSON.stringify({ name: 'Private Branch A', city: 'Tokyo' }),
+      })
+    ).json()) as { restaurant: { id: string } };
+
+    const profB = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: userB.cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+
+    // User B cannot attach User A's restaurantId to a scan or meal rating
+    const dummySha = 'a'.repeat(64);
+    const foreignScan = await SELF.fetch('https://example.com/api/menus/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userB.cookie },
+      body: JSON.stringify({
+        restaurantId: restA.restaurant.id,
+        targetLanguage: 'en',
+        images: [
+          {
+            dataUrlOrBase64: '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRof',
+            mimeType: 'image/jpeg',
+            sha256: dummySha,
+          },
+        ],
+      }),
+    });
+    expect(foreignScan.status).toBe(404);
+
+    const foreignDiary = await SELF.fetch('https://example.com/api/diary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userB.cookie },
+      body: JSON.stringify({
+        profileId: profB.profiles[0].id,
+        restaurantId: restA.restaurant.id,
+        dishName: 'Cross Tenant',
+        rating: 4,
+      }),
+    });
+    expect(foreignDiary.status).toBe(404);
+
+    // Malformed base64 returns clean 400 (never 500)
+    const badScan = await SELF.fetch('https://example.com/api/menus/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userB.cookie },
+      body: JSON.stringify({
+        targetLanguage: 'en',
+        images: [{ dataUrlOrBase64: '%%%bad_base64_payload_%%%!', mimeType: 'image/jpeg', sha256: dummySha }],
+      }),
+    });
+    expect(badScan.status).toBe(400);
+
+    const badPhotoDiary = await SELF.fetch('https://example.com/api/diary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userB.cookie },
+      body: JSON.stringify({
+        profileId: profB.profiles[0].id,
+        dishName: '=CMD("calc")',
+        rating: 3,
+        photoBase64: '%%%bad%%%',
+        photoMimeType: 'image/jpeg',
+      }),
+    });
+    expect(badPhotoDiary.status).toBe(400);
+
+    // CSV formula neutralization
+    const formulaOk = await SELF.fetch('https://example.com/api/diary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userB.cookie },
+      body: JSON.stringify({
+        profileId: profB.profiles[0].id,
+        dishName: '=SUM(A1:A2)',
+        notes: '+1+1',
+        rating: 5,
+      }),
+    });
+    expect(formulaOk.status).toBe(201);
+
+    const csvRes = await SELF.fetch('https://example.com/api/diary/export?format=csv', {
+      headers: { Cookie: userB.cookie },
+    });
+    expect(csvRes.status).toBe(200);
+    const csvText = await csvRes.text();
+    expect(csvText).toContain('"\'=SUM(A1:A2)"');
+    expect(csvText).toContain('"\'+1+1"');
+  });
+
+  it('persists manual learned-taste overrides across rebuilds and cascades account deletion', async () => {
+    const { cookie } = await registerAndGetCookie('override@example.com', 'OverrideUser');
+    const profList = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const profileId = profList.profiles[0].id;
+
+    const overrideRes = await SELF.fetch(`https://example.com/api/profiles/${profileId}/learned`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        attributeType: 'flavor',
+        attributeValue: 'umami',
+        weight: 0.85,
+        isOverridden: true,
+      }),
+    });
+    expect(overrideRes.status).toBe(200);
+
+    const rebuildRes = await SELF.fetch(`https://example.com/api/profiles/${profileId}/rebuild-taste`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    expect(rebuildRes.status).toBe(200);
+    const { profile } = (await rebuildRes.json()) as {
+      profile: { learned: Array<{ attributeType: string; attributeValue: string; weight: number; isOverridden: boolean }> };
+    };
+    const umami = profile.learned.find((l) => l.attributeType === 'flavor' && l.attributeValue === 'umami');
+    expect(umami?.isOverridden).toBe(true);
+    expect(umami?.weight).toBe(0.85);
+
+    // Account deletion removes user & invalidates session
+    const delRes = await SELF.fetch('https://example.com/api/auth/account', {
+      method: 'DELETE',
+      headers: { Cookie: cookie },
+    });
+    expect(delRes.status).toBe(200);
+
+    const meAfter = (await (
+      await SELF.fetch('https://example.com/api/auth/me', { headers: { Cookie: cookie } })
+    ).json()) as { user: null };
+    expect(meAfter.user).toBeNull();
+  });
+
+  it('supports South Korea (KR) Naver Map URLs and grounded research without a Google Place ID', async () => {
+    const { cookie } = await registerAndGetCookie('korea@example.com', 'KoreaUser');
+
+    // Parse Naver Map URL locally without calling Google Places
+    const parseRes = await SELF.fetch('https://example.com/api/restaurants/parse-maps-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ url: 'https://map.naver.com/p/search/명동교자/place/12345678' }),
+    });
+    expect(parseRes.status).toBe(200);
+    const parseBody = (await parseRes.json()) as {
+      parsed: { provider: string; countryHint: string; externalPlaceId: string; query: string };
+      candidates: unknown[];
+    };
+    expect(parseBody.parsed.provider).toBe('naver_map');
+    expect(parseBody.parsed.countryHint).toBe('KR');
+    expect(parseBody.parsed.externalPlaceId).toBe('naver:12345678');
+    expect(parseBody.candidates).toHaveLength(0);
+
+    // Save KR restaurant with NO googlePlaceId
+    const savePayload = {
+      googlePlaceId: null,
+      externalMapProvider: 'naver_map',
+      externalPlaceId: 'naver:12345678',
+      externalMapUri: 'https://naver.me/example',
+      name: 'Myeongdong Kyoja',
+      nativeName: '명동교자',
+      city: 'Seoul',
+      countryCode: 'KR',
+      verifiedBranch: true,
+    };
+    const save1 = await SELF.fetch('https://example.com/api/restaurants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(savePayload),
+    });
+    expect(save1.status).toBe(201);
+    const { restaurant: saved } = (await save1.json()) as {
+      restaurant: { id: string; googlePlaceId: string | null; externalMapProvider: string; externalPlaceId: string; countryCode: string };
+    };
+    expect(saved.googlePlaceId).toBeNull();
+    expect(saved.externalMapProvider).toBe('naver_map');
+    expect(saved.externalPlaceId).toBe('naver:12345678');
+    expect(saved.countryCode).toBe('KR');
+
+    // Duplicate external_place_id deduplicates cleanly (200)
+    const save2 = await SELF.fetch('https://example.com/api/restaurants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(savePayload),
+    });
+    expect(save2.status).toBe(200);
+    const { restaurant: dup } = (await save2.json()) as { restaurant: { id: string } };
+    expect(dup.id).toBe(saved.id);
+
+    // Grounded research runs WITHOUT a Google Place ID (reaches Gemini -> 503 GEMINI_API_KEY, not Places)
+    const resRes = await SELF.fetch(`https://example.com/api/restaurants/${saved.id}/research`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ targetLanguage: 'en', dishNamesHint: ['칼국수'] }),
+    });
+    expect(resRes.status).toBe(503);
+    const resBody = (await resRes.json()) as { code: string; error: string };
+    expect(resBody.code).toBe('provider_not_configured');
+    expect(resBody.error).toContain('GEMINI_API_KEY');
+    expect(resBody.error).not.toContain('GOOGLE_PLACES_API_KEY');
+  });
 });

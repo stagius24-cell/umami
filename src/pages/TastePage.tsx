@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Download,
   LogOut,
   Plus,
   RefreshCw,
@@ -61,12 +62,45 @@ export function TastePage() {
   const [weightDraft, setWeightDraft] = useState<ScoringWeights>(settings.weights);
   const [dailyCap, setDailyCap] = useState(String(settings.dailyBudgetUsd));
   const [monthlyCap, setMonthlyCap] = useState(String(settings.monthlyBudgetUsd));
+  const [installPromptEvent, setInstallPromptEvent] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  } | null>(null);
+  const [showIosInstallTip, setShowIosInstallTip] = useState(false);
 
   useEffect(() => {
     setWeightDraft(settings.weights);
     setDailyCap(String(settings.dailyBudgetUsd));
     setMonthlyCap(String(settings.monthlyBudgetUsd));
   }, [settings.dailyBudgetUsd, settings.monthlyBudgetUsd, settings.weights]);
+
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const isIosSafari =
+      /iphone|ipad|ipod/i.test(window.navigator.userAgent) &&
+      /safari/i.test(window.navigator.userAgent) &&
+      !/crios|fxios|edgios/i.test(window.navigator.userAgent);
+    setShowIosInstallTip(isIosSafari && !isStandalone);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPromptEvent(
+        e as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+        },
+      );
+    };
+    const onInstalled = () => setInstallPromptEvent(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
 
   const focusedProfile = useMemo(
     () => profiles.find((p) => p.id === focusedProfileId) ?? profiles[0] ?? null,
@@ -733,6 +767,33 @@ export function TastePage() {
           />
           <span>{t.taste.storeMenuPhotos}</span>
         </label>
+
+        {installPromptEvent && (
+          <button
+            type="button"
+            onClick={() => {
+              void (async () => {
+                await installPromptEvent.prompt();
+                await installPromptEvent.userChoice.catch(() => undefined);
+                setInstallPromptEvent(null);
+              })();
+            }}
+            className="u-btn-secondary w-full text-xs"
+            style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Install Umami App</span>
+          </button>
+        )}
+
+        {showIosInstallTip && !installPromptEvent && (
+          <p
+            className="rounded-lg border px-3 py-2 text-xs leading-relaxed"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
+          >
+            In Safari, tap Share → Add to Home Screen to install Umami for offline access.
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
           <button type="button" onClick={() => void signOut()} className="u-btn-secondary flex-1 text-xs">

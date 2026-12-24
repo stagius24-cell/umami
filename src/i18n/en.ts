@@ -122,6 +122,8 @@ export const en = {
     savedBranches: 'Your confirmed branches',
     selectBranch: 'Use this branch',
     directions: 'Maps',
+    openNaverMap: 'Open in Naver Map',
+    openKakaoMap: 'Open in KakaoMap',
     empty: 'Search by city/dish or tap Use GPS to find nearby spots.',
   },
   ask: {

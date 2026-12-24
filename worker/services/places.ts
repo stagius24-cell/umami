@@ -6,6 +6,7 @@ import {
   settleBudgetReservation,
 } from './usage';
 import { BudgetExceededError, ProviderNotConfiguredError } from './gemini';
+import { inferCountryCodeFromAddress } from '../../shared/data/mapLinks';
 
 const PLACES_BASE = 'https://places.googleapis.com/v1';
 
@@ -56,6 +57,7 @@ export interface PlaceCandidate {
   name: string;
   formattedAddress: string | null;
   shortAddress: string | null;
+  countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
   primaryCuisine: string | null;
@@ -110,6 +112,7 @@ function mapRawPlace(p: RawPlace): PlaceCandidate {
     name: p.displayName?.text ?? 'Unnamed restaurant',
     formattedAddress: p.formattedAddress ?? null,
     shortAddress: p.shortFormattedAddress ?? null,
+    countryCode: inferCountryCodeFromAddress(p.formattedAddress),
     latitude: p.location?.latitude ?? null,
     longitude: p.location?.longitude ?? null,
     primaryCuisine: p.primaryTypeDisplayName?.text ?? p.primaryType ?? null,
@@ -315,18 +318,40 @@ export async function getPlaceDetails(
   }
 }
 
-const ALLOWED_MAPS_HOSTS = new Set([
+const ALLOWED_GOOGLE_MAPS_HOSTS = new Set([
   'google.com',
   'www.google.com',
   'maps.google.com',
   'maps.google.co.jp',
   'www.google.co.jp',
+  'maps.google.co.kr',
+  'www.google.co.kr',
   'maps.app.goo.gl',
   'goo.gl',
 ]);
 
+const ALLOWED_NAVER_MAP_HOSTS = new Set([
+  'map.naver.com',
+  'm.map.naver.com',
+  'm.place.naver.com',
+  'pcmap.place.naver.com',
+  'naver.me',
+]);
+
+const ALLOWED_KAKAO_MAP_HOSTS = new Set([
+  'map.kakao.com',
+  'm.map.kakao.com',
+  'place.map.kakao.com',
+  'kko.to',
+  'kko.kakao.com',
+]);
+
 export interface ParsedMapsUrl {
   valid: boolean;
+  provider: 'google_maps' | 'naver_map' | 'kakao_map' | 'unknown';
+  countryHint: string | null;
+  externalPlaceId: string | null;
+  shareUrl: string | null;
   isShortLink: boolean;
   query: string | null;
   placeId: string | null;
@@ -335,27 +360,161 @@ export interface ParsedMapsUrl {
   reason?: string;
 }
 
-/** Pure local Google Maps URL parser — zero arbitrary HTTP fetching (zero SSRF). */
+/** Pure local Google Maps / Naver Map / KakaoMap URL parser — zero arbitrary HTTP fetching (zero SSRF). */
 export function parseGoogleMapsUrl(rawUrl: string): ParsedMapsUrl {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
   } catch {
-    return { valid: false, isShortLink: false, query: null, placeId: null, lat: null, lng: null, reason: 'Invalid URL format' };
+    return {
+      valid: false,
+      provider: 'unknown',
+      countryHint: null,
+      externalPlaceId: null,
+      shareUrl: null,
+      isShortLink: false,
+      query: null,
+      placeId: null,
+      lat: null,
+      lng: null,
+      reason: 'Invalid URL format',
+    };
   }
 
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return { valid: false, isShortLink: false, query: null, placeId: null, lat: null, lng: null, reason: 'Only http/https URLs are accepted' };
+    return {
+      valid: false,
+      provider: 'unknown',
+      countryHint: null,
+      externalPlaceId: null,
+      shareUrl: null,
+      isShortLink: false,
+      query: null,
+      placeId: null,
+      lat: null,
+      lng: null,
+      reason: 'Only http/https URLs are accepted',
+    };
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (!ALLOWED_MAPS_HOSTS.has(host)) {
-    return { valid: false, isShortLink: false, query: null, placeId: null, lat: null, lng: null, reason: 'Not a recognized Google Maps domain' };
+  const safeHref = parsed.toString();
+  const path = (() => {
+    try {
+      return decodeURIComponent(parsed.pathname);
+    } catch {
+      return parsed.pathname;
+    }
+  })();
+
+  if (ALLOWED_NAVER_MAP_HOSTS.has(host)) {
+    if (host === 'naver.me') {
+      return {
+        valid: true,
+        provider: 'naver_map',
+        countryHint: 'KR',
+        externalPlaceId: null,
+        shareUrl: safeHref,
+        isShortLink: true,
+        query: null,
+        placeId: null,
+        lat: null,
+        lng: null,
+        reason: 'Short naver.me link saved as a Naver Map identifier without server-side expansion (SSRF protection). Enter the restaurant name to finish confirming this branch.',
+      };
+    }
+
+    const naverIdMatch = path.match(/\/(?:place|restaurant)\/(\d+)/);
+    const naverSearchMatch = path.match(/\/search\/([^/]+)/);
+    const query =
+      (naverSearchMatch ? naverSearchMatch[1].replace(/\+/g, ' ') : null) ??
+      parsed.searchParams.get('query') ??
+      parsed.searchParams.get('q');
+
+    return {
+      valid: true,
+      provider: 'naver_map',
+      countryHint: 'KR',
+      externalPlaceId: naverIdMatch ? `naver:${naverIdMatch[1]}` : null,
+      shareUrl: safeHref,
+      isShortLink: false,
+      query: query ? query.trim() : null,
+      placeId: null,
+      lat: null,
+      lng: null,
+    };
   }
+
+  if (ALLOWED_KAKAO_MAP_HOSTS.has(host)) {
+    if (host === 'kko.to' || host === 'kko.kakao.com') {
+      return {
+        valid: true,
+        provider: 'kakao_map',
+        countryHint: 'KR',
+        externalPlaceId: null,
+        shareUrl: safeHref,
+        isShortLink: true,
+        query: null,
+        placeId: null,
+        lat: null,
+        lng: null,
+        reason: 'Short KakaoMap link saved as a KakaoMap identifier without server-side expansion (SSRF protection). Enter the restaurant name to finish confirming this branch.',
+      };
+    }
+
+    const placeHostId = host === 'place.map.kakao.com' ? path.match(/^\/(?:m\/)?(\d+)/) : null;
+    const itemId = parsed.searchParams.get('itemId');
+    const numericId = placeHostId?.[1] ?? (itemId && /^\d+$/.test(itemId) ? itemId : null);
+
+    const linkCoordMatch = path.match(/\/link\/(?:map|to)\/([^,/]+),(-?\d+\.\d+),(-?\d+\.\d+)/);
+    const linkNameOnlyMatch = !linkCoordMatch ? path.match(/\/link\/(?:map|to|search)\/([^,/]+)/) : null;
+    const query =
+      (linkCoordMatch ? linkCoordMatch[1] : null) ??
+      (linkNameOnlyMatch ? linkNameOnlyMatch[1] : null) ??
+      parsed.searchParams.get('q') ??
+      parsed.searchParams.get('name');
+    const lat = linkCoordMatch ? Number(linkCoordMatch[2]) : null;
+    const lng = linkCoordMatch ? Number(linkCoordMatch[3]) : null;
+
+    return {
+      valid: true,
+      provider: 'kakao_map',
+      countryHint: 'KR',
+      externalPlaceId: numericId ? `kakao:${numericId}` : null,
+      shareUrl: safeHref,
+      isShortLink: false,
+      query: query ? query.trim() : null,
+      placeId: null,
+      lat: Number.isFinite(lat) ? lat : null,
+      lng: Number.isFinite(lng) ? lng : null,
+    };
+  }
+
+  if (!ALLOWED_GOOGLE_MAPS_HOSTS.has(host)) {
+    return {
+      valid: false,
+      provider: 'unknown',
+      countryHint: null,
+      externalPlaceId: null,
+      shareUrl: null,
+      isShortLink: false,
+      query: null,
+      placeId: null,
+      lat: null,
+      lng: null,
+      reason: 'Not a recognized Google Maps, Naver Map, or KakaoMap domain',
+    };
+  }
+
+  const countryHint = host.endsWith('.co.kr') ? 'KR' : host.endsWith('.co.jp') ? 'JP' : null;
 
   if (host === 'maps.app.goo.gl' || host === 'goo.gl') {
     return {
       valid: true,
+      provider: 'google_maps',
+      countryHint,
+      externalPlaceId: null,
+      shareUrl: safeHref,
       isShortLink: true,
       query: null,
       placeId: null,
@@ -365,7 +524,6 @@ export function parseGoogleMapsUrl(rawUrl: string): ParsedMapsUrl {
     };
   }
 
-  const path = decodeURIComponent(parsed.pathname);
   const placeMatch = path.match(/\/maps\/place\/([^/]+)/);
   const query =
     (placeMatch ? placeMatch[1].replace(/\+/g, ' ') : null) ??
@@ -379,6 +537,10 @@ export function parseGoogleMapsUrl(rawUrl: string): ParsedMapsUrl {
 
   return {
     valid: true,
+    provider: 'google_maps',
+    countryHint,
+    externalPlaceId: null,
+    shareUrl: safeHref,
     isShortLink: false,
     query: query ? query.trim() : null,
     placeId: placeId ? placeId.trim() : null,
@@ -386,3 +548,5 @@ export function parseGoogleMapsUrl(rawUrl: string): ParsedMapsUrl {
     lng: Number.isFinite(lng) ? lng : null,
   };
 }
+
+export const parseRestaurantMapUrl = parseGoogleMapsUrl;

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { WorkerEnv, AppVariables } from './env';
-import { securityHeaders } from './middleware/security';
+import { sameOriginMutationGuard, securityHeaders } from './middleware/security';
 import { requireAuth } from './middleware/auth';
 import { authRoutes } from './routes/auth';
 import { profileRoutes } from './routes/profiles';
@@ -14,6 +14,7 @@ import { settingsRoutes } from './routes/settings';
 const app = new Hono<{ Bindings: WorkerEnv; Variables: AppVariables }>();
 
 app.use('*', securityHeaders);
+app.use('/api/*', sameOriginMutationGuard);
 
 app.use('/api/*', async (c, next) => {
   c.set('requestId', crypto.randomUUID());

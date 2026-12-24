@@ -218,9 +218,14 @@ export interface MenuScanRecord {
   dishes: Dish[];
 }
 
+export type ExternalMapProvider = 'google_maps' | 'naver_map' | 'kakao_map' | 'manual' | 'storefront';
+
 export interface Restaurant {
   id: string;
   googlePlaceId: string | null;
+  externalMapProvider?: ExternalMapProvider | null;
+  externalPlaceId?: string | null;
+  externalMapUri?: string | null;
   name: string;
   nativeName: string | null;
   branchLabel: string | null;

@@ -82,6 +82,7 @@ export interface DiscoveryPlace {
   name: string;
   formattedAddress: string | null;
   shortAddress: string | null;
+  countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
   primaryCuisine: string | null;
@@ -258,7 +259,16 @@ export const api = {
     },
     parseMapsUrl: (url: string) =>
       apiRequest<{
-        parsed: { valid: boolean; isShortLink: boolean; query: string | null; reason?: string };
+        parsed: {
+          valid: boolean;
+          provider: 'google_maps' | 'naver_map' | 'kakao_map' | 'unknown';
+          countryHint: string | null;
+          externalPlaceId: string | null;
+          shareUrl: string | null;
+          isShortLink: boolean;
+          query: string | null;
+          reason?: string;
+        };
         candidates: DiscoveryPlace[];
         notice?: string;
       }>('/api/restaurants/parse-maps-url', { method: 'POST', body: JSON.stringify({ url }) }),
@@ -271,6 +281,9 @@ export const api = {
       }),
     confirmBranch: (body: {
       googlePlaceId?: string | null;
+      externalMapProvider?: 'google_maps' | 'naver_map' | 'kakao_map' | 'manual' | 'storefront' | null;
+      externalPlaceId?: string | null;
+      externalMapUri?: string | null;
       name: string;
       nativeName?: string | null;
       branchLabel?: string | null;
