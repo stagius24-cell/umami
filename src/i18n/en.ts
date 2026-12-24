@@ -297,6 +297,17 @@ export const en = {
     copy: 'Copy',
     copied: 'Copied',
   },
+  toasts: {
+    locationReady: 'Location ready for nearby restaurant search (not stored).',
+    savedBranch: 'Saved branch:',
+    confirmedBranch: 'Confirmed branch:',
+    usingBranch: 'Using branch:',
+    usingBranchResearch: 'Researching reviews for',
+    loadedFixtureJp: 'Loaded labeled Dev Fixture Tokyo Izakaya menu.',
+    loadedFixtureKr: 'Loaded labeled Dev Fixture Seoul Kalguksu & BBQ menu.',
+    matchedCachedScan: 'Matched cached scan by SHA-256 hash — 0 AI tokens spent!',
+    extractedDishes: 'dishes extracted.',
+  },
 };
 
 export type TranslationDict = typeof en;

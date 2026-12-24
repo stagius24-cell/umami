@@ -152,7 +152,7 @@ export function DiscoverPage() {
         const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setCoords(next);
         setLocating(false);
-        showToast('Location ready for nearby restaurant search (not stored).');
+        showToast(t.toasts.locationReady);
         void runSearch({ lat: next.lat, lng: next.lng });
       },
       () => {
@@ -182,8 +182,8 @@ export function DiscoverPage() {
       await linkRestaurantToActiveMenu(restaurant, triggerResearch);
       showToast(
         triggerResearch
-          ? `Selected ${restaurant.name} & started ephemeral research.`
-          : `Confirmed branch: ${restaurant.name}.`,
+          ? `${t.toasts.usingBranchResearch} ${restaurant.name}…`
+          : `${t.toasts.confirmedBranch} ${restaurant.name}`,
       );
       setActiveTab('scan');
     } catch (err) {
@@ -197,8 +197,8 @@ export function DiscoverPage() {
     await linkRestaurantToActiveMenu(restaurant, triggerResearch);
     showToast(
       triggerResearch
-        ? `Using ${restaurant.name} & researching reviews…`
-        : `Using ${restaurant.name}.`,
+        ? `${t.toasts.usingBranchResearch} ${restaurant.name}…`
+        : `${t.toasts.usingBranch} ${restaurant.name}`,
     );
     setActiveTab('scan');
   };
@@ -269,7 +269,7 @@ export function DiscoverPage() {
       setAddAddress('');
       setParsedMeta(null);
       setAddNotice(null);
-      showToast(`Saved branch: ${restaurant.name}`);
+      showToast(`${t.toasts.savedBranch} ${restaurant.name}`);
     } catch (err) {
       setAddNotice(err instanceof Error ? err.message : 'Could not save branch.');
     } finally {

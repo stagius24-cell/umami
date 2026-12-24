@@ -164,9 +164,9 @@ export function ScanPage() {
       setActiveMenuBundle(bundle);
       setPages([]);
       if (bundle.cacheHit) {
-        showToast('Matched cached scan by SHA-256 hash — 0 AI tokens spent!');
+        showToast(t.toasts.matchedCachedScan);
       } else {
-        showToast(`Extracted ${bundle.menu.dishes.length} dishes.`);
+        showToast(`${bundle.menu.dishes.length} ${t.toasts.extractedDishes}`);
       }
       // If branch already confirmed, run research in parallel without blocking provisional menu ranking!
       if (activeRestaurant && activeRestaurant.verifiedBranch && settings.enableRestaurantResearch) {
@@ -194,11 +194,7 @@ export function ScanPage() {
     try {
       const bundle = await api.menus.loadDevFixture(settings.translationLanguage, preset);
       setActiveMenuBundle(bundle);
-      showToast(
-        preset === 'kr_seoul'
-          ? 'Loaded labeled Dev Fixture Seoul Kalguksu & BBQ menu.'
-          : 'Loaded labeled Dev Fixture Tokyo Izakaya menu.',
-      );
+      showToast(preset === 'kr_seoul' ? t.toasts.loadedFixtureKr : t.toasts.loadedFixtureJp);
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Could not load dev fixture.');
     } finally {

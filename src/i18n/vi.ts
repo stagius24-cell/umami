@@ -299,4 +299,15 @@ export const vi: TranslationDict = {
     copy: 'Sao chép',
     copied: 'Đã chép',
   },
+  toasts: {
+    locationReady: 'Đã sẵn sàng vị trí để tìm quán gần đây (không lưu trữ).',
+    savedBranch: 'Đã lưu chi nhánh:',
+    confirmedBranch: 'Đã xác nhận chi nhánh:',
+    usingBranch: 'Đang dùng chi nhánh:',
+    usingBranchResearch: 'Đang tìm đánh giá cho',
+    loadedFixtureJp: 'Đã tải dữ liệu mẫu Izakaya Tokyo.',
+    loadedFixtureKr: 'Đã tải dữ liệu mẫu Kalguksu & Nướng Seoul.',
+    matchedCachedScan: 'Khớp bản quét đã lưu theo SHA-256 — tốn 0 token AI!',
+    extractedDishes: 'món đã được trích xuất.',
+  },
 };
