@@ -6,6 +6,7 @@ import {
   resolveWaiterLanguage,
   translateRestrictionForWaiter,
 } from '@shared/data/orderingPhrases';
+import { useApp } from '@/context/AppContext';
 import { ModalDialog } from './ModalDialog';
 
 const LANG_OPTIONS = [
@@ -32,6 +33,7 @@ export function WaiterCardModal({
   countryCode,
   selectedProfiles,
 }: WaiterCardModalProps) {
+  const { t } = useApp();
   const [qty, setQty] = useState(1);
   const resolvedDefault = resolveWaiterLanguage({
     menuLanguage,
@@ -69,8 +71,8 @@ export function WaiterCardModal({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title="Show to Waiter"
-      subtitle={`Polite ${phrases.languageName} ordering card — hand screen to staff`}
+      title={t.modals.waiterTitle}
+      subtitle={`${t.modals.waiterSubtitleLead} ${phrases.languageName} ${t.modals.waiterSubtitleTail}`}
     >
       <div className="space-y-3">
         <div className="u-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Ordering card language">
@@ -109,7 +111,7 @@ export function WaiterCardModal({
               <button
                 type="button"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
+                aria-label={t.modals.decreaseQty}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-neutral-400 bg-white text-neutral-900"
               >
                 <Minus className="h-4 w-4" aria-hidden="true" />
@@ -118,7 +120,7 @@ export function WaiterCardModal({
               <button
                 type="button"
                 onClick={() => setQty((q) => Math.min(5, q + 1))}
-                aria-label="Increase quantity"
+                aria-label={t.modals.increaseQty}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-neutral-400 bg-white text-neutral-900"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />

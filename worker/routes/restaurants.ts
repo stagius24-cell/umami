@@ -14,6 +14,11 @@ import {
   type PlaceCandidate,
 } from '../services/places';
 import {
+  scoreDiscoveryCandidate,
+  sortDiscoveryCandidates,
+} from '../../shared/engine/discovery';
+import { normalizeToken } from '../../shared/data/allergens';
+import {
   BudgetExceededError,
   ProviderNotConfiguredError,
   identifyStorefrontFromImage,
@@ -43,76 +48,6 @@ const confirmBranchSchema = z.object({
 });
 
 export const restaurantRoutes = new Hono<{ Bindings: WorkerEnv; Variables: AppVariables }>();
-
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-}
-
-function scoreDiscoveryCandidate(
-  candidate: PlaceCandidate,
-  cuisines: string[],
-  mode: DiscoveryMode,
-  refLat?: number,
-  refLng?: number,
-) {
-  let score = 55;
-  const reasons: string[] = [];
-  const cuisineText = `${candidate.primaryCuisine ?? ''} ${candidate.name}`.toLowerCase();
-
-  if (cuisines.some((c) => cuisineText.includes(c.toLowerCase()))) {
-    score += 18;
-    reasons.push(`Matches cuisine preference (${candidate.primaryCuisine ?? 'cuisine'})`);
-  }
-  if (candidate.rating !== null) {
-    score += Math.round((candidate.rating - 3.5) * 12);
-  }
-  if (mode === 'family_friendly' && candidate.goodForChildren) {
-    score += 16;
-    reasons.push('Marked good for children on Google Places');
-  }
-  if (
-    mode === 'best_value' &&
-    (candidate.priceLevel === 'PRICE_LEVEL_INEXPENSIVE' || candidate.priceLevel === 'PRICE_LEVEL_MODERATE')
-  ) {
-    score += 14;
-    reasons.push('Moderate or budget-friendly price tier');
-  }
-  if (
-    mode === 'hidden_gems' &&
-    candidate.rating !== null &&
-    candidate.rating >= 4.2 &&
-    (candidate.userRatingCount ?? 0) < 250
-  ) {
-    score += 16;
-    reasons.push('High rating with smaller review footprint');
-  }
-  if (mode === 'local_favorites' && (candidate.userRatingCount ?? 0) >= 200) {
-    score += 12;
-    reasons.push('Well-reviewed local favorite');
-  }
-
-  const distanceMeters =
-    refLat !== undefined && refLng !== undefined && candidate.latitude !== null && candidate.longitude !== null
-      ? haversineMeters(refLat, refLng, candidate.latitude, candidate.longitude)
-      : null;
-
-  return {
-    ...candidate,
-    distanceMeters,
-    compatibilityScore: Math.max(20, Math.min(98, score)),
-    compatibilityReason:
-      reasons[0] ?? (candidate.primaryCuisine ? `${candidate.primaryCuisine} option` : 'Nearby restaurant match'),
-  };
-}
 
 restaurantRoutes.get('/search', async (c) => {
   const user = c.get('user');
@@ -151,23 +86,56 @@ restaurantRoutes.get('/search', async (c) => {
       return c.json({ error: 'Provide a search query (`q`) or GPS coordinates (`lat`, `lng`).' }, 400);
     }
 
-    const defaultProf = await c.env.DB.prepare(
-      'SELECT id FROM profiles WHERE user_id = ? AND is_default = 1 LIMIT 1',
-    )
-      .bind(user.id)
-      .first<{ id: string }>();
-    const cuisines = defaultProf
-      ? (await loadProfileExplicitAndLearned(c.env.DB, defaultProf.id)).explicit.favoriteCuisines
-      : [];
+    const [defaultProf, savedRows, visitedMealRows] = await Promise.all([
+      c.env.DB.prepare('SELECT id FROM profiles WHERE user_id = ? AND is_default = 1 LIMIT 1')
+        .bind(user.id)
+        .first<{ id: string }>(),
+      c.env.DB.prepare('SELECT google_place_id, name FROM restaurants WHERE user_id = ?')
+        .bind(user.id)
+        .all<{ google_place_id: string | null; name: string }>(),
+      c.env.DB.prepare(
+        'SELECT DISTINCT restaurant_name FROM meal_ratings WHERE user_id = ? AND is_deleted = 0 AND restaurant_name IS NOT NULL',
+      )
+        .bind(user.id)
+        .all<{ restaurant_name: string }>(),
+    ]);
 
-    let results = rawPlaces.map((p) => scoreDiscoveryCandidate(p, cuisines, mode, lat, lng));
+    const profilePrefs = defaultProf
+      ? await loadProfileExplicitAndLearned(c.env.DB, defaultProf.id)
+      : null;
+
+    const favoriteCuisines = profilePrefs?.explicit.favoriteCuisines ?? [];
+    const favoriteDishes = profilePrefs?.explicit.favoriteDishes ?? [];
+    const positiveLearnedTerms = (profilePrefs?.learned ?? [])
+      .filter((lp) => lp.weight >= 0.2 && ['cuisine', 'category', 'protein', 'cooking_method'].includes(lp.attributeType))
+      .map((lp) => lp.attributeValue);
+
+    const visitedPlaceIds = new Set(
+      (savedRows.results ?? []).map((r) => r.google_place_id).filter((id): id is string => Boolean(id)),
+    );
+    const visitedRestaurantNames = new Set(
+      [
+        ...(savedRows.results ?? []).map((r) => r.name),
+        ...(visitedMealRows.results ?? []).map((r) => r.restaurant_name),
+      ].map(normalizeToken),
+    );
+
+    let results = rawPlaces.map((p) =>
+      scoreDiscoveryCandidate(p, {
+        favoriteCuisines,
+        favoriteDishes,
+        positiveLearnedTerms,
+        mode,
+        refLat: Number.isFinite(lat) ? lat : undefined,
+        refLng: Number.isFinite(lng) ? lng : undefined,
+        queryHint: q,
+        visitedPlaceIds,
+        visitedRestaurantNames,
+      }),
+    );
     if (priceFilter) results = results.filter((r) => r.priceLevel === priceFilter);
     if (familyOnly) results = results.filter((r) => r.goodForChildren !== false);
-    if (mode === 'surprise_me') {
-      results.sort((a, b) => a.googlePlaceId.localeCompare(b.googlePlaceId));
-    } else {
-      results.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
-    }
+    results = sortDiscoveryCandidates(results, mode);
 
     return c.json({ results, mode });
   } catch (err) {

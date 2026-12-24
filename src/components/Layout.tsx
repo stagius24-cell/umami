@@ -35,8 +35,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const selectedLabel =
     selectedProfileIds.length > 1
-      ? `${selectedProfileIds.length} profiles`
-      : profiles.find((p) => p.id === selectedProfileIds[0])?.name ?? 'Me';
+      ? `${selectedProfileIds.length} ${t.layout.profilesLabel}`
+      : profiles.find((p) => p.id === selectedProfileIds[0])?.name ?? t.layout.defaultMe;
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'discover', label: t.nav.discover, icon: Compass },
@@ -90,7 +90,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   backgroundColor: 'var(--warning-bg)',
                   color: 'var(--warning)',
                 }}
-                aria-label={isOnline ? `${pendingSyncCount} pending sync` : t.common.offline}
+                aria-label={isOnline ? `${pendingSyncCount} ${t.layout.pendingSyncAria}` : t.common.offline}
               >
                 {isOnline ? <RefreshCw className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
                 <span>{isOnline ? pendingSyncCount : t.common.offline}</span>
@@ -101,14 +101,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={() => setActiveTab('taste')}
               className="inline-flex min-h-11 max-w-[116px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
-              title="Manage profiles & taste"
+              title={t.layout.manageProfilesTitle}
             >
               <span className="truncate">{selectedLabel}</span>
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={`Switch to ${effectiveTheme === 'dark' ? 'light' : 'dark'} mode`}
+              aria-label={effectiveTheme === 'dark' ? t.layout.switchToLight : t.layout.switchToDark}
               className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
               style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--elevated)', color: 'var(--ink)' }}
             >
@@ -139,7 +139,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
 
         <nav
-          aria-label="Primary navigation"
+          aria-label={t.layout.primaryNav}
           className="fixed bottom-0 left-1/2 z-30 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
           style={{
             borderColor: 'var(--border)',

@@ -782,7 +782,7 @@ export function TastePage() {
             style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            <span>Install Umami App</span>
+            <span>{t.taste.installAppBtn}</span>
           </button>
         )}
 
@@ -791,7 +791,7 @@ export function TastePage() {
             className="rounded-lg border px-3 py-2 text-xs leading-relaxed"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
           >
-            In Safari, tap Share → Add to Home Screen to install Umami for offline access.
+            {t.taste.iosInstallTip}
           </p>
         )}
 

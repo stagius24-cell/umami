@@ -1,7 +1,9 @@
 import { ExternalLink, FlaskConical, Info } from 'lucide-react';
 import type { ResearchBundle } from '@shared/types/domain';
+import { useApp } from '@/context/AppContext';
 
 export function SourceCitations({ research }: { research: ResearchBundle }) {
+  const { t } = useApp();
   return (
     <div className="u-card space-y-3 p-3.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -12,7 +14,7 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
             <Info className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
           )}
           <span>
-            {research.isDevFixture ? 'Development Sample Evidence (Not Live)' : 'Grounded Branch Research (Ephemeral)'}
+            {research.isDevFixture ? t.modals.citationsDev : t.modals.citationsLive}
           </span>
         </div>
         <span
@@ -23,7 +25,7 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
             color: 'var(--ink)',
           }}
         >
-          Confidence: {research.researchConfidence}
+          {t.modals.citationsConfidence}: {research.researchConfidence}
         </span>
       </div>
 
@@ -42,14 +44,14 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
 
       {research.signatureDishes.length > 0 && (
         <div>
-          <span className="font-semibold">Signature / House specialties: </span>
+          <span className="font-semibold">{t.modals.citationsSignatures}: </span>
           <span>{research.signatureDishes.join(' · ')}</span>
         </div>
       )}
 
       {research.queriesExecuted.length > 0 && (
         <div style={{ color: 'var(--ink-muted)' }}>
-          <span className="font-semibold">Native queries ({research.language}): </span>
+          <span className="font-semibold">{t.modals.citationsQueries} ({research.language}): </span>
           <span>{research.queriesExecuted.slice(0, 5).join(' · ')}</span>
         </div>
       )}
@@ -72,7 +74,7 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
 
       {research.sources.length > 0 && (
         <div className="space-y-1 border-t pt-2" style={{ borderColor: 'var(--border)' }}>
-          <p className="font-semibold">Sources</p>
+          <p className="font-semibold">{t.modals.citationsSources}</p>
           <ul className="space-y-1">
             {research.sources.map((src, i) => (
               <li key={`${src.url}-${i}`}>

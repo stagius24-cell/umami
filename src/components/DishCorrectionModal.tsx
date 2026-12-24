@@ -19,7 +19,7 @@ const splitArr = (s: string) =>
     .filter(Boolean);
 
 export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrectionModalProps) {
-  const { showToast } = useApp();
+  const { t, showToast } = useApp();
   const [originalName, setOriginalName] = useState('');
   const [translatedName, setTranslatedName] = useState('');
   const [price, setPrice] = useState('');
@@ -73,15 +73,15 @@ export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrec
     <ModalDialog
       open={open}
       onClose={onClose}
-      title="Correct Extracted Dish"
-      subtitle="Verified edits improve ranking accuracy and allergen checks."
+      title={t.modals.dishEditTitle}
+      subtitle={t.modals.dishEditSubtitle}
       footer={
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="u-btn-secondary">
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" form="dish-edit-form" disabled={saving} className="u-btn-primary">
-            {saving ? 'Saving…' : 'Save Correction'}
+            {saving ? t.modals.saving : t.modals.saveCorrection}
           </button>
         </div>
       }
@@ -89,7 +89,7 @@ export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrec
       <form id="dish-edit-form" onSubmit={handleSubmit} className="space-y-3">
         <div className="space-y-1">
           <label htmlFor="edit-orig" className="block text-xs font-semibold">
-            Original dish name
+            {t.modals.originalName}
           </label>
           <input
             id="edit-orig"
@@ -102,7 +102,7 @@ export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrec
         </div>
         <div className="space-y-1">
           <label htmlFor="edit-trans" className="block text-xs font-semibold">
-            Translated dish name
+            {t.modals.translatedName}
           </label>
           <input
             id="edit-trans"

@@ -29,6 +29,11 @@ const CANONICAL_DISH_DICT: CanonicalEntry[] = [
   { key: 'edamame_ohitashi', aliases: ['釜揚げ枝豆', '枝豆', 'edamame'] },
   { key: 'yakitori_chicken', aliases: ['大山鶏の炭火塩焼き', '焼き鳥', 'yakitori', 'charcoal-grilled chicken'] },
   { key: 'sashimi_assortment', aliases: ['お刺身盛り合わせ', '刺身', 'sashimi assortment', 'sashimi'] },
+  { key: 'kalguksu', aliases: ['칼국수', 'kalguksu', 'knife-cut noodles'] },
+  { key: 'mandu', aliases: ['만두', 'mandu', 'korean dumplings'] },
+  { key: 'samgyeopsal', aliases: ['삼겹살', 'samgyeopsal', 'grilled pork belly'] },
+  { key: 'kimchi_jjigae', aliases: ['김치찌개', 'kimchi jjigae', 'kimchi stew'] },
+  { key: 'bibimbap', aliases: ['비빔밥', 'bibimbap'] },
 ];
 
 export function resolveCanonicalDish(
@@ -79,7 +84,9 @@ export function normalizeProtein(raw: string | null | undefined): string | undef
 export function normalizeDishCategory(raw: string | null | undefined, dishName = ''): string | undefined {
   const combined = normalizeToken(`${raw ?? ''} ${dishName}`);
   if (combined.includes('ramen') || combined.includes('ラーメン')) return 'ramen';
-  if (combined.includes('udon') || combined.includes('soba') || combined.includes('noodle') || combined.includes('麺')) return 'noodles';
+  if (combined.includes('udon') || combined.includes('soba') || combined.includes('noodle') || combined.includes('麺') || combined.includes('칼국수')) return 'noodles';
+  if (/\b(drinks?|beverages?|tea|beer|sake|highball|soju|makgeolli|soda|juice|coffee)\b|음료|맥주|소주|녹차|홍차|보리차|ドリンク|お茶|ビール/.test(combined)) return 'drink';
+  if (/\b(miso soup|soups?|broth|jjigae|tang|guk|gukbap)\b|汁|スープ|찌개|탕|국물|미역국|콩나물국|국밥/.test(combined)) return 'soup';
   if (combined.includes('sashimi') || combined.includes('sushi') || combined.includes('刺') || combined.includes('寿司')) return 'sushi_sashimi';
   if (combined.includes('grill') || combined.includes('yakitori') || combined.includes('炭火') || combined.includes('焼')) return 'grill';
   if (combined.includes('tempura') || combined.includes('fried') || combined.includes('天ぷら') || combined.includes('唐揚')) return 'fried';

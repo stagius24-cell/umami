@@ -40,6 +40,7 @@ interface AppContextValue {
   pendingSyncCount: number;
   syncConflicts: SyncConflict[];
   dismissConflict: (mutationId: string) => void;
+  resolveSyncConflict: (mutationId: string, strategy: 'keep_server' | 'apply_local') => Promise<void>;
   toast: string | null;
   showToast: (msg: string) => void;
 
@@ -85,7 +86,7 @@ interface AppContextValue {
   }) => Promise<void>;
   submitMealCreate: (payload: CreateMealPayload) => Promise<{ offline: boolean; conflict?: SyncConflict }>;
   submitMealUpdate: (id: string, payload: UpdateMealPayload) => Promise<{ offline: boolean; conflict?: boolean }>;
-  submitMealDelete: (id: string, expectedRevision?: number) => Promise<{ offline: boolean }>;
+  submitMealDelete: (id: string, expectedRevision?: number) => Promise<{ offline: boolean; conflict?: boolean }>;
   syncOfflineQueue: (force?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -446,12 +447,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const submitMealUpdate = useCallback(
     async (id: string, payload: UpdateMealPayload): Promise<{ offline: boolean; conflict?: boolean }> => {
       const mutationId = payload.mutationId ?? crypto.randomUUID();
+      const fullPayload = { ...payload, mutationId };
       if (!navigator.onLine) {
         await enqueueMutation({
           mutationId,
           kind: 'update',
           id,
-          payload: { ...payload, mutationId },
+          payload: fullPayload,
           createdAt: new Date().toISOString(),
           attempts: 0,
         });
@@ -459,16 +461,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('Edit queued offline — will sync when connected.');
         return { offline: true };
       }
-      await api.diary.update(id, { ...payload, mutationId });
-      await Promise.all([refreshDiary(), refreshProfiles()]);
-      if (activeMenu) await rerunRanking({ menu: activeMenu });
-      return { offline: false };
+      try {
+        await api.diary.update(id, fullPayload);
+        await Promise.all([refreshDiary(), refreshProfiles()]);
+        if (activeMenu) await rerunRanking({ menu: activeMenu });
+        return { offline: false };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          setSyncConflicts((prev) => [
+            ...prev,
+            {
+              mutation: {
+                mutationId,
+                kind: 'update',
+                id,
+                payload: fullPayload,
+                createdAt: new Date().toISOString(),
+                attempts: 0,
+              },
+              serverRevision: Number(err.details?.serverRevision ?? 0),
+              serverEntry: err.details?.serverEntry as MealRatingRecord | undefined,
+              message: err.message,
+            },
+          ]);
+          await Promise.all([refreshDiary(), refreshProfiles()]);
+          showToast('Sync conflict detected — review in Food Diary.');
+          return { offline: false, conflict: true };
+        }
+        if (!(err instanceof ApiError)) {
+          await enqueueMutation({
+            mutationId,
+            kind: 'update',
+            id,
+            payload: fullPayload,
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          });
+          await refreshPendingCount();
+          showToast('Connection lost — edit queued offline for sync.');
+          return { offline: true };
+        }
+        throw err;
+      }
     },
     [activeMenu, refreshDiary, refreshPendingCount, refreshProfiles, rerunRanking, showToast],
   );
 
   const submitMealDelete = useCallback(
-    async (id: string, expectedRevision?: number): Promise<{ offline: boolean }> => {
+    async (id: string, expectedRevision?: number): Promise<{ offline: boolean; conflict?: boolean }> => {
       const mutationId = crypto.randomUUID();
       if (!navigator.onLine) {
         await enqueueMutation({
@@ -483,12 +523,97 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('Delete queued offline.');
         return { offline: true };
       }
-      await api.diary.remove(id, { mutationId, expectedRevision });
-      await Promise.all([refreshDiary(), refreshProfiles()]);
-      if (activeMenu) await rerunRanking({ menu: activeMenu });
-      return { offline: false };
+      try {
+        await api.diary.remove(id, { mutationId, expectedRevision });
+        await Promise.all([refreshDiary(), refreshProfiles()]);
+        if (activeMenu) await rerunRanking({ menu: activeMenu });
+        return { offline: false };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          setSyncConflicts((prev) => [
+            ...prev,
+            {
+              mutation: {
+                mutationId,
+                kind: 'delete',
+                id,
+                expectedRevision,
+                createdAt: new Date().toISOString(),
+                attempts: 0,
+              },
+              serverRevision: Number(err.details?.serverRevision ?? 0),
+              serverEntry: err.details?.serverEntry as MealRatingRecord | undefined,
+              message: err.message,
+            },
+          ]);
+          await Promise.all([refreshDiary(), refreshProfiles()]);
+          showToast('Delete conflicted with a newer server revision — review in Food Diary.');
+          return { offline: false, conflict: true };
+        }
+        if (!(err instanceof ApiError)) {
+          await enqueueMutation({
+            mutationId,
+            kind: 'delete',
+            id,
+            expectedRevision,
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          });
+          await refreshPendingCount();
+          showToast('Connection lost — delete queued offline.');
+          return { offline: true };
+        }
+        throw err;
+      }
     },
     [activeMenu, refreshDiary, refreshPendingCount, refreshProfiles, rerunRanking, showToast],
+  );
+
+  const resolveSyncConflict = useCallback(
+    async (mutationId: string, strategy: 'keep_server' | 'apply_local') => {
+      const conflict = syncConflicts.find((c) => c.mutation.mutationId === mutationId);
+      if (!conflict) return;
+
+      if (strategy === 'keep_server') {
+        setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId));
+        await Promise.all([refreshDiary(), refreshProfiles()]);
+        if (activeMenu) await rerunRanking({ menu: activeMenu });
+        showToast('Kept server version.');
+        return;
+      }
+
+      const freshMutationId = crypto.randomUUID();
+      const targetRev = conflict.serverRevision;
+      if (conflict.mutation.kind === 'update') {
+        const res = await submitMealUpdate(conflict.mutation.id, {
+          ...conflict.mutation.payload,
+          expectedRevision: targetRev,
+          mutationId: freshMutationId,
+        });
+        setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId));
+        if (!res.offline && !res.conflict) {
+          showToast('Applied your edit on top of the latest revision.');
+        }
+      } else if (conflict.mutation.kind === 'delete') {
+        const res = await submitMealDelete(conflict.mutation.id, targetRev);
+        setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId));
+        if (!res.offline && !res.conflict) {
+          showToast('Deleted meal using the latest revision.');
+        }
+      } else {
+        setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId));
+      }
+    },
+    [
+      activeMenu,
+      refreshDiary,
+      refreshProfiles,
+      rerunRanking,
+      showToast,
+      submitMealDelete,
+      submitMealUpdate,
+      syncConflicts,
+    ],
   );
 
   const refreshAll = useCallback(async () => {
@@ -579,6 +704,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         syncConflicts,
         dismissConflict: (mutationId) =>
           setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId)),
+        resolveSyncConflict,
         toast,
         showToast,
         recentMenus,

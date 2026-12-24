@@ -136,14 +136,28 @@ export async function removeMutation(mutationId: string): Promise<void> {
   db.close();
 }
 
-export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
+export interface QueueProcessorDeps {
+  create: (payload: CreateMealPayload & { mutationId: string }) => Promise<unknown>;
+  update: (id: string, payload: UpdateMealPayload & { mutationId: string }) => Promise<unknown>;
+  remove: (id: string, opts: { mutationId: string; expectedRevision?: number }) => Promise<unknown>;
+  removeFromQueue: (mutationId: string) => Promise<void>;
+  updateInQueue: (mutation: QueuedMutation) => Promise<void>;
+  now?: () => number;
+}
+
+export async function processMutationQueue(
+  pending: QueuedMutation[],
+  deps: QueueProcessorDeps,
+  opts?: { force?: boolean },
+): Promise<{
   synced: number;
   conflicts: SyncConflict[];
   remaining: number;
 }> {
-  const pending = await listPendingMutations();
-  const now = Date.now();
+  const nowFn = deps.now ?? (() => Date.now());
+  const now = nowFn();
   let synced = 0;
+  let remaining = pending.length;
   const conflicts: SyncConflict[] = [];
 
   for (const mut of pending) {
@@ -152,17 +166,18 @@ export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
     }
     try {
       if (mut.kind === 'create') {
-        await api.diary.create({ ...mut.payload, mutationId: mut.mutationId });
+        await deps.create({ ...mut.payload, mutationId: mut.mutationId });
       } else if (mut.kind === 'update') {
-        await api.diary.update(mut.id, { ...mut.payload, mutationId: mut.mutationId });
+        await deps.update(mut.id, { ...mut.payload, mutationId: mut.mutationId });
       } else {
-        await api.diary.remove(mut.id, {
+        await deps.remove(mut.id, {
           mutationId: mut.mutationId,
           expectedRevision: mut.expectedRevision,
         });
       }
-      await removeMutation(mut.mutationId);
+      await deps.removeFromQueue(mut.mutationId);
       synced += 1;
+      remaining -= 1;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         conflicts.push({
@@ -171,7 +186,8 @@ export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
           serverEntry: err.details?.serverEntry as MealRatingRecord | undefined,
           message: err.message,
         });
-        await removeMutation(mut.mutationId);
+        await deps.removeFromQueue(mut.mutationId);
+        remaining -= 1;
       } else if (
         err instanceof ApiError &&
         err.status >= 400 &&
@@ -180,20 +196,39 @@ export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
         err.status !== 429
       ) {
         // Non-retryable client error; remove to prevent permanent queue blockage.
-        await removeMutation(mut.mutationId);
+        await deps.removeFromQueue(mut.mutationId);
+        remaining -= 1;
       } else {
-        // Network/offline/5xx: keep queued with exponential backoff (capped at 5 min).
+        // Network/offline/5xx/429: keep queued with exponential backoff (capped at 5 min).
         const nextAttempts = mut.attempts + 1;
-        await enqueueMutation({
+        await deps.updateInQueue({
           ...mut,
           attempts: nextAttempts,
-          nextRetryAt: Date.now() + computeBackoffDelayMs(nextAttempts),
+          nextRetryAt: nowFn() + computeBackoffDelayMs(nextAttempts),
         });
         break;
       }
     }
   }
 
-  const remaining = (await listPendingMutations()).length;
-  return { synced, conflicts, remaining };
+  return { synced, conflicts, remaining: Math.max(0, remaining) };
+}
+
+export async function flushMutationQueue(opts?: { force?: boolean }): Promise<{
+  synced: number;
+  conflicts: SyncConflict[];
+  remaining: number;
+}> {
+  const pending = await listPendingMutations();
+  return processMutationQueue(
+    pending,
+    {
+      create: (payload) => api.diary.create(payload),
+      update: (id, payload) => api.diary.update(id, payload),
+      remove: (id, reqOpts) => api.diary.remove(id, reqOpts),
+      removeFromQueue: removeMutation,
+      updateInQueue: enqueueMutation,
+    },
+    opts,
+  );
 }

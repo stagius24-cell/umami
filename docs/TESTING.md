@@ -36,16 +36,20 @@
   - SSRF-safe `parseRestaurantMapUrl` across Naver Map, KakaoMap, Google Maps KR/JP, and untrusted hosts.
   - `buildDirectionLinks` returns **only** `Open in Naver Map` + `Open in KakaoMap` for `KR` and Google Maps for `JP`.
   - `buildNativeSearchQueries` covers KR (`추천 메뉴`, `대표 메뉴`, `후기`, `메뉴 가격`) and JP (`おすすめメニュー`, `人気メニュー`, `口コミ`, `名物`, `食べログ`).
+- **`postMvp.test.ts`**:
+  - Complete Family Meal Planner: balanced course coverage, strict per-member allergy isolation, `unknownPriceCount`, `withinBudget`/`overBudget`, and explicit non-set-menu note.
+  - Discover engine: `classifyWalkingCluster` thresholds, `estimateWalkingMinutes`, `must_try_regional` JP/KR/VN boost, `hidden_gems` vs high-volume tourist spots, and `surprise_me` unvisited priority.
+  - Pure `processMutationQueue`: `409` conflict capture with `serverRevision` + `serverEntry`, backoff skip unless `force: true`, non-retryable `400` cleanup, and `503` exponential backoff scheduling.
 
 ## 2. Cloudflare Workers + D1 Integration Tests (`pnpm test:workers`, `tests/workers/api.test.ts`)
 - Auth register/login/logout/me/cascading delete + session invalidation + cross-user data isolation.
 - Dev Fixture (`is_dev_fixture = 1`) menu → deterministic provisional ranking → rating creation (`too_fatty`) → measurable shift in subsequent ranking with zero AI calls.
 - Rating edit (`PUT /api/diary/:id`) and soft delete (`DELETE /api/diary/:id`) rebuild learned preferences cleanly (reversibility).
 - Duplicate `mutationId` returns cached result without duplicating rows or double-teaching.
-- Stale `expectedRevision` returns `409 Conflict` with authoritative server revision.
+- Stale `expectedRevision` returns `409 Conflict` with authoritative server revision and reconciles cleanly when re-applied.
 - Atomic budget reservation reserves across user + global caps, rejects when exhausted (`429 budget_exceeded`), settles actual cost, and retains uncertain reservations.
 - Missing `GEMINI_API_KEY` / `GOOGLE_PLACES_API_KEY` returns `503 provider_not_configured` (never fake data).
-- Family mode (`family_match`) evaluates child allergies independently and builds `familyBundle` totals.
+- Family mode (`family_match`) evaluates child allergies independently and builds `familyBundle.plannedMeal` totals with unknown-price tracking.
 - Dish correction (`PATCH /api/menus/dishes/:id`) re-normalizes attributes and immediately blocks matched allergies.
 - Wrong-branch (`verifiedBranch: false`) and sparse research exclude unverified claims (`dishReviewScore === null`) and fall back cleanly.
 - Cross-origin CSRF guard (`403 csrf_origin_mismatch`), malformed base64 (`400`), cross-tenant `restaurantId` rejection (`404`), CSV formula neutralization.

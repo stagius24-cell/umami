@@ -6,6 +6,9 @@ import type {
   ExplicitPreferences,
   FamilyRecommendationBundle,
   LearnedPreference,
+  MealCourseRole,
+  PlannedFamilyMeal,
+  PlannedMealItem,
   Profile,
   ProfileRestrictionResult,
   RankedDish,
@@ -16,7 +19,7 @@ import type {
   SourceQualityWeights,
 } from '../types/domain';
 import { normalizeToken } from '../data/allergens';
-import { convertCurrency, formatCurrency } from '../data/currency';
+import { convertCurrency, formatCurrency, normalizeCurrencyCode } from '../data/currency';
 import { normalizeDishAttributes, resolveCanonicalDish } from './normalization';
 import { evaluateRestrictions } from './restrictions';
 import {
@@ -698,20 +701,15 @@ export function rankDishes(input: RankDishesInput): RecommendationResponse {
     );
 
     const childFriendlyDishes = sharedNoConflictDishes.filter((d) => d.isChildFriendly);
-    const suggestedCombo: RankedDish[] = [];
-    for (const d of sharedNoConflictDishes) {
-      if (suggestedCombo.length >= Math.min(4, Math.max(2, profiles.length + 1))) break;
-      suggestedCombo.push(d);
-    }
-
-    const priced = suggestedCombo.filter((d) => d.dish.price !== null);
     const localCurrency = dishes[0]?.currency ?? 'JPY';
-    const estimatedTotalLocal =
-      priced.length > 0 ? priced.reduce((acc, d) => acc + (d.dish.price ?? 0), 0) : null;
-    const totalDispAmount =
-      estimatedTotalLocal !== null
-        ? convertCurrency(estimatedTotalLocal, localCurrency, displayCurrency)
-        : null;
+
+    const plannedMeal = buildPlannedFamilyMeal({
+      candidates: sharedNoConflictDishes,
+      profiles,
+      explicitMap,
+      localCurrency,
+      displayCurrency,
+    });
 
     const allergenNotes = [
       ...new Set(
@@ -735,17 +733,11 @@ export function rankDishes(input: RankDishesInput): RecommendationResponse {
       perProfileTopPicks,
       sharedNoConflictDishes: sharedNoConflictDishes.slice(0, 5),
       childFriendlyDishes: childFriendlyDishes.slice(0, 3),
-      suggestedCombo,
-      estimatedTotalLocal,
+      suggestedCombo: plannedMeal.items.map((item) => item.dish),
+      plannedMeal,
+      estimatedTotalLocal: plannedMeal.knownSubtotalLocal,
       localCurrency,
-      estimatedTotalDisplay:
-        totalDispAmount !== null
-          ? {
-              amount: totalDispAmount,
-              currency: displayCurrency,
-              formatted: formatCurrency(totalDispAmount, displayCurrency),
-            }
-          : null,
+      estimatedTotalDisplay: plannedMeal.knownSubtotalDisplay,
       allergenNotes,
     };
   }
@@ -765,5 +757,233 @@ export function rankDishes(input: RankDishesInput): RecommendationResponse {
     researchConfidence: research?.researchConfidence ?? null,
     disclaimer:
       'Scores are deterministic heuristic rankings — not probabilities. Never rely on AI inference alone for allergy safety; always confirm directly with restaurant staff.',
+  };
+}
+
+export function classifyCourseRole(ranked: RankedDish): MealCourseRole {
+  const dish = ranked.dish;
+  const cat = normalizeToken(dish.normalizedAttributes?.category ?? dish.menuCategory ?? '');
+  const hay = normalizeToken(
+    `${dish.menuCategory ?? ''} ${dish.originalName} ${dish.translatedName} ${dish.portionInfo ?? ''}`,
+  );
+
+  if (
+    cat === 'drink' ||
+    /\b(drinks?|beverages?|tea|beer|sake|highball|soju|makgeolli|soda|juice|water|coffee)\b|음료|맥주|소주|녹차|홍차|보리차|ドリンク|お茶|ビール/.test(
+      hay,
+    )
+  ) {
+    return 'drink';
+  }
+  if (
+    cat === 'dessert' ||
+    /\b(desserts?|sweets|ice cream|pudding|mochi|cake|parfait|gelato|sorbet)\b|甘味|デザート|디저트/.test(
+      hay,
+    )
+  ) {
+    return 'dessert';
+  }
+  if (
+    cat === 'soup' ||
+    (!['ramen', 'noodles'].includes(cat) &&
+      /\b(miso soup|soups?|broth|jjigae|tang|guk|gukbap)\b|汁|スープ|찌개|탕|국물|미역국|콩나물국|국밥/.test(
+        hay,
+      ))
+  ) {
+    return 'soup';
+  }
+  if (
+    cat === 'small_plates' ||
+    /\b(edamame|salads?|pickles?|kimchi|sides?|starters?|appetizers?|ohitashi|small plates?|onigiri|tamago|banchan)\b|반찬|샐러드|お通し|小鉢|枝豆/.test(
+      hay,
+    )
+  ) {
+    return 'side';
+  }
+  if (
+    /\b(share|sharing|platter|assortment|assorted|combo|for 2|for two|2 servings)\b|모둠|盛合せ|盛り合わせ/.test(
+      hay,
+    )
+  ) {
+    return 'shared_plate';
+  }
+  return 'main';
+}
+
+export function buildPlannedFamilyMeal(params: {
+  candidates: RankedDish[];
+  profiles: Profile[];
+  explicitMap: Record<string, ExplicitPreferences>;
+  localCurrency: string;
+  displayCurrency: CurrencyCode;
+}): PlannedFamilyMeal {
+  const { candidates, profiles, explicitMap, localCurrency, displayCurrency } = params;
+  const targetLocalCode = normalizeCurrencyCode(localCurrency);
+  // Defense-in-depth: never include a dish blocked for ANY family member.
+  const safePool = candidates.filter(
+    (d) =>
+      d.restrictionStatus !== 'blocked' &&
+      d.perProfileRestrictions.every((r) => r.status !== 'blocked'),
+  );
+
+  const budgetTargets = profiles
+    .map((p) => {
+      const pref = explicitMap[p.id];
+      if (!pref || pref.budgetMax === null || pref.budgetMax <= 0) return null;
+      return convertCurrency(pref.budgetMax, pref.budgetCurrency ?? displayCurrency, targetLocalCode);
+    })
+    .filter((v): v is number => v !== null);
+  const budgetTargetLocal =
+    budgetTargets.length > 0 ? Math.round(budgetTargets.reduce((a, b) => a + b, 0)) : null;
+
+  const childProfiles = profiles.filter((p) => p.role === 'child');
+  const childNames = childProfiles.map((p) => p.name).join(', ');
+
+  const byCourse = new Map<MealCourseRole, RankedDish[]>();
+  for (const dish of safePool) {
+    const role = classifyCourseRole(dish);
+    const list = byCourse.get(role) ?? [];
+    list.push(dish);
+    byCourse.set(role, list);
+  }
+
+  const pickedIds = new Set<string>();
+  const usedProteins = new Set<string>();
+  const items: PlannedMealItem[] = [];
+  let runningKnownTotal = 0;
+
+  const dishPriceInLocal = (d: RankedDish): number | null => {
+    if (d.dish.price === null || d.dish.price === undefined) return null;
+    return convertCurrency(d.dish.price, d.dish.currency, targetLocalCode);
+  };
+
+  const fitsBudget = (d: RankedDish): boolean => {
+    if (budgetTargetLocal === null) return true;
+    const price = dishPriceInLocal(d);
+    if (price === null) return true;
+    return runningKnownTotal + price <= budgetTargetLocal;
+  };
+
+  const pickBest = (
+    pool: RankedDish[],
+    preferVariety: boolean,
+    respectBudget: boolean,
+  ): RankedDish | null => {
+    const available = pool.filter((d) => !pickedIds.has(d.dish.id));
+    if (available.length === 0) return null;
+    const budgetPool = respectBudget ? available.filter(fitsBudget) : available;
+    const chosenPool = budgetPool.length > 0 ? budgetPool : available;
+    if (preferVariety) {
+      const varied = chosenPool.find((d) => {
+        const prot = d.dish.normalizedAttributes?.protein;
+        return prot && !usedProteins.has(prot);
+      });
+      if (varied) return varied;
+    }
+    return chosenPool[0] ?? null;
+  };
+
+  const addPick = (ranked: RankedDish, course: MealCourseRole, intendedFor: string) => {
+    pickedIds.add(ranked.dish.id);
+    const prot = ranked.dish.normalizedAttributes?.protein;
+    if (prot) usedProteins.add(prot);
+    const unitPriceLocal = dishPriceInLocal(ranked);
+    const priceUnknown = unitPriceLocal === null;
+    if (unitPriceLocal !== null) runningKnownTotal += unitPriceLocal;
+    items.push({
+      dish: ranked,
+      course,
+      intendedFor,
+      quantity: 1,
+      unitPriceLocal,
+      subtotalLocal: unitPriceLocal,
+      priceUnknown,
+    });
+  };
+
+  // 1. Mains / shared plates (1–2 distinct dishes)
+  const mainPool = [...(byCourse.get('shared_plate') ?? []), ...(byCourse.get('main') ?? [])].sort(
+    (a, b) => (b.overallScore ?? -1) - (a.overallScore ?? -1),
+  );
+  const targetMains = Math.max(1, Math.min(2, profiles.length));
+  for (let i = 0; i < targetMains; i++) {
+    const pick = pickBest(mainPool, i > 0, budgetTargetLocal !== null);
+    if (!pick) break;
+    const course = classifyCourseRole(pick);
+    addPick(pick, course, course === 'shared_plate' ? 'Shared table' : 'Shared main');
+  }
+
+  // Fallback if no mains/shared plates exist on menu
+  if (items.length === 0 && safePool.length > 0) {
+    const first = safePool[0]!;
+    addPick(first, classifyCourseRole(first), 'Shared table');
+  }
+
+  // Ensure a child-friendly pick is included when a child profile is dining
+  if (childProfiles.length > 0 && !items.some((i) => i.dish.isChildFriendly)) {
+    const kidPool = safePool.filter((d) => d.isChildFriendly && !pickedIds.has(d.dish.id));
+    const kidPick = pickBest(kidPool, false, budgetTargetLocal !== null);
+    if (kidPick) {
+      addPick(kidPick, classifyCourseRole(kidPick), childNames || 'Kids');
+    }
+  }
+
+  // 2. Up to 1 side
+  const sidePick = pickBest(byCourse.get('side') ?? [], true, budgetTargetLocal !== null);
+  if (sidePick) {
+    addPick(sidePick, 'side', 'Shared side');
+  }
+
+  // 3. Up to 1 soup
+  const soupPick = pickBest(byCourse.get('soup') ?? [], true, budgetTargetLocal !== null);
+  if (soupPick) {
+    addPick(soupPick, 'soup', 'Shared soup');
+  }
+
+  // 4. Up to 1 drink (only if budget permits when budget is configured)
+  const drinkPool = (byCourse.get('drink') ?? []).filter((d) => !pickedIds.has(d.dish.id));
+  if (drinkPool.length > 0) {
+    const drinkCandidate = drinkPool.find((d) => fitsBudget(d));
+    if (drinkCandidate) {
+      addPick(drinkCandidate, 'drink', 'Table drink');
+    }
+  }
+
+  const pricedItems = items.filter((i) => i.subtotalLocal !== null);
+  const unknownPriceCount = items.filter((i) => i.priceUnknown).length;
+  const knownSubtotalLocal =
+    pricedItems.length > 0
+      ? Math.round(pricedItems.reduce((acc, i) => acc + (i.subtotalLocal ?? 0), 0))
+      : null;
+  const displayAmount =
+    knownSubtotalLocal !== null
+      ? convertCurrency(knownSubtotalLocal, localCurrency, displayCurrency)
+      : null;
+
+  const withinBudget =
+    budgetTargetLocal !== null && knownSubtotalLocal !== null
+      ? knownSubtotalLocal <= budgetTargetLocal
+      : null;
+
+  const courseCoverage = [...new Set(items.map((i) => i.course))];
+  const note =
+    'Suggested à la carte combination — not a verified set menu. Confirm actual prices, portions, and allergens with restaurant staff.';
+
+  return {
+    items,
+    knownSubtotalLocal,
+    knownSubtotalDisplay:
+      displayAmount !== null
+        ? {
+            amount: displayAmount,
+            currency: displayCurrency,
+            formatted: formatCurrency(displayAmount, displayCurrency),
+          }
+        : null,
+    unknownPriceCount,
+    budgetTargetLocal,
+    withinBudget,
+    courseCoverage,
+    note,
   };
 }

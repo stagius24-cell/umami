@@ -94,6 +94,9 @@ export interface DiscoveryPlace {
   websiteUri: string | null;
   goodForChildren: boolean | null;
   distanceMeters: number | null;
+  walkingMinutes?: number | null;
+  walkingCluster?: 'under_5_min' | 'walk_5_15_min' | 'over_15_min' | 'distance_unknown';
+  isUnvisited?: boolean;
   compatibilityScore: number;
   compatibilityReason: string;
 }

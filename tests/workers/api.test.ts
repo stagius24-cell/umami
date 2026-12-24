@@ -5,10 +5,15 @@ import type { WorkerEnv } from '@worker/env';
 
 const workerEnv = env as unknown as WorkerEnv;
 
+let testIpCounter = 1;
+
 async function registerAndGetCookie(email: string, displayName: string): Promise<{ cookie: string; userId: string }> {
   const res = await SELF.fetch('https://example.com/api/auth/register', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': `198.51.100.${testIpCounter++}`,
+    },
     body: JSON.stringify({ email, password: 'strongpassword123', displayName }),
   });
   expect(res.status).toBe(201);
@@ -603,5 +608,155 @@ describe('Umami v3 Worker + D1 integration', () => {
     expect(resBody.code).toBe('provider_not_configured');
     expect(resBody.error).toContain('GEMINI_API_KEY');
     expect(resBody.error).not.toContain('GOOGLE_PLACES_API_KEY');
+  });
+
+  it('builds family plannedMeal with unknown-price tracking while excluding child-allergic dishes', async () => {
+    const { cookie } = await registerAndGetCookie('planner@example.com', 'Parent');
+    const profilesBody = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const parentId = profilesBody.profiles[0].id;
+
+    const childRes = (await (
+      await SELF.fetch('https://example.com/api/profiles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ name: 'Mina', role: 'child', avatarColor: '#b35437' }),
+      })
+    ).json()) as { profile: { id: string } };
+    const childId = childRes.profile.id;
+
+    await SELF.fetch(`https://example.com/api/profiles/${childId}/preferences`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ allergies: ['shellfish'], strictlyAvoided: [] }),
+    });
+
+    const fixture = (await (
+      await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({}),
+      })
+    ).json()) as { menu: { id: string } };
+
+    const rankRes = await SELF.fetch('https://example.com/api/recommendations/rank', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        menuId: fixture.menu.id,
+        profileIds: [parentId, childId],
+        mode: 'family_match',
+      }),
+    });
+    expect(rankRes.status).toBe(200);
+    const rankBody = (await rankRes.json()) as {
+      familyBundle?: {
+        plannedMeal: {
+          items: Array<{ dish: { dish: { originalName: string; possibleAllergens: string[] } }; course: string; priceUnknown: boolean }>;
+          unknownPriceCount: number;
+          courseCoverage: string[];
+          note: string;
+        };
+      };
+    };
+
+    const pm = rankBody.familyBundle?.plannedMeal;
+    expect(pm).toBeDefined();
+    expect(pm!.items.length).toBeGreaterThan(0);
+    expect(pm!.courseCoverage.length).toBeGreaterThan(0);
+    expect(pm!.note.toLowerCase()).toContain('not a verified set menu');
+    // No shellfish-allergen dish may appear in the shared planned meal
+    expect(
+      pm!.items.some((item) =>
+        item.dish.dish.possibleAllergens.some((a) => a.toLowerCase().includes('shellfish')),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns 409 with authoritative serverEntry on stale edit and reconciles cleanly when re-applied', async () => {
+    const { cookie } = await registerAndGetCookie('conflict@example.com', 'ConflictUser');
+    const profilesBody = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const profileId = profilesBody.profiles[0].id;
+
+    const createRes = (await (
+      await SELF.fetch('https://example.com/api/diary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          profileId,
+          dishName: 'Grilled Chicken Skewer',
+          rating: 3,
+          tags: [],
+          mutationId: 'conflict-create-1',
+        }),
+      })
+    ).json()) as { id: string; serverRevision: number };
+    expect(createRes.serverRevision).toBe(1);
+
+    // Device A updates revision 1 -> 2
+    const upd1 = await SELF.fetch(`https://example.com/api/diary/${createRes.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        expectedRevision: 1,
+        rating: 4,
+        wouldOrderAgain: true,
+        serviceOnlyIssue: false,
+        tags: ['great_flavor'],
+        notes: 'Server edit',
+        mutationId: 'conflict-upd-1',
+      }),
+    });
+    expect(upd1.status).toBe(200);
+    const upd1Body = (await upd1.json()) as { serverRevision: number };
+    expect(upd1Body.serverRevision).toBe(2);
+
+    // Device B sends stale edit with expectedRevision: 1 -> 409 + authoritative rev 2 entry
+    const staleRes = await SELF.fetch(`https://example.com/api/diary/${createRes.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        expectedRevision: 1,
+        rating: 2,
+        wouldOrderAgain: false,
+        serviceOnlyIssue: false,
+        tags: ['too_salty'],
+        notes: 'Offline stale edit',
+        mutationId: 'conflict-upd-stale',
+      }),
+    });
+    expect(staleRes.status).toBe(409);
+    const staleBody = (await staleRes.json()) as {
+      code: string;
+      serverRevision: number;
+      serverEntry: { rating: number; notes: string };
+    };
+    expect(staleBody.code).toBe('revision_conflict');
+    expect(staleBody.serverRevision).toBe(2);
+    expect(staleBody.serverEntry.rating).toBe(4);
+    expect(staleBody.serverEntry.notes).toBe('Server edit');
+
+    // User chooses Apply My Edit -> replay with serverRevision: 2 -> 200 (rev 3)
+    const reconcileRes = await SELF.fetch(`https://example.com/api/diary/${createRes.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        expectedRevision: staleBody.serverRevision,
+        rating: 2,
+        wouldOrderAgain: false,
+        serviceOnlyIssue: false,
+        tags: ['too_salty'],
+        notes: 'Reconciled local edit',
+        mutationId: 'conflict-upd-reconcile',
+      }),
+    });
+    expect(reconcileRes.status).toBe(200);
+    const reconcileBody = (await reconcileRes.json()) as { serverRevision: number; entry: { rating: number; notes: string } };
+    expect(reconcileBody.serverRevision).toBe(3);
+    expect(reconcileBody.entry.rating).toBe(2);
+    expect(reconcileBody.entry.notes).toBe('Reconciled local edit');
   });
 });

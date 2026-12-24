@@ -22,7 +22,7 @@ export function DiaryPage() {
     diaryEntries,
     pendingSyncCount,
     syncConflicts,
-    dismissConflict,
+    resolveSyncConflict,
     syncOfflineQueue,
     isOnline,
     submitMealDelete,
@@ -36,6 +36,7 @@ export function DiaryPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<MealRatingRecord | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
+  const [busyConflictId, setBusyConflictId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   const filtered = useMemo(() => {
@@ -71,6 +72,20 @@ export function DiaryPage() {
     }
   };
 
+  const handleResolveConflict = async (
+    mutationId: string,
+    strategy: 'keep_server' | 'apply_local',
+  ) => {
+    setBusyConflictId(mutationId);
+    try {
+      await resolveSyncConflict(mutationId, strategy);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not resolve sync conflict.');
+    } finally {
+      setBusyConflictId(null);
+    }
+  };
+
   const handleDelete = async (entry: MealRatingRecord) => {
     if (!window.confirm(`Delete rating for "${entry.dishName}"? This also reverses its taste-learning signal.`)) {
       return;
@@ -78,7 +93,7 @@ export function DiaryPage() {
     setBusyDeleteId(entry.id);
     try {
       const res = await submitMealDelete(entry.id, entry.serverRevision);
-      if (!res.offline) {
+      if (!res.offline && !res.conflict) {
         showToast('Deleted meal & rebuilt learned taste profile (0 AI calls).');
       }
     } catch (err) {
@@ -112,7 +127,7 @@ export function DiaryPage() {
         <div>
           <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.diary.title}</h1>
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-            {filtered.length} of {diaryEntries.length} meal{diaryEntries.length === 1 ? '' : 's'} shown (local filtering, 0 AI calls)
+            {filtered.length} / {diaryEntries.length} ({t.diary.localFilteringNote})
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -154,31 +169,85 @@ export function DiaryPage() {
       {syncConflicts.length > 0 && (
         <section
           aria-label={t.diary.conflictTitle}
-          className="space-y-2 rounded-xl border p-3.5 text-xs"
+          className="space-y-2.5 rounded-xl border p-3.5 text-xs"
           style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)', color: 'var(--danger)' }}
         >
           <h2 className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>{t.diary.conflictTitle}</span>
           </h2>
-          {syncConflicts.map((c) => (
-            <div
-              key={c.mutation.mutationId}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
-              style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--elevated)', color: 'var(--ink)' }}
-            >
-              <span>
-                Offline {c.mutation.kind} conflicted with server revision {c.serverRevision}: {c.message}
-              </span>
-              <button
-                type="button"
-                onClick={() => dismissConflict(c.mutation.mutationId)}
-                className="u-btn-secondary min-h-9 px-2.5 text-xs"
+          {syncConflicts.map((c) => {
+            const busy = busyConflictId === c.mutation.mutationId;
+            return (
+              <div
+                key={c.mutation.mutationId}
+                className="space-y-2.5 rounded-lg border p-3"
+                style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--elevated)', color: 'var(--ink)' }}
               >
-                Dismiss
-              </button>
-            </div>
-          ))}
+                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {c.message}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}>
+                    <p className="font-semibold">{t.diary.conflictYourEdit}</p>
+                    {c.mutation.kind === 'update' ? (
+                      <div className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                        <p className="tabular-nums font-medium" style={{ color: 'var(--ink)' }}>
+                          {c.mutation.payload.rating}★ {c.mutation.payload.wouldOrderAgain ? `· ${t.diary.wouldOrderAgain}` : ''}
+                        </p>
+                        {c.mutation.payload.tags.length > 0 && (
+                          <p>{c.mutation.payload.tags.map((code) => t.tags[code]).join(', ')}</p>
+                        )}
+                        {c.mutation.payload.notes && <p className="italic">"{c.mutation.payload.notes}"</p>}
+                      </div>
+                    ) : c.mutation.kind === 'delete' ? (
+                      <p className="mt-1 text-[11px]" style={{ color: 'var(--danger)' }}>
+                        {t.diary.conflictDeleteReq}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}>
+                    <p className="font-semibold">
+                      {t.diary.conflictServerVer} (rev {c.serverRevision})
+                    </p>
+                    {c.serverEntry ? (
+                      <div className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                        <p className="tabular-nums font-medium" style={{ color: 'var(--ink)' }}>
+                          {c.serverEntry.rating}★ {c.serverEntry.wouldOrderAgain ? `· ${t.diary.wouldOrderAgain}` : ''}
+                        </p>
+                        {c.serverEntry.tags.length > 0 && (
+                          <p>{c.serverEntry.tags.map((code) => t.tags[code]).join(', ')}</p>
+                        )}
+                        {c.serverEntry.notes && <p className="italic">"{c.serverEntry.notes}"</p>}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                        rev {c.serverRevision}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleResolveConflict(c.mutation.mutationId, 'keep_server')}
+                    className="u-btn-secondary min-h-11 flex-1 text-xs"
+                  >
+                    {t.diary.keepServer}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleResolveConflict(c.mutation.mutationId, 'apply_local')}
+                    className="u-btn-primary min-h-11 flex-1 text-xs"
+                  >
+                    {c.mutation.kind === 'delete' ? t.diary.retryDelete : t.diary.applyLocal}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </section>
       )}
 

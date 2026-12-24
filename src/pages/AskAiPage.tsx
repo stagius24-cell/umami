@@ -117,16 +117,16 @@ export function AskAiPage() {
           {t.ask.contextLabel}:
         </span>
         <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)' }}>
-          {selectedProfiles.map((p) => p.name).join(' + ') || 'No profile'}
+          {selectedProfiles.map((p) => p.name).join(' + ') || t.ask.noProfile}
         </span>
         <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          {activeMenu ? `${activeMenu.dishes.length} dishes` : 'No menu active'}
+          {activeMenu ? `${activeMenu.dishes.length} ${t.ask.dishesCount}` : t.ask.noMenu}
         </span>
         <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          {activeRestaurant ? activeRestaurant.name : 'No branch'}
+          {activeRestaurant ? activeRestaurant.name : t.ask.noBranch}
         </span>
         <span className="rounded-full border px-2 py-0.5 tabular-nums" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          Top {recentMealsCount} recent meal{recentMealsCount === 1 ? '' : 's'}
+          Top {recentMealsCount}
         </span>
         {!activeMenu && (
           <button
@@ -136,7 +136,7 @@ export function AskAiPage() {
             style={{ color: 'var(--primary)' }}
           >
             <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Open Scan</span>
+            <span>{t.ask.openScan}</span>
           </button>
         )}
       </section>

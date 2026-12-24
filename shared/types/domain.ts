@@ -338,6 +338,29 @@ export interface RankedDish {
   isChildFriendly: boolean;
 }
 
+export type MealCourseRole = 'main' | 'shared_plate' | 'side' | 'soup' | 'drink' | 'dessert';
+
+export interface PlannedMealItem {
+  dish: RankedDish;
+  course: MealCourseRole;
+  intendedFor: string;
+  quantity: number;
+  unitPriceLocal: number | null;
+  subtotalLocal: number | null;
+  priceUnknown: boolean;
+}
+
+export interface PlannedFamilyMeal {
+  items: PlannedMealItem[];
+  knownSubtotalLocal: number | null;
+  knownSubtotalDisplay: { amount: number; currency: CurrencyCode; formatted: string } | null;
+  unknownPriceCount: number;
+  budgetTargetLocal: number | null;
+  withinBudget: boolean | null;
+  courseCoverage: MealCourseRole[];
+  note: string;
+}
+
 export interface FamilyRecommendationBundle {
   perProfileTopPicks: Array<{
     profileId: string;
@@ -348,6 +371,7 @@ export interface FamilyRecommendationBundle {
   sharedNoConflictDishes: RankedDish[];
   childFriendlyDishes: RankedDish[];
   suggestedCombo: RankedDish[];
+  plannedMeal: PlannedFamilyMeal;
   estimatedTotalLocal: number | null;
   localCurrency: string;
   estimatedTotalDisplay: { amount: number; currency: CurrencyCode; formatted: string } | null;

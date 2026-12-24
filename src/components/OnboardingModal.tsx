@@ -20,7 +20,7 @@ const textToList = (txt: string) =>
     .filter(Boolean);
 
 export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps) {
-  const { settings, refreshProfiles, showToast, activeMenu, rerunRanking } = useApp();
+  const { t, settings, refreshProfiles, showToast, activeMenu, rerunRanking } = useApp();
   const [tab, setTab] = useState<'ai' | 'manual'>('ai');
   const [description, setDescription] = useState(profile.explicit.rawOnboardingText ?? '');
   const [aiSummary, setAiSummary] = useState<string | null>(null);
@@ -98,16 +98,16 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={`Taste Profile — ${profile.name}`}
-      subtitle="Explicit preferences always override inferred or meal-learned signals."
+      title={`${t.modals.onboardingTitle} — ${profile.name}`}
+      subtitle={t.modals.onboardingSubtitle}
       footer={
         tab === 'manual' ? (
           <div className="flex items-center justify-end gap-2">
             <button type="button" onClick={onClose} className="u-btn-secondary">
-              Cancel
+              {t.common.cancel}
             </button>
             <button type="submit" form="prefs-editor-form" disabled={saving} className="u-btn-primary">
-              {saving ? 'Saving…' : 'Save Preferences'}
+              {saving ? t.modals.saving : t.modals.savePreferences}
             </button>
           </div>
         ) : undefined

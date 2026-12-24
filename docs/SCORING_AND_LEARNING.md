@@ -107,4 +107,15 @@ $$\text{learned} = \text{clamp}\left(\frac{\sum (\text{weight} \cdot \text{signa
 - **Full reversibility**: editing or deleting any rating triggers deterministic `rebuildLearnedPreferences()` over active ratings using immutable `dish_attribute_snapshot_json`.
 
 ### Canonical Dish Memory
-`resolveCanonicalDish()` maps aliases to language-independent keys (e.g., `牛タン` / `牛タン焼き` / `beef tongue` → `beef_tongue`) while keeping restaurant-specific variants separate. Uncertain dishes are never merged and allergies are never propagated across variants.
+`resolveCanonicalDish()` maps aliases to language-independent keys (e.g., `牛タン` / `牛タン焼き` / `beef tongue` → `beef_tongue`, `칼국수` / `kalguksu` → `kalguksu`, `만두` / `mandu` → `mandu`) while keeping restaurant-specific variants separate. Uncertain dishes are never merged and allergies are never propagated across variants.
+
+## 4. Complete Family Meal Planner (`buildPlannedFamilyMeal`)
+- Classifies non-blocked dishes deterministically into `main`, `shared_plate`, `side`, `soup`, `drink`, and `dessert` via `classifyCourseRole()`.
+- Selects 1–2 distinct mains/shared plates (preferring varied proteins), ensures a child-friendly non-blocked dish when a `child` profile is dining, and adds up to 1 side, 1 soup, and 1 drink.
+- **Safety:** never averages away individual restrictions; any dish `blocked` for **any** selected member is excluded before planning.
+- **Honest pricing:** items with `price === null` are marked `priceUnknown: true` and counted in `unknownPriceCount` (never treated as zero). Combined household `budgetTargetLocal` sums configured member `budgetMax` values in the local currency.
+- **No fabricated set menus:** every plan explicitly states it is a suggested à la carte combination, not a verified restaurant set menu.
+
+## 5. Discover Scoring & Walking Clusters (`shared/engine/discovery.ts`)
+- Deterministic zero-external-API scoring across all 7 modes (`best_for_me`, `local_favorites`, `hidden_gems`, `family_friendly`, `best_value`, `must_try_regional`, `surprise_me`), using explicit cuisines/dishes, positive learned terms (`weight >= 0.2`), regional specialty rules (JP, KR, VN cities), and user D1 visited history (`restaurants` + `meal_ratings`) for `surprise_me`.
+- Walking-distance clusters: `under_5_min` (`≤ 400 m`), `walk_5_15_min` (`401–1200 m`), `over_15_min` (`> 1200 m`), and `distance_unknown` (`null`), with `estimateWalkingMinutes` at ~80 m/min.

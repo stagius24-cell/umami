@@ -809,7 +809,7 @@ export function ScanPage() {
                 onClick={() => setBranchModalOpen(true)}
                 className="u-btn-secondary min-h-10 px-3 text-xs"
               >
-                {activeRestaurant ? 'Change' : 'Identify'}
+                {activeRestaurant ? t.modals.changeBranch : t.modals.identifyBranch}
               </button>
             </div>
 
@@ -835,7 +835,7 @@ export function ScanPage() {
                     onClick={() => setShowCitations((v) => !v)}
                     className="u-btn-secondary min-h-10 text-xs"
                   >
-                    <span>{showCitations ? 'Hide Sources' : `Sources (${activeResearch.sources.length})`}</span>
+                    <span>{showCitations ? t.modals.hideSources : `${t.modals.sourcesLabel} (${activeResearch.sources.length})`}</span>
                   </button>
                 )}
                 {buildDirectionLinks(activeRestaurant).map((link) => (
@@ -925,35 +925,113 @@ export function ScanPage() {
             </div>
           )}
 
-          {/* Family Match Summary */}
-          {recommendation?.familyBundle && (
-            <section className="u-card space-y-2.5 p-4" style={{ backgroundColor: 'var(--sage)' }}>
-              <h2 className="font-serif-display text-lg font-semibold">{t.scan.familySummary}</h2>
-              {recommendation.familyBundle.allergenNotes.length > 0 && (
-                <ul className="space-y-1 text-xs font-medium" style={{ color: 'var(--danger)' }}>
-                  {recommendation.familyBundle.allergenNotes.map((n, i) => (
-                    <li key={i}>• {n}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="text-xs">
-                <strong>{t.scan.sharedNoConflict}: </strong>
-                {recommendation.familyBundle.sharedNoConflictDishes.map((d) => d.dish.translatedName).join(' · ') || 'None found'}
-              </div>
-              {recommendation.familyBundle.childFriendlyDishes.length > 0 && (
-                <div className="text-xs">
-                  <strong>{t.scan.childFriendly}: </strong>
-                  {recommendation.familyBundle.childFriendlyDishes.map((d) => d.dish.translatedName).join(' · ')}
-                </div>
-              )}
-              {recommendation.familyBundle.estimatedTotalDisplay && (
-                <div className="text-xs font-semibold tabular-nums">
-                  {t.scan.estTotal}: {formatCurrency(recommendation.familyBundle.estimatedTotalLocal ?? 0, recommendation.familyBundle.localCurrency)} (≈{' '}
-                  {recommendation.familyBundle.estimatedTotalDisplay.formatted})
-                </div>
-              )}
-            </section>
-          )}
+          {/* Family Match Summary & Complete À La Carte Table Plan */}
+          {recommendation?.familyBundle && (() => {
+            const fb = recommendation.familyBundle;
+            const pm = fb.plannedMeal;
+            return (
+              <section className="u-card space-y-3 p-4" style={{ backgroundColor: 'var(--sage)' }}>
+                <h2 className="font-serif-display text-lg font-semibold">{t.scan.familySummary}</h2>
+
+                {fb.allergenNotes.length > 0 && (
+                  <ul className="space-y-1 text-xs font-medium" style={{ color: 'var(--danger)' }}>
+                    {fb.allergenNotes.map((n, i) => (
+                      <li key={i}>• {n}</li>
+                    ))}
+                  </ul>
+                )}
+
+                {fb.perProfileTopPicks.length > 0 && (
+                  <div className="space-y-1.5 border-t pt-2.5 text-xs" style={{ borderColor: 'var(--border)' }}>
+                    <p className="font-semibold">{t.planner.perPersonPicks}</p>
+                    <ul className="space-y-1">
+                      {fb.perProfileTopPicks.map((member) => (
+                        <li key={member.profileId} className="flex flex-wrap gap-1">
+                          <strong>{member.profileName} ({member.role}):</strong>
+                          <span style={{ color: 'var(--ink-muted)' }}>
+                            {member.topDishes.slice(0, 2).map((d) => d.dish.translatedName).join(' · ') || t.scan.unavailable}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {pm && pm.items.length > 0 && (
+                  <div className="space-y-2 border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold">{t.planner.tablePlanTitle}</p>
+                      {pm.withinBudget !== null && pm.budgetTargetLocal !== null && (
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            borderColor: pm.withinBudget ? 'var(--primary)' : 'var(--warning)',
+                            backgroundColor: pm.withinBudget ? 'var(--elevated)' : 'var(--warning-bg)',
+                            color: pm.withinBudget ? 'var(--primary)' : 'var(--warning)',
+                          }}
+                        >
+                          {pm.withinBudget ? t.planner.withinBudget : t.planner.overBudget} ({formatCurrency(pm.budgetTargetLocal, fb.localCurrency)})
+                        </span>
+                      )}
+                    </div>
+
+                    <ul className="space-y-1.5">
+                      {pm.items.map((item) => (
+                        <li
+                          key={item.dish.dish.id}
+                          className="flex items-start justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs"
+                          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold">
+                              <span
+                                className="mr-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
+                              >
+                                {t.planner.courses[item.course]}
+                              </span>
+                              <span>{item.dish.dish.translatedName}</span>
+                            </p>
+                            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                              {item.dish.dish.originalName} · {item.intendedFor}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-semibold tabular-nums">
+                            {item.priceUnknown || item.subtotalLocal === null
+                              ? t.planner.priceUnknown
+                              : formatCurrency(item.subtotalLocal, fb.localCurrency)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-semibold tabular-nums">
+                      <span>{t.scan.estTotal}</span>
+                      <span>
+                        {pm.knownSubtotalLocal !== null
+                          ? `${formatCurrency(pm.knownSubtotalLocal, fb.localCurrency)}${
+                              pm.knownSubtotalDisplay ? ` (≈ ${pm.knownSubtotalDisplay.formatted})` : ''
+                            }`
+                          : t.planner.priceUnknown}
+                        {pm.unknownPriceCount > 0 && ` + ${pm.unknownPriceCount} ${t.planner.unknownItemsSuffix}`}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                      {pm.note}
+                    </p>
+                  </div>
+                )}
+
+                {fb.childFriendlyDishes.length > 0 && (
+                  <div className="text-xs">
+                    <strong>{t.scan.childFriendly}: </strong>
+                    {fb.childFriendlyDishes.map((d) => d.dish.translatedName).join(' · ')}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Top 3 Recommendations */}
           <section className="space-y-3" aria-labelledby="top-picks-heading">
@@ -1114,7 +1192,7 @@ export function ScanPage() {
             <div className="space-y-3">
               <div className="space-y-2">
                 <label htmlFor="maps-url-input" className="block text-xs font-semibold">
-                  Paste Google Maps, Naver Map, or KakaoMap share URL (parsed locally — zero SSRF)
+                  {t.modals.mapUrlLabel}
                 </label>
                 <input
                   id="maps-url-input"
@@ -1125,7 +1203,7 @@ export function ScanPage() {
                   onChange={(e) => setMapsUrl(e.target.value)}
                 />
                 <button type="button" onClick={handleMapsUrlParse} disabled={branchBusy} className="u-btn-primary w-full">
-                  Parse Branch URL
+                  {t.modals.parseUrlBtn}
                 </button>
               </div>
               {parsedMapMeta && (parsedMapMeta.provider === 'naver_map' || parsedMapMeta.provider === 'kakao_map') && (
@@ -1135,10 +1213,10 @@ export function ScanPage() {
                   style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)' }}
                 >
                   <p className="text-xs font-semibold">
-                    {parsedMapMeta.provider === 'naver_map' ? 'Naver Map' : 'KakaoMap'} link ready
+                    {parsedMapMeta.provider === 'naver_map' ? 'Naver Map' : 'KakaoMap'}
                   </p>
                   <div className="space-y-1">
-                    <label htmlFor="url-quick-name" className="block text-xs font-semibold">Restaurant Name *</label>
+                    <label htmlFor="url-quick-name" className="block text-xs font-semibold">{t.modals.restaurantNameLabel}</label>
                     <input
                       id="url-quick-name"
                       required
@@ -1148,7 +1226,7 @@ export function ScanPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="url-quick-country" className="block text-xs font-semibold">Country</label>
+                    <label htmlFor="url-quick-country" className="block text-xs font-semibold">{t.modals.countryLabel}</label>
                     <select
                       id="url-quick-country"
                       className="u-input"
@@ -1166,7 +1244,7 @@ export function ScanPage() {
                     </select>
                   </div>
                   <button type="submit" className="u-btn-primary w-full text-xs">
-                    Confirm &amp; Save Branch (No Google Place ID needed)
+                    {t.modals.confirmNoPlaceId}
                   </button>
                 </form>
               )}
@@ -1197,7 +1275,7 @@ export function ScanPage() {
                     onClick={() => void confirmStorefrontBranch()}
                     className="u-btn-primary w-full text-xs"
                   >
-                    Confirm Detected Branch (No Place ID needed)
+                    {t.modals.confirmStorefront}
                   </button>
                 </div>
               )}
@@ -1207,7 +1285,7 @@ export function ScanPage() {
           {branchTab === 'manual' && (
             <form onSubmit={confirmManualBranch} className="space-y-3">
               <div className="space-y-1">
-                <label htmlFor="man-country" className="block text-xs font-semibold">Country</label>
+                <label htmlFor="man-country" className="block text-xs font-semibold">{t.modals.countryLabel}</label>
                 <select
                   id="man-country"
                   className="u-input"
@@ -1225,11 +1303,11 @@ export function ScanPage() {
                 </select>
               </div>
               <div className="space-y-1">
-                <label htmlFor="man-name" className="block text-xs font-semibold">Restaurant Name *</label>
+                <label htmlFor="man-name" className="block text-xs font-semibold">{t.modals.restaurantNameLabel}</label>
                 <input id="man-name" required className="u-input" value={manualName} onChange={(e) => setManualName(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="man-native-name" className="block text-xs font-semibold">Native Name (optional)</label>
+                <label htmlFor="man-native-name" className="block text-xs font-semibold">{t.modals.nativeNameLabel}</label>
                 <input
                   id="man-native-name"
                   className="u-input"
@@ -1239,11 +1317,11 @@ export function ScanPage() {
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="man-city" className="block text-xs font-semibold">City</label>
+                <label htmlFor="man-city" className="block text-xs font-semibold">{t.modals.cityLabel}</label>
                 <input id="man-city" className="u-input" value={manualCity} onChange={(e) => setManualCity(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="man-addr" className="block text-xs font-semibold">Branch / Address</label>
+                <label htmlFor="man-addr" className="block text-xs font-semibold">{t.modals.branchAddressLabel}</label>
                 <input id="man-addr" className="u-input" value={manualAddress} onChange={(e) => setManualAddress(e.target.value)} />
               </div>
               {parsedMapMeta?.shareUrl && (
@@ -1251,7 +1329,7 @@ export function ScanPage() {
                   Linked map URL: {parsedMapMeta.shareUrl}
                 </p>
               )}
-              <button type="submit" className="u-btn-primary w-full">Confirm Branch</button>
+              <button type="submit" className="u-btn-primary w-full">{t.modals.confirmBranchBtn}</button>
             </form>
           )}
 
@@ -1285,7 +1363,7 @@ export function ScanPage() {
               className="text-xs underline"
               style={{ color: 'var(--ink-muted)' }}
             >
-              Keep menu-only without branch
+              {t.modals.keepMenuOnly}
             </button>
           </div>
         </div>

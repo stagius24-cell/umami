@@ -5,15 +5,17 @@ import {
   ExternalLink,
   LocateFixed,
   MapPin,
+  Plus,
   Search,
   Sparkles,
   Star,
   Store,
 } from 'lucide-react';
-import type { DiscoveryMode, Restaurant } from '@shared/types/domain';
-import { buildDirectionLinks } from '@shared/data/mapLinks';
+import type { DiscoveryMode, ExternalMapProvider, Restaurant } from '@shared/types/domain';
+import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
+import { ModalDialog } from '@/components/ModalDialog';
 
 const DISCOVERY_MODES: DiscoveryMode[] = [
   'best_for_me',
@@ -24,6 +26,8 @@ const DISCOVERY_MODES: DiscoveryMode[] = [
   'must_try_regional',
   'surprise_me',
 ];
+
+type WalkFilter = 'all' | 'under_5_min' | 'walk_5_15_min' | 'over_15_min';
 
 function formatDistance(meters: number | null): string | null {
   if (meters === null) return null;
@@ -60,6 +64,7 @@ export function DiscoverPage() {
   const [familyFriendly, setFamilyFriendly] = useState(false);
   const [priceLevel, setPriceLevel] = useState('');
   const [radius, setRadius] = useState(1500);
+  const [walkFilter, setWalkFilter] = useState<WalkFilter>('all');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -67,6 +72,22 @@ export function DiscoverPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectingId, setSelectingId] = useState<string | null>(null);
+
+  // Quick-add branch modal (Naver Map, KakaoMap, Google Maps URL, or manual — no Place ID needed)
+  const [addOpen, setAddOpen] = useState(false);
+  const [mapUrl, setMapUrl] = useState('');
+  const [addCountry, setAddCountry] = useState('JP');
+  const [addName, setAddName] = useState('');
+  const [addNativeName, setAddNativeName] = useState('');
+  const [addCity, setAddCity] = useState('');
+  const [addAddress, setAddAddress] = useState('');
+  const [addNotice, setAddNotice] = useState<string | null>(null);
+  const [addBusy, setAddBusy] = useState(false);
+  const [parsedMeta, setParsedMeta] = useState<{
+    provider: ExternalMapProvider;
+    externalPlaceId: string | null;
+    shareUrl: string | null;
+  } | null>(null);
 
   const runSearch = async (opts?: {
     lat?: number;
@@ -87,6 +108,7 @@ export function DiscoverPage() {
     setError(null);
     setSearching(true);
     setHasSearched(true);
+    setWalkFilter('all');
     try {
       const res = await api.restaurants.search({
         q: query.trim() || undefined,
@@ -181,19 +203,113 @@ export function DiscoverPage() {
     setActiveTab('scan');
   };
 
+  const handleParseQuickUrl = async () => {
+    if (!mapUrl.trim()) return;
+    setAddNotice(null);
+    setParsedMeta(null);
+    setAddBusy(true);
+    try {
+      const res = await api.restaurants.parseMapsUrl(mapUrl.trim());
+      if (res.parsed.valid) {
+        if (
+          res.parsed.provider === 'naver_map' ||
+          res.parsed.provider === 'kakao_map' ||
+          res.parsed.provider === 'google_maps'
+        ) {
+          setParsedMeta({
+            provider: res.parsed.provider,
+            externalPlaceId: res.parsed.externalPlaceId,
+            shareUrl: res.parsed.shareUrl,
+          });
+        }
+        if (res.parsed.countryHint) setAddCountry(res.parsed.countryHint);
+        if (res.parsed.query) {
+          setAddName(res.parsed.query);
+          if (detectLanguageFromScript(res.parsed.query)) {
+            setAddNativeName(res.parsed.query);
+          }
+        }
+        setAddNotice(
+          res.notice ??
+            `Parsed ${res.parsed.provider.replaceAll('_', ' ')} link — confirm details below to save.`,
+        );
+      } else {
+        setAddNotice(res.parsed.reason ?? 'Could not parse URL.');
+      }
+    } catch (err) {
+      setAddNotice(err instanceof Error ? err.message : 'Invalid map URL.');
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  const handleSaveQuickBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addName.trim()) return;
+    setAddBusy(true);
+    try {
+      const { restaurant } = await api.restaurants.confirmBranch({
+        googlePlaceId: null,
+        externalMapProvider: parsedMeta?.provider ?? 'manual',
+        externalPlaceId: parsedMeta?.externalPlaceId ?? null,
+        externalMapUri: parsedMeta?.shareUrl ?? null,
+        name: addName.trim(),
+        nativeName: addNativeName.trim() || null,
+        city: addCity.trim() || null,
+        formattedAddress: addAddress.trim() || null,
+        countryCode: addCountry,
+        verifiedBranch: true,
+      });
+      await refreshRestaurants();
+      setAddOpen(false);
+      setMapUrl('');
+      setAddName('');
+      setAddNativeName('');
+      setAddCity('');
+      setAddAddress('');
+      setParsedMeta(null);
+      setAddNotice(null);
+      showToast(`Saved branch: ${restaurant.name}`);
+    } catch (err) {
+      setAddNotice(err instanceof Error ? err.message : 'Could not save branch.');
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
   const renderDirectionLabel = (provider: string, fallback: string) => {
     if (provider === 'naver_map') return t.discover.openNaverMap;
     if (provider === 'kakao_map') return t.discover.openKakaoMap;
     return fallback || t.discover.directions;
   };
 
+  const hasDistanceData = results.some((r) => r.distanceMeters !== null);
+  const clusterCounts: Record<WalkFilter, number> = {
+    all: results.length,
+    under_5_min: results.filter((r) => r.walkingCluster === 'under_5_min').length,
+    walk_5_15_min: results.filter((r) => r.walkingCluster === 'walk_5_15_min').length,
+    over_15_min: results.filter((r) => r.walkingCluster === 'over_15_min').length,
+  };
+  const visibleResults =
+    walkFilter === 'all' ? results : results.filter((r) => r.walkingCluster === walkFilter);
+
   return (
     <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-          {t.discover.subtitle}
-        </p>
+      <header className="flex items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+            {t.discover.subtitle}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="u-btn-secondary shrink-0 px-3 text-xs"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{t.discover.addBranchBtn}</span>
+        </button>
       </header>
 
       <search>
@@ -317,12 +433,35 @@ export function DiscoverPage() {
       {results.length > 0 && (
         <section aria-label="Search results" className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif-display text-lg font-semibold">Matches ({results.length})</h2>
+            <h2 className="font-serif-display text-lg font-semibold">
+              {t.discover.matchesHeading} ({visibleResults.length})
+            </h2>
             <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-              Google Places metadata not stored
+              {t.discover.metadataNotStored}
             </span>
           </div>
-          {results.map((place) => {
+
+          {hasDistanceData && (
+            <div
+              role="group"
+              aria-label="Walking distance clusters"
+              className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+            >
+              {(['all', 'under_5_min', 'walk_5_15_min', 'over_15_min'] as const).map((clusterId) => (
+                <button
+                  key={clusterId}
+                  type="button"
+                  onClick={() => setWalkFilter(clusterId)}
+                  className="u-chip min-h-10 shrink-0 text-xs"
+                  data-active={walkFilter === clusterId}
+                >
+                  {t.discover.walkClusters[clusterId]} ({clusterCounts[clusterId]})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleResults.map((place) => {
             const dist = formatDistance(place.distanceMeters);
             const priceText = formatPriceLevel(place.priceLevel);
             const busy = selectingId === place.googlePlaceId;
@@ -349,7 +488,7 @@ export function DiscoverPage() {
                     style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--sage)' }}
                   >
                     <div className="text-[10px] font-semibold uppercase" style={{ color: 'var(--ink-muted)' }}>
-                      Fit
+                      {t.discover.fitLabel}
                     </div>
                     <div className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
                       {place.compatibilityScore}
@@ -365,16 +504,21 @@ export function DiscoverPage() {
                       {place.userRatingCount !== null && ` (${place.userRatingCount})`}
                     </span>
                   )}
-                  {dist && <span className="tabular-nums">{dist}</span>}
+                  {dist && (
+                    <span className="tabular-nums">
+                      {dist}
+                      {place.walkingMinutes ? ` (~${place.walkingMinutes} ${t.discover.walkMinSuffix})` : ''}
+                    </span>
+                  )}
                   {priceText && <span>{priceText}</span>}
                   {place.primaryCuisine && <span>{place.primaryCuisine.replaceAll('_', ' ')}</span>}
                   {place.openNow === true && (
                     <span className="font-medium" style={{ color: 'var(--primary)' }}>
-                      Open now
+                      {t.discover.openNow}
                     </span>
                   )}
-                  {place.openNow === false && <span>Closed</span>}
-                  {place.goodForChildren && <span>Family-friendly</span>}
+                  {place.openNow === false && <span>{t.discover.closedLabel}</span>}
+                  {place.goodForChildren && <span>{t.discover.familyFriendly}</span>}
                 </div>
 
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
@@ -389,7 +533,7 @@ export function DiscoverPage() {
                     className="u-btn-primary flex-1 text-xs"
                   >
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span>{busy ? 'Confirming…' : 'Select & Research'}</span>
+                    <span>{busy ? t.discover.confirming : t.discover.selectAndResearch}</span>
                   </button>
                   <button
                     type="button"
@@ -437,8 +581,7 @@ export function DiscoverPage() {
 
         {savedRestaurants.length === 0 ? (
           <p className="u-card p-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
-            No confirmed branches yet. Search above, load the sample Tokyo Izakaya fixture on Scan, or add a branch
-            via Naver Map, KakaoMap, storefront photo, or manual entry during menu scanning.
+            {t.discover.emptySaved}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -464,7 +607,7 @@ export function DiscoverPage() {
                         )}
                       </h3>
                       <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                        {[rest.nativeName, rest.city, rest.countryCode, rest.formattedAddress].filter(Boolean).join(' · ') || 'Manual entry'}
+                        {[rest.nativeName, rest.city, rest.countryCode, rest.formattedAddress].filter(Boolean).join(' · ') || t.discover.manualEntryFallback}
                       </p>
                     </div>
                     {isActive && (
@@ -472,7 +615,7 @@ export function DiscoverPage() {
                         className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
                         style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
                       >
-                        Active
+                        {t.discover.activeBadge}
                       </span>
                     )}
                   </div>
@@ -490,7 +633,7 @@ export function DiscoverPage() {
                       className="u-btn-secondary text-xs"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Research</span>
+                      <span>{t.discover.researchBtn}</span>
                     </button>
                     {links.map((link) => (
                       <a
@@ -511,6 +654,125 @@ export function DiscoverPage() {
           </div>
         )}
       </section>
+
+      <ModalDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title={t.discover.addBranchTitle}
+        subtitle={t.discover.addBranchSubtitle}
+      >
+        <div className="space-y-4">
+          {addNotice && (
+            <div
+              className="rounded-lg border px-3 py-2 text-xs"
+              style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+            >
+              {addNotice}
+            </div>
+          )}
+
+          <div className="space-y-2 border-b pb-3" style={{ borderColor: 'var(--border)' }}>
+            <label htmlFor="discover-map-url" className="block text-xs font-semibold">
+              {t.modals.mapUrlLabel}
+            </label>
+            <input
+              id="discover-map-url"
+              type="url"
+              className="u-input"
+              placeholder="https://map.naver.com/… or https://place.map.kakao.com/… or google.com/maps/…"
+              value={mapUrl}
+              onChange={(e) => setMapUrl(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => void handleParseQuickUrl()}
+              disabled={addBusy}
+              className="u-btn-secondary w-full text-xs"
+            >
+              {t.modals.parseUrlBtn}
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveQuickBranch} className="space-y-3">
+            <div className="space-y-1">
+              <label htmlFor="discover-add-country" className="block text-xs font-semibold">
+                {t.modals.countryLabel}
+              </label>
+              <select
+                id="discover-add-country"
+                className="u-input"
+                value={addCountry}
+                onChange={(e) => setAddCountry(e.target.value)}
+              >
+                <option value="JP">Japan (JP)</option>
+                <option value="KR">South Korea (KR)</option>
+                <option value="VN">Vietnam (VN)</option>
+                <option value="US">United States (US)</option>
+                <option value="TH">Thailand (TH)</option>
+                <option value="FR">France (FR)</option>
+                <option value="IT">Italy (IT)</option>
+                <option value="ES">Spain (ES)</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="discover-add-name" className="block text-xs font-semibold">
+                {t.modals.restaurantNameLabel}
+              </label>
+              <input
+                id="discover-add-name"
+                required
+                className="u-input"
+                value={addName}
+                onChange={(e) => setAddName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="discover-add-native" className="block text-xs font-semibold">
+                {t.modals.nativeNameLabel}
+              </label>
+              <input
+                id="discover-add-native"
+                className="u-input"
+                placeholder="e.g. 명동교자 / 鳥貴族"
+                value={addNativeName}
+                onChange={(e) => setAddNativeName(e.target.value)}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label htmlFor="discover-add-city" className="block text-xs font-semibold">
+                  {t.modals.cityLabel}
+                </label>
+                <input
+                  id="discover-add-city"
+                  className="u-input"
+                  value={addCity}
+                  onChange={(e) => setAddCity(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="discover-add-addr" className="block text-xs font-semibold">
+                  {t.modals.branchAddressLabel}
+                </label>
+                <input
+                  id="discover-add-addr"
+                  className="u-input"
+                  value={addAddress}
+                  onChange={(e) => setAddAddress(e.target.value)}
+                />
+              </div>
+            </div>
+            {parsedMeta?.shareUrl && (
+              <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                {parsedMeta.shareUrl}
+              </p>
+            )}
+            <button type="submit" disabled={addBusy} className="u-btn-primary w-full">
+              {addBusy ? t.modals.saving : t.modals.confirmNoPlaceId}
+            </button>
+          </form>
+        </div>
+      </ModalDialog>
     </div>
   );
 }
