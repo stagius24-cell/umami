@@ -8,6 +8,8 @@ import {
   mapRestaurantRow,
 } from '../services/db';
 import {
+  fetchPlacePhotoMedia,
+  getPlacePhotos,
   parseRestaurantMapUrl,
   searchNearbyPlaces,
   searchTextPlaces,
@@ -337,3 +339,62 @@ restaurantRoutes.post('/:id/research', async (c) => {
     return c.json({ error: 'External research failed; menu-only recommendations remain available.' }, 502);
   }
 });
+
+restaurantRoutes.get('/photo-media', async (c) => {
+  const user = c.get('user');
+  const allowed = await checkRateLimit(c, 'photo_media', user.id, 60, 60);
+  if (!allowed) return c.json({ error: 'Too many photo requests. Please wait a minute.' }, 429);
+
+  const photoName = c.req.query('name') ?? '';
+  if (!/^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,240}$/.test(photoName)) {
+    return c.json({ error: 'Invalid Places photo reference' }, 400);
+  }
+
+  try {
+    const { body, contentType } = await fetchPlacePhotoMedia(c.env, photoName, 640);
+    return new Response(body, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': 'private, max-age=300',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  } catch (err) {
+    if (err instanceof ProviderNotConfiguredError) {
+      return c.json({ error: err.message, code: err.code }, 503);
+    }
+    return c.json({ error: 'Could not load restaurant photo' }, 502);
+  }
+});
+
+restaurantRoutes.get('/:id/photos', async (c) => {
+  const user = c.get('user');
+  const restaurantId = c.req.param('id');
+  const rRow = await c.env.DB.prepare('SELECT * FROM restaurants WHERE id = ? AND user_id = ?')
+    .bind(restaurantId, user.id)
+    .first<Record<string, unknown>>();
+  if (!rRow) return c.json({ error: 'Restaurant not found' }, 404);
+
+  const restaurant = mapRestaurantRow(rRow);
+  if (!restaurant.googlePlaceId) {
+    return c.json({ photos: [], ephemeral: true, reason: 'no_google_place_id' });
+  }
+
+  const allowed = await checkRateLimit(c, 'photo_meta', user.id, 12, 60);
+  if (!allowed) return c.json({ error: 'Too many photo requests. Please wait a minute.' }, 429);
+
+  try {
+    const photos = await getPlacePhotos(c.env, user.id, restaurant.googlePlaceId, 8);
+    return c.json({ photos, ephemeral: true });
+  } catch (err) {
+    if (err instanceof ProviderNotConfiguredError) {
+      return c.json({ error: err.message, code: err.code }, 503);
+    }
+    if (err instanceof BudgetExceededError) {
+      return c.json({ error: err.message, code: err.code }, 429);
+    }
+    return c.json({ error: 'Could not fetch restaurant photos' }, 502);
+  }
+});
+

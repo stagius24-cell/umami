@@ -312,6 +312,18 @@ export const api = {
         `/api/restaurants/${restaurantId}/research`,
         { method: 'POST', body: JSON.stringify(body), signal },
       ),
+    getPhotos: (restaurantId: string) =>
+      apiRequest<{
+        photos: Array<{
+          name: string;
+          widthPx: number | null;
+          heightPx: number | null;
+          authorAttributions: Array<{ displayName: string; uri: string | null }>;
+          proxyUrl: string;
+        }>;
+        ephemeral: boolean;
+        reason?: string;
+      }>(`/api/restaurants/${restaurantId}/photos`),
   },
   recommendations: {
     rank: (body: {

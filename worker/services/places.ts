@@ -550,3 +550,119 @@ export function parseGoogleMapsUrl(rawUrl: string): ParsedMapsUrl {
 }
 
 export const parseRestaurantMapUrl = parseGoogleMapsUrl;
+
+export interface PlacePhotoMeta {
+  name: string;
+  widthPx: number | null;
+  heightPx: number | null;
+  authorAttributions: Array<{
+    displayName: string;
+    uri: string | null;
+  }>;
+  proxyUrl: string;
+}
+
+const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,240}$/;
+
+/**
+ * Fetches ephemeral restaurant-level photo metadata from Places API (New) v1.
+ * Never persisted in D1 or R2; caller must display author attributions.
+ */
+export async function getPlacePhotos(
+  env: WorkerEnv,
+  userId: string,
+  googlePlaceId: string,
+  maxPhotos = 8,
+): Promise<PlacePhotoMeta[]> {
+  const apiKey = requirePlacesKey(env);
+  const estCost = estimatePlacesCostUsd('details_atmosphere');
+  const reservationRes = await reserveBudget(env, {
+    userId,
+    provider: 'google_places',
+    endpoint: 'places:details:photos',
+    reservedCostUsd: estCost,
+  });
+  if (!reservationRes.allowed) throw new BudgetExceededError(reservationRes.reason);
+
+  const started = Date.now();
+  try {
+    const res = await fetch(`${PLACES_BASE}/places/${encodeURIComponent(googlePlaceId)}`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'photos',
+      },
+    });
+
+    await settleBudgetReservation(env.DB, reservationRes.reservation, {
+      actualCostUsd: res.ok ? estCost : 0,
+      latencyMs: Date.now() - started,
+      status: res.ok ? 'settled' : 'error',
+    });
+
+    if (!res.ok) throw new Error(`Google Places photos lookup failed (${res.status})`);
+    const data = (await res.json()) as {
+      photos?: Array<{
+        name?: string;
+        widthPx?: number;
+        heightPx?: number;
+        authorAttributions?: Array<{ displayName?: string; uri?: string }>;
+      }>;
+    };
+
+    return (data.photos ?? [])
+      .filter((p): p is { name: string; widthPx?: number; heightPx?: number; authorAttributions?: Array<{ displayName?: string; uri?: string }> } =>
+        Boolean(p.name && PLACES_PHOTO_NAME_RE.test(p.name)),
+      )
+      .slice(0, Math.min(10, Math.max(1, maxPhotos)))
+      .map((p) => ({
+        name: p.name,
+        widthPx: typeof p.widthPx === 'number' ? p.widthPx : null,
+        heightPx: typeof p.heightPx === 'number' ? p.heightPx : null,
+        authorAttributions: (p.authorAttributions ?? [])
+          .filter((a) => typeof a.displayName === 'string' && a.displayName.trim().length > 0)
+          .map((a) => ({
+            displayName: a.displayName!.trim(),
+            uri: typeof a.uri === 'string' && a.uri.startsWith('https://') ? a.uri : null,
+          })),
+        proxyUrl: `/api/restaurants/photo-media?name=${encodeURIComponent(p.name)}`,
+      }));
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      await markReservationUncertain(env.DB, reservationRes.reservation, Date.now() - started);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Proxies a single Places API (New) v1 photo media stream without exposing the API key
+ * or persisting third-party image bytes in D1/R2.
+ */
+export async function fetchPlacePhotoMedia(
+  env: WorkerEnv,
+  photoName: string,
+  maxWidthPx = 640,
+): Promise<{ body: ReadableStream | ArrayBuffer; contentType: string }> {
+  const apiKey = requirePlacesKey(env);
+  if (!PLACES_PHOTO_NAME_RE.test(photoName)) {
+    throw new Error('Invalid Places photo reference');
+  }
+  const safeWidth = Math.min(1200, Math.max(200, Math.round(maxWidthPx)));
+  const url = `${PLACES_BASE}/${photoName}/media?maxWidthPx=${safeWidth}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    signal: AbortSignal.timeout(10_000),
+    headers: { 'X-Goog-Api-Key': apiKey },
+  });
+  if (!res.ok) {
+    throw new Error(`Google Places photo media failed (${res.status})`);
+  }
+  const contentType = res.headers.get('Content-Type') || 'image/jpeg';
+  return {
+    body: res.body ?? (await res.arrayBuffer()),
+    contentType,
+  };
+}
+

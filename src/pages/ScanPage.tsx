@@ -63,6 +63,7 @@ export function ScanPage() {
     activeResearch,
     researchLoading,
     researchError,
+    diaryEntries,
     rankingMode,
     setRankingMode,
     recommendation,
@@ -85,6 +86,18 @@ export function ScanPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [showCitations, setShowCitations] = useState(false);
+  const [showPhotos, setShowPhotos] = useState(false);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [photosError, setPhotosError] = useState<string | null>(null);
+  const [placePhotos, setPlacePhotos] = useState<
+    Array<{
+      name: string;
+      widthPx: number | null;
+      heightPx: number | null;
+      authorAttributions: Array<{ displayName: string; uri: string | null }>;
+      proxyUrl: string;
+    }>
+  >([]);
 
   // Modals
   const [waiterDish, setWaiterDish] = useState<Dish | null>(null);
@@ -118,6 +131,41 @@ export function ScanPage() {
     () => profiles.filter((p) => selectedProfileIds.includes(p.id)),
     [profiles, selectedProfileIds],
   );
+
+  const diaryPhotoByDish = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of diaryEntries) {
+      if (!entry.photoR2Key) continue;
+      if (entry.dishId && !map.has(entry.dishId)) {
+        map.set(entry.dishId, entry.id);
+      }
+      const nameKey = entry.dishName.trim().toLowerCase();
+      if (nameKey && !map.has(`name:${nameKey}`)) {
+        map.set(`name:${nameKey}`, entry.id);
+      }
+    }
+    return map;
+  }, [diaryEntries]);
+
+  const handleTogglePhotos = async () => {
+    if (!activeRestaurant?.googlePlaceId) return;
+    if (showPhotos) {
+      setShowPhotos(false);
+      return;
+    }
+    setShowPhotos(true);
+    if (placePhotos.length > 0 && !photosError) return;
+    setPhotosLoading(true);
+    setPhotosError(null);
+    try {
+      const res = await api.restaurants.getPhotos(activeRestaurant.id);
+      setPlacePhotos(res.photos);
+    } catch (err) {
+      setPhotosError(err instanceof Error ? err.message : 'Could not load restaurant photos.');
+    } finally {
+      setPhotosLoading(false);
+    }
+  };
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = Array.from(e.target.files ?? []);
@@ -422,6 +470,11 @@ export function ScanPage() {
     const isExpanded = expandedIds.has(item.dish.id);
     const isBlocked = item.restrictionStatus === 'blocked';
     const isWarning = item.restrictionStatus === 'warning';
+    const userPhotoMealId =
+      diaryPhotoByDish.get(item.dish.id) ??
+      diaryPhotoByDish.get(`orig:${item.dish.originalName.trim().toLowerCase()}`) ??
+      diaryPhotoByDish.get(`name:${item.dish.translatedName.trim().toLowerCase()}`) ??
+      null;
 
     return (
       <article
@@ -436,6 +489,20 @@ export function ScanPage() {
         }
       >
         <div className="flex items-start justify-between gap-3">
+          {userPhotoMealId && (
+            <figure className="shrink-0 space-y-0.5 text-center">
+              <img
+                src={`/api/diary/photo/${userPhotoMealId}`}
+                alt={item.dish.translatedName}
+                loading="lazy"
+                className="h-16 w-16 rounded-lg border object-cover"
+                style={{ borderColor: 'var(--border)' }}
+              />
+              <figcaption className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                {t.scan.yourPhoto}
+              </figcaption>
+            </figure>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               {rankIndex !== undefined && !isBlocked && (
@@ -847,6 +914,18 @@ export function ScanPage() {
                     <span>{showCitations ? t.modals.hideSources : `${t.modals.sourcesLabel} (${activeResearch.sources.length})`}</span>
                   </button>
                 )}
+                {activeRestaurant.googlePlaceId && (
+                  <button
+                    type="button"
+                    onClick={() => void handleTogglePhotos()}
+                    disabled={photosLoading}
+                    className="u-btn-secondary text-xs"
+                    data-active={showPhotos}
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{photosLoading ? t.scan.loadingPhotos : t.scan.restaurantPhotosBtn}</span>
+                  </button>
+                )}
                 {buildDirectionLinks(activeRestaurant).map((link) => (
                   <a
                     key={link.provider}
@@ -865,6 +944,67 @@ export function ScanPage() {
                     </span>
                   </a>
                 ))}
+              </div>
+            )}
+
+            {showPhotos && activeRestaurant?.googlePlaceId && (
+              <div className="space-y-2 border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
+                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {t.scan.photosNote}
+                </p>
+                {photosError && (
+                  <p
+                    className="rounded-lg border px-2.5 py-2 text-xs"
+                    style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+                  >
+                    {photosError}
+                  </p>
+                )}
+                {!photosLoading && !photosError && placePhotos.length === 0 && (
+                  <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                    {t.scan.noPhotosFound}
+                  </p>
+                )}
+                {placePhotos.length > 0 && (
+                  <div className="u-no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+                    {placePhotos.map((photo) => {
+                      const attr = photo.authorAttributions[0];
+                      return (
+                        <figure
+                          key={photo.name}
+                          className="w-36 shrink-0 overflow-hidden rounded-lg border"
+                          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}
+                        >
+                          <img
+                            src={photo.proxyUrl}
+                            alt={activeRestaurant.name}
+                            loading="lazy"
+                            className="h-24 w-36 object-cover"
+                          />
+                          {attr && (
+                            <figcaption
+                              className="truncate px-2 py-1 text-[10px]"
+                              style={{ color: 'var(--ink-muted)' }}
+                            >
+                              {attr.uri ? (
+                                <a
+                                  href={attr.uri}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline underline-offset-2"
+                                >
+                                  {attr.displayName}
+                                </a>
+                              ) : (
+                                attr.displayName
+                              )}
+                            </figcaption>
+                          )}
+                        </figure>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
