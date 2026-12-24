@@ -52,7 +52,7 @@
 ## Remote Infrastructure Status
 - **GitHub:** `main` pushed to `origin` (`https://github.com/stagius24-cell/umami.git`).
 - **Live URL:** `https://umami-food-companion.stagius24.workers.dev` (Worker `umami-food-companion`, `has_assets: true`, `compatibility_date: "2026-12-24"`).
-- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds). Latest verified build: `ac12f961-69ef-4e77-8deb-0f3113e2e5db` (`4f2610a`, `success`).
+- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds). Latest verified build: `962bed4f-eba0-418f-9b0b-fe54e330a482` (`bd65007`, `success`).
 - **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`, `0002_external_map_links.sql`; all 12 Umami tables, additive external map columns/index, and `d1_migrations` verified).
 - **Cloudflare R2:** `umami-media` created (`Standard`, `ENAM`, public `r2.dev` domain disabled — private).
 - **Worker Secrets & Vars:** `SESSION_SECRET` generated and bound as `secret_text`; `APP_ENV: "production"` in `wrangler.jsonc`.
@@ -64,6 +64,7 @@
   - `POST /api/auth/login` with cross-origin `Origin: https://evil.example` → `403 csrf_origin_mismatch`.
   - South Korea (`KR`) smoke E2E: `POST /api/auth/register` (`201`) → `POST /api/restaurants/parse-maps-url` (Naver Map `명동교자`, `200`, `provider: "naver_map"`, `countryHint: "KR"`, `externalPlaceId: "naver:11679371"`) → `POST /api/restaurants` without `googlePlaceId` (`201`) → `POST /api/restaurants/:id/research` (`503 provider_not_configured` for `GEMINI_API_KEY`, skipping Google Places) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
   - Post-MVP smoke E2E: child `shellfish` allergy → `family_match` rank (`200`, `plannedMeal` 3 items across `main`/`side`, zero shellfish dishes, non-set-menu disclaimer verified) → diary `rev 1 → 2` → stale `expectedRevision: 1` (`409 revision_conflict`, `serverRevision: 2`, `serverRating: 4`) → reconciled `expectedRevision: 2` (`200`, `serverRevision: 3`, `rating: 2`) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
+  - `kr_seoul` Dev Fixture smoke E2E: `POST /api/menus/dev-fixture` (`{ targetLanguage: "vi", preset: "kr_seoul" }`, `201`, `KR`, `googlePlaceId: null`, `naver_map`, `KRW`, 9 dishes, `Mì cắt tay Kalguksu`, `research.language: "ko"`) → `POST /api/recommendations/rank` (`200`, `₩` formatting) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
 
 ## Open Decisions / External Setup Required
 1. **API credentials & Worker secrets**: Add `GEMINI_API_KEY` and `GOOGLE_PLACES_API_KEY` to `umami-food-companion` (`SESSION_SECRET` is already set; live AI/Places routes currently return honest `503 provider_not_configured`).
