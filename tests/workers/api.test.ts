@@ -759,4 +759,72 @@ describe('Umami v3 Worker + D1 integration', () => {
     expect(reconcileBody.entry.rating).toBe(2);
     expect(reconcileBody.entry.notes).toBe('Reconciled local edit');
   });
+
+  it('loads kr_seoul dev fixture with Vietnamese translations, Naver Map link, KR research reload, and KRW ranking', async () => {
+    const { cookie } = await registerAndGetCookie('kr-fixture@example.com', 'KrFixtureUser');
+    const profilesBody = (await (
+      await SELF.fetch('https://example.com/api/profiles', { headers: { Cookie: cookie } })
+    ).json()) as { profiles: Array<{ id: string }> };
+    const profileId = profilesBody.profiles[0].id;
+
+    const createRes = await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ targetLanguage: 'vi', preset: 'kr_seoul' }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as {
+      menu: {
+        id: string;
+        detectedLanguage: string;
+        currency: string;
+        isDevFixture: boolean;
+        dishes: Array<{ originalName: string; translatedName: string; currency: string }>;
+      };
+      restaurant: {
+        countryCode: string;
+        googlePlaceId: string | null;
+        externalMapProvider: string;
+        externalPlaceId: string;
+      };
+      research: { language: string; isDevFixture: boolean; queriesExecuted: string[] };
+    };
+
+    expect(created.restaurant.countryCode).toBe('KR');
+    expect(created.restaurant.googlePlaceId).toBeNull();
+    expect(created.restaurant.externalMapProvider).toBe('naver_map');
+    expect(created.restaurant.externalPlaceId).toBe('naver:dev-fixture-kr');
+    expect(created.menu.detectedLanguage).toBe('ko');
+    expect(created.menu.currency).toBe('KRW');
+    expect(created.menu.isDevFixture).toBe(true);
+    expect(created.menu.dishes.some((d) => d.translatedName.includes('Mì cắt tay Kalguksu'))).toBe(true);
+    expect(created.research.language).toBe('ko');
+    expect(created.research.isDevFixture).toBe(true);
+
+    // Reloading saved KR fixture restores Korean research bundle
+    const reloadRes = await SELF.fetch(`https://example.com/api/menus/${created.menu.id}`, {
+      headers: { Cookie: cookie },
+    });
+    expect(reloadRes.status).toBe(200);
+    const reloaded = (await reloadRes.json()) as { research: { language: string; isDevFixture: boolean } };
+    expect(reloaded.research.language).toBe('ko');
+    expect(reloaded.research.isDevFixture).toBe(true);
+
+    // Deterministic ranking formats KRW prices cleanly
+    const rankRes = await SELF.fetch('https://example.com/api/recommendations/rank', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        menuId: created.menu.id,
+        profileIds: [profileId],
+        mode: 'best_match',
+      }),
+    });
+    expect(rankRes.status).toBe(200);
+    const ranked = (await rankRes.json()) as {
+      topRecommendations: Array<{ localPriceFormatted: string }>;
+    };
+    expect(ranked.topRecommendations.length).toBe(3);
+    expect(ranked.topRecommendations.some((d) => d.localPriceFormatted.includes('₩'))).toBe(true);
+  });
 });

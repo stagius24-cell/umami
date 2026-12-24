@@ -79,7 +79,7 @@ export function ScanPage() {
   const [quality, setQuality] = useState<CompressionProfile>('standard');
   const [pages, setPages] = useState<CompressedImage[]>([]);
   const [scanning, setScanning] = useState(false);
-  const [fixtureLoading, setFixtureLoading] = useState(false);
+  const [fixtureLoading, setFixtureLoading] = useState<'jp_izakaya' | 'kr_seoul' | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [menuQuery, setMenuQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -188,17 +188,21 @@ export function ScanPage() {
     }
   };
 
-  const handleLoadFixture = async () => {
+  const handleLoadFixture = async (preset: 'jp_izakaya' | 'kr_seoul') => {
     setScanError(null);
-    setFixtureLoading(true);
+    setFixtureLoading(preset);
     try {
-      const bundle = await api.menus.loadDevFixture(settings.translationLanguage);
+      const bundle = await api.menus.loadDevFixture(settings.translationLanguage, preset);
       setActiveMenuBundle(bundle);
-      showToast('Loaded labeled Dev Fixture Tokyo Izakaya menu.');
+      showToast(
+        preset === 'kr_seoul'
+          ? 'Loaded labeled Dev Fixture Seoul Kalguksu & BBQ menu.'
+          : 'Loaded labeled Dev Fixture Tokyo Izakaya menu.',
+      );
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Could not load dev fixture.');
     } finally {
-      setFixtureLoading(false);
+      setFixtureLoading(null);
     }
   };
 
@@ -740,15 +744,24 @@ export function ScanPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+        <div className="grid gap-2 border-t pt-3 sm:grid-cols-2" style={{ borderColor: 'var(--border)' }}>
           <button
             type="button"
-            onClick={handleLoadFixture}
-            disabled={fixtureLoading}
-            className="u-btn-secondary w-full text-xs"
+            onClick={() => void handleLoadFixture('jp_izakaya')}
+            disabled={fixtureLoading !== null}
+            className="u-btn-secondary min-h-11 w-full text-xs"
           >
-            <FlaskConical className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <span>{fixtureLoading ? t.common.loading : t.scan.fixtureCta}</span>
+            <FlaskConical className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span>{fixtureLoading === 'jp_izakaya' ? t.common.loading : t.scan.fixtureCta}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLoadFixture('kr_seoul')}
+            disabled={fixtureLoading !== null}
+            className="u-btn-secondary min-h-11 w-full text-xs"
+          >
+            <FlaskConical className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span>{fixtureLoading === 'kr_seoul' ? t.common.loading : t.scan.fixtureKrCta}</span>
           </button>
         </div>
 

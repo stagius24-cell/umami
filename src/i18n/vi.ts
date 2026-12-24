@@ -30,6 +30,7 @@ export const vi: TranslationDict = {
     analyzeCta: 'Phân tích thực đơn',
     analyzing: 'Đang đọc menu…',
     fixtureCta: 'Tải Menu Izakaya Tokyo mẫu (Dev Fixture)',
+    fixtureKrCta: 'Tải Menu Kalguksu & Nướng Seoul mẫu (Dev Fixture)',
     fixtureBadge: 'DỮ LIỆU MẪU',
     fixtureNote: 'Dữ liệu mẫu phát triển — không phải dữ liệu AI hay đánh giá trực tiếp.',
     qualityStandard: 'Tiêu chuẩn (1280px)',

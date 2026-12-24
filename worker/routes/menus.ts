@@ -3,8 +3,11 @@ import type { WorkerEnv, AppVariables } from '../env';
 import { scanMenuRequestSchema, updateDishSchema } from '../../shared/schemas/menu';
 import {
   DEV_FIXTURE_DISHES,
+  DEV_FIXTURE_KR_DISHES,
+  DEV_FIXTURE_KR_RESTAURANT,
   DEV_FIXTURE_RESTAURANT,
   buildDevFixtureResearch,
+  type DevFixturePreset,
 } from '../../shared/data/sampleFixtures';
 import { normalizeDishAttributes, resolveCanonicalDish } from '../../shared/engine/normalization';
 import { getUserSettings, mapDishRow, mapRestaurantRow } from '../services/db';
@@ -69,7 +72,13 @@ async function loadMenuWithDishes(db: D1Database, userId: string, menuScanId: st
     },
     restaurant,
     // Third-party research is strictly ephemeral request-memory (never persisted in D1 by default).
-    research: Boolean(m.is_dev_fixture) && restaurant ? buildDevFixtureResearch(restaurant.id) : null,
+    research:
+      Boolean(m.is_dev_fixture) && restaurant
+        ? buildDevFixtureResearch(
+            restaurant.id,
+            restaurant.countryCode === 'KR' ? 'kr_seoul' : 'jp_izakaya',
+          )
+        : null,
   };
 }
 
@@ -336,8 +345,21 @@ menuRoutes.post('/scan', async (c) => {
 
 menuRoutes.post('/dev-fixture', async (c) => {
   const user = c.get('user');
-  const body = (await c.req.json().catch(() => ({}))) as { targetLanguage?: 'en' | 'vi' };
+  const body = (await c.req.json().catch(() => ({}))) as {
+    targetLanguage?: 'en' | 'vi';
+    preset?: DevFixturePreset;
+  };
   const targetLang = body.targetLanguage === 'vi' ? 'vi' : 'en';
+  const preset: DevFixturePreset = body.preset === 'kr_seoul' ? 'kr_seoul' : 'jp_izakaya';
+  const isKr = preset === 'kr_seoul';
+  const restSeed = isKr ? DEV_FIXTURE_KR_RESTAURANT : DEV_FIXTURE_RESTAURANT;
+  const dishSeeds = isKr ? DEV_FIXTURE_KR_DISHES : DEV_FIXTURE_DISHES;
+  const detectedLang = isKr ? 'ko' : 'ja';
+  const currency = isKr ? 'KRW' : 'JPY';
+  const defaultCuisine = isKr ? 'korean' : 'japanese';
+  const menuTitle = isKr
+    ? 'Seoul Kalguksu & BBQ Sample Menu (Dev Fixture)'
+    : 'Tokyo Izakaya Sample Menu (Dev Fixture)';
 
   const restaurantId = crypto.randomUUID();
   const menuScanId = crypto.randomUUID();
@@ -346,37 +368,45 @@ menuRoutes.post('/dev-fixture', async (c) => {
   const stmts: D1PreparedStatement[] = [
     c.env.DB.prepare(
       `INSERT INTO restaurants (
-        id, user_id, name, native_name, branch_label, formatted_address, city, country_code,
+        id, user_id, google_place_id, external_map_provider, external_place_id, external_map_uri,
+        name, native_name, branch_label, formatted_address, city, country_code,
         primary_cuisine, price_level, verified_branch
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     ).bind(
       restaurantId,
       user.id,
-      DEV_FIXTURE_RESTAURANT.name,
-      DEV_FIXTURE_RESTAURANT.nativeName,
-      DEV_FIXTURE_RESTAURANT.branchLabel,
-      DEV_FIXTURE_RESTAURANT.formattedAddress,
-      DEV_FIXTURE_RESTAURANT.city,
-      DEV_FIXTURE_RESTAURANT.countryCode,
-      DEV_FIXTURE_RESTAURANT.primaryCuisine,
-      DEV_FIXTURE_RESTAURANT.priceLevel,
+      isKr ? DEV_FIXTURE_KR_RESTAURANT.externalMapProvider : null,
+      isKr ? DEV_FIXTURE_KR_RESTAURANT.externalPlaceId : null,
+      isKr ? DEV_FIXTURE_KR_RESTAURANT.externalMapUri : null,
+      restSeed.name,
+      restSeed.nativeName,
+      restSeed.branchLabel,
+      restSeed.formattedAddress,
+      restSeed.city,
+      restSeed.countryCode,
+      restSeed.primaryCuisine,
+      restSeed.priceLevel,
     ),
     c.env.DB.prepare(
       `INSERT INTO menu_scans (
         id, user_id, restaurant_id, title, detected_language, target_language, currency,
         page_count, extraction_model, extraction_confidence, is_dev_fixture, raw_notes
-      ) VALUES (?, ?, ?, ?, 'ja', ?, 'JPY', 1, 'dev-fixture', 0.9, 1, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'dev-fixture', 0.9, 1, ?)`,
     ).bind(
       menuScanId,
       user.id,
       restaurantId,
-      'Tokyo Izakaya Sample Menu (Dev Fixture)',
+      menuTitle,
+      detectedLang,
       targetLang,
-      'Explicitly loaded development fixture for offline evaluation of ranking, restrictions, waiter cards, and taste learning.',
+      currency,
+      isKr
+        ? 'Explicitly loaded South Korea development fixture for offline testing of Hangul menus, KRW pricing, Naver/Kakao map links, Korean waiter cards, and taste learning.'
+        : 'Explicitly loaded development fixture for offline evaluation of ranking, restrictions, waiter cards, and taste learning.',
     ),
   ];
 
-  for (const d of DEV_FIXTURE_DISHES) {
+  for (const d of dishSeeds) {
     const dishId = crypto.randomUUID();
     const translatedName = targetLang === 'vi' ? d.translatedNameVi : d.translatedName;
     const canonical = resolveCanonicalDish(d.originalName, translatedName);
@@ -408,7 +438,7 @@ menuRoutes.post('/dev-fixture', async (c) => {
         createdAt: now,
         updatedAt: now,
       },
-      'japanese',
+      defaultCuisine,
     );
 
     stmts.push(

@@ -29,14 +29,15 @@
 - `buildDirectionLinks` renders **"Open in Naver Map"** and **"Open in KakaoMap"** links (never Google Maps) when `country_code === 'KR'` (or Korean address is inferred) across both **Discover** and **Scan**.
 - Added Korean search-grounding templates (`추천 메뉴`, `대표 메뉴`, `후기`, `메뉴 가격`) alongside Japanese/VN/FR/TH/IT/ES templates in `COUNTRY_SEARCH_TEMPLATES`.
 - Upgraded Korean ordering phrases (`안녕하세요! 이 메뉴로 주문하고 싶습니다.`, `${qty}개 주세요`, allergen & broth notes), `labelKo` allergen synonyms, and 1-tap `日本語` / `한국어` / `Tiếng Việt` / `English` chips on `WaiterCardModal`.
+- Added labeled **South Korea (Seoul) Dev Fixture** (`preset: 'kr_seoul'`, 9 Hangul dishes in `KRW` with EN/VI translations, Place-ID-less Naver Map link, Korean dev-fixture research bundle, and reload support in `GET /api/menus/:id`) so the full KR workflow is testable without API keys.
 
 ## Verification Snapshot
 - `pnpm types` — generated `worker-configuration.d.ts` with v3 budget vars.
 - `pnpm db:migrate:local` — applied `0001_initial.sql` and `0002_external_map_links.sql` cleanly (8 MVP domain tables + 4 supporting tables, additive external map columns + index).
 - `pnpm typecheck` — passed (`0` errors across `tsconfig.app.json` and `tsconfig.worker.json`).
-- `pnpm test:unit` (Vitest `4.1.12`) — `6` files, `32/32` tests passed (`evidence`, `recommendations`, `tasteLearning`, `securityAndUtils`, `phase8Hardening`, `postMvp`).
-- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `1` file, `11/11` integration tests passed (auth/isolation/`503`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` → delete reversal, atomic budget ledger, family mode independent allergies, dish correction, wrong-branch fallback, CSRF/base64/ownership/CSV security, manual override persistence + account deletion, KR Naver Map URL + Place-ID-less save/dedup/research, family `plannedMeal` with unknown-price tracking, and stale-edit `409` reconciliation).
-- `pnpm build` & `pnpm deploy:dry-run` — passed (`dist/worker/index.js` 1,568.44 kB, `dist/client/assets/index-*.js` 429.25 kB, CSS 33.21 kB, 16 assets, Total Upload 1,531.68 KiB / gzip 245.77 KiB; all D1, R2, and budget bindings verified).
+- `pnpm test:unit` (Vitest `4.1.12`) — `6` files, `33/33` tests passed (`evidence`, `recommendations`, `tasteLearning`, `securityAndUtils`, `phase8Hardening`, `postMvp` including `kr_seoul` Dev Fixture).
+- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `1` file, `12/12` integration tests passed (auth/isolation/`503`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` → delete reversal, atomic budget ledger, family mode independent allergies, dish correction, wrong-branch fallback, CSRF/base64/ownership/CSV security, manual override persistence + account deletion, KR Naver Map URL + Place-ID-less save/dedup/research, family `plannedMeal` with unknown-price tracking, stale-edit `409` reconciliation, and `kr_seoul` Dev Fixture EN/VI + Naver Map + KRW ranking + reload).
+- `pnpm build` & `pnpm deploy:dry-run` — passed (`dist/worker/index.js` 1,581.29 kB, `dist/client/assets/index-*.js` 429.86 kB, CSS 33.21 kB, 16 assets, Total Upload 1,544.23 KiB / gzip 249.15 KiB; all D1, R2, and budget bindings verified).
 - **Live Vite + Worker HTTP E2E smoke test** (`http://localhost:5173`):
   1. `POST /api/auth/register` (`201` + `umami_session` cookie), `GET /api/auth/me` (`200`), `GET /api/profiles` (`200`).
   2. `POST /api/menus/dev-fixture` (`201`, `isDevFixture: true`) → `POST /api/recommendations/rank` (`best_match` top 3 + `best_value`, baseline `Rich Tonkotsu Pork Ramen` `personalTasteScore = 50`).

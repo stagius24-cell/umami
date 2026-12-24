@@ -294,3 +294,92 @@ describe('Offline mutation queue processor (v3 Section 17)', () => {
     expect(updated[0]?.nextRetryAt).toBe(5_000);
   });
 });
+
+import {
+  DEV_FIXTURE_KR_DISHES,
+  DEV_FIXTURE_KR_RESTAURANT,
+  buildDevFixtureResearch,
+} from '../../shared/data/sampleFixtures';
+import { buildDirectionLinks } from '../../shared/data/mapLinks';
+import { resolveWaiterLanguage } from '../../shared/data/orderingPhrases';
+import { normalizeDishAttributes } from '../../shared/engine/normalization';
+
+describe('South Korea (Seoul) Dev Fixture', () => {
+  it('wires Naver/Kakao links, Korean waiter card, Korean dev research, and family allergy isolation', () => {
+    const links = buildDirectionLinks(DEV_FIXTURE_KR_RESTAURANT);
+    expect(links.map((l) => l.label)).toEqual(['Open in Naver Map', 'Open in KakaoMap']);
+
+    expect(
+      resolveWaiterLanguage({
+        menuLanguage: 'ko',
+        dishOriginalName: '명동 손칼국수',
+        countryCode: 'KR',
+      }),
+    ).toBe('ko');
+
+    const research = buildDevFixtureResearch('r-kr', 'kr_seoul');
+    expect(research.language).toBe('ko');
+    expect(research.isDevFixture).toBe(true);
+    expect(research.queriesExecuted.join(' ')).toContain('추천 메뉴');
+    expect(research.queriesExecuted.join(' ')).toContain('대표 메뉴');
+    expect(research.queriesExecuted.join(' ')).toContain('후기');
+    expect(research.queriesExecuted.join(' ')).toContain('메뉴 가격');
+
+    const dishes: Dish[] = DEV_FIXTURE_KR_DISHES.map((seed, idx) => {
+      const base: Dish = {
+        id: `kr-${idx}`,
+        menuScanId: 'm-kr',
+        canonicalDishKey: null,
+        aliases: [],
+        sourceImageRef: 'dev-fixture',
+        originalName: seed.originalName,
+        translatedName: seed.translatedName,
+        originalDescription: seed.originalDescription,
+        translatedDescription: seed.translatedDescription,
+        price: seed.price,
+        currency: seed.currency,
+        menuCategory: seed.menuCategory,
+        portionInfo: seed.portionInfo,
+        confirmedIngredients: seed.confirmedIngredients,
+        inferredIngredients: seed.inferredIngredients,
+        protein: seed.protein,
+        cookingMethod: seed.cookingMethod,
+        flavorAttributes: seed.flavorAttributes,
+        textureAttributes: seed.textureAttributes,
+        possibleAllergens: seed.possibleAllergens,
+        dietaryCompatibility: seed.dietaryCompatibility,
+        extractionConfidence: seed.extractionConfidence,
+        userCorrected: false,
+      };
+      return { ...base, normalizedAttributes: normalizeDishAttributes(base, 'korean') };
+    });
+
+    const adult: Profile = { id: 'a', name: 'Parent', role: 'primary', avatarColor: '#244234', isDefault: true, mealCount: 0, tasteConfidence: 0.3, createdAt: '', updatedAt: '' };
+    const child: Profile = { id: 'c', name: 'Min', role: 'child', avatarColor: '#b35437', isDefault: false, mealCount: 0, tasteConfidence: 0.2, createdAt: '', updatedAt: '' };
+
+    const res = rankDishes({
+      dishes,
+      profiles: [adult, child],
+      explicitMap: {
+        a: emptyExplicit('a'),
+        c: emptyExplicit('c', { allergies: ['shellfish'] }),
+      },
+      learnedMap: { a: [], c: [] },
+      research,
+      mode: 'family_match',
+      displayCurrency: 'USD',
+    });
+
+    const pm = res.familyBundle!.plannedMeal;
+    expect(pm.items.length).toBeGreaterThanOrEqual(4);
+    expect(pm.items.some((i) => i.dish.dish.originalName === '해물파전')).toBe(false);
+    expect(pm.items.some((i) => i.dish.dish.originalName === '묵은지 김치찌개')).toBe(false);
+    expect(pm.courseCoverage).toContain('side');
+    expect(pm.courseCoverage).toContain('soup');
+    expect(pm.courseCoverage).toContain('drink');
+    expect(pm.unknownPriceCount).toBeGreaterThanOrEqual(0);
+    if (pm.items.some((i) => i.dish.dish.originalName === '오늘의 계절 반찬')) {
+      expect(pm.unknownPriceCount).toBe(1);
+    }
+  });
+});

@@ -221,10 +221,10 @@ export const api = {
         detectedRestaurantName?: string | null;
         cacheHit?: boolean;
       }>('/api/menus/scan', { method: 'POST', body: JSON.stringify(body), signal }),
-    loadDevFixture: (targetLanguage: 'en' | 'vi') =>
+    loadDevFixture: (targetLanguage: 'en' | 'vi', preset: 'jp_izakaya' | 'kr_seoul' = 'jp_izakaya') =>
       apiRequest<{ menu: MenuScanRecord; restaurant: Restaurant | null; research: ResearchBundle | null }>(
         '/api/menus/dev-fixture',
-        { method: 'POST', body: JSON.stringify({ targetLanguage }) },
+        { method: 'POST', body: JSON.stringify({ targetLanguage, preset }) },
       ),
     linkRestaurant: (menuId: string, restaurantId: string) =>
       apiRequest<{ menu: MenuScanRecord; restaurant: Restaurant | null; research: ResearchBundle | null }>(

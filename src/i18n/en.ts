@@ -28,6 +28,7 @@ export const en = {
     analyzeCta: 'Analyze Menu',
     analyzing: 'Reading menu…',
     fixtureCta: 'Load Sample Tokyo Izakaya Menu (Dev Fixture)',
+    fixtureKrCta: 'Load Sample Seoul Kalguksu & BBQ Menu (Dev Fixture)',
     fixtureBadge: 'DEV FIXTURE',
     fixtureNote: 'Sample development fixture — not live AI or web review data.',
     qualityStandard: 'Standard (1280px)',

@@ -40,10 +40,11 @@
   - Complete Family Meal Planner: balanced course coverage, strict per-member allergy isolation, `unknownPriceCount`, `withinBudget`/`overBudget`, and explicit non-set-menu note.
   - Discover engine: `classifyWalkingCluster` thresholds, `estimateWalkingMinutes`, `must_try_regional` JP/KR/VN boost, `hidden_gems` vs high-volume tourist spots, and `surprise_me` unvisited priority.
   - Pure `processMutationQueue`: `409` conflict capture with `serverRevision` + `serverEntry`, backoff skip unless `force: true`, non-retryable `400` cleanup, and `503` exponential backoff scheduling.
+  - South Korea (`kr_seoul`) Dev Fixture: Naver/Kakao direction links, Korean waiter card default, KR dev research queries, and family shellfish-allergy isolation.
 
 ## 2. Cloudflare Workers + D1 Integration Tests (`pnpm test:workers`, `tests/workers/api.test.ts`)
 - Auth register/login/logout/me/cascading delete + session invalidation + cross-user data isolation.
-- Dev Fixture (`is_dev_fixture = 1`) menu → deterministic provisional ranking → rating creation (`too_fatty`) → measurable shift in subsequent ranking with zero AI calls.
+- Dev Fixture (`is_dev_fixture = 1`) menu (`jp_izakaya` and `kr_seoul` with EN/VI translations, Naver Map metadata, KRW formatting, and research bundle reload) → deterministic provisional ranking → rating creation (`too_fatty`) → measurable shift in subsequent ranking with zero AI calls.
 - Rating edit (`PUT /api/diary/:id`) and soft delete (`DELETE /api/diary/:id`) rebuild learned preferences cleanly (reversibility).
 - Duplicate `mutationId` returns cached result without duplicating rows or double-teaching.
 - Stale `expectedRevision` returns `409 Conflict` with authoritative server revision and reconciles cleanly when re-applied.
