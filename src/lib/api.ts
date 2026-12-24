@@ -50,8 +50,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     }
   }
   if (!res.ok) {
+    const trimmed = text.trim();
+    const fallbackMsg =
+      trimmed.length > 0 && trimmed.length <= 160 && !trimmed.startsWith('<')
+        ? trimmed
+        : `Request failed (${res.status})`;
     throw new ApiError(
-      typeof json.error === 'string' ? json.error : `Request failed (${res.status})`,
+      typeof json.error === 'string' ? json.error : fallbackMsg,
       res.status,
       typeof json.code === 'string' ? json.code : undefined,
       json,

@@ -12,22 +12,32 @@
 | Phase | Status | Notes |
 |---|---|---|
 | Phase 0 — Architecture & Pre-flight | Complete (v3 aligned) | Verified Gemini Interactions API v1, Places API New v1, pricing, lean 5-file docs, 8 MVP tables + 4 supporting tables. |
-| Phase 1 — Foundation (Backend & Schema) | Complete (Backend); UI next | Auth, D1 migration (`0001_initial.sql`, 28 SQL commands), profiles, settings, budget ledger, and tests green; React UI shell next. |
-| Phase 2 — Menu Intelligence | Backend ready | Max 4-page Gemini scan + dev fixture + dish correction routes implemented; camera/UI pending. |
-| Phase 3 — Recommendation Engine | Engine + API verified | Exact v3 deterministic scoring, presets, hard restrictions, evidence scoring verified (`19/19` unit tests); UI pending. |
-| Phase 4 — Adaptive Learning | Engine + API verified | Reversible `v3.0` learning + idempotent rating CRUD + `409` revision conflicts + rebuild verified in Workers D1; UI pending. |
-| Phase 5 — Restaurant Intelligence | Backend ready | Ephemeral Places + Search grounding orchestrator ready; parallel UI enrichment pending. |
-| Phase 6 — Discovery & Family | Pending UI | Backend search endpoint ready; Discover & Family UI pending. |
-| Phase 7 — Travel Readiness | Pending UI | PWA manifest/SW/icons scaffolded; IndexedDB offline sync queue & EN/VI UI pending. |
-| Phase 8 — Field Testing & Deploy | Pending | Requires live API keys, California real-menu tests, and remote D1/R2 setup. |
+| Phase 1 — Foundation | Complete | Auth (PBKDF2 cookie + optional CF Access JWT), D1 migration (`0001_initial.sql`, 28 SQL commands), profiles, onboarding modal (natural-language + manual), settings, budget ledger, 5-tab mobile layout with prominent central **Scan** button, light/dark/system + forced-colors theming. |
+| Phase 2 — Menu Intelligence | Complete (live keys pending) | Max 4-page adaptive client compression (`1280px` standard / `2048px` dense kanji & low-light), Gemini multimodal scan route, labeled dev fixture loader, recent scans, translated menu with search/category pills, dish extraction correction modal (`DishCorrectionModal`). |
+| Phase 3 — Recommendation Engine | Complete & verified | Exact v3 deterministic scoring, 8 mode presets, hard per-profile restrictions (`'no_detected_conflict' | 'warning' | 'blocked'`), Top 3 cards, expandable `"Why this recommendation?"`, Waiter Card native `<dialog>` with high-contrast Japanese ordering phrases. |
+| Phase 4 — Adaptive Learning | Complete & verified | Reversible `v3.0` learning engine, meal rating modal (`MealRatingModal`) with feedback tags & service-only toggle, idempotent CRUD, `409` revision conflict handling, rebuild/reset/override UI on **My Taste**, verified unit + Workers D1 + live E2E shift. |
+| Phase 5 — Restaurant Intelligence | Complete (live keys pending) | Branch verifier modal (`Search / GPS`, `Maps URL`, `Storefront`, `Manual`), parallel `AbortController`-cancellable ephemeral `ResearchBundle` enrichment, `SourceCitations` transparency card, compact **Ask AI** contextual assistant (`AskAiPage`). |
+| Phase 6 — Discovery & Family | Complete (live keys pending) | Lightweight `DiscoverPage` (`<search>`, opt-in GPS, filters, 7 discovery modes, saved branches), multi-profile family selection & combined summary (`Math.min` taste scores with independent per-member restrictions), `DiaryPage` with local filters, JSON/CSV export, photo display, edit/delete. |
+| Phase 7 — Travel Readiness | Complete (MVP) | Installable PWA manifest, versioned service worker (`/sw.js`), SVG icons, IndexedDB offline cache + mutation queue + `409` conflict panel (`offlineDb.ts`), EN/VI UI & translation toggles, offline FX currency conversion, API usage & budget caps dashboard. |
+| Phase 8 — Field Testing & Deploy | Pending | Requires live API keys, real Japanese/handwritten menu field testing, remote D1/R2 IDs, and production deploy. |
 
-## Verification Snapshot (v3 Alignment Commit)
-- `pnpm types` — regenerated `worker-configuration.d.ts` with v3 budget vars.
+## Verification Snapshot
+- `pnpm types` — generated `worker-configuration.d.ts` with v3 budget vars.
 - `pnpm db:migrate:local` — applied `0001_initial.sql` cleanly (8 MVP domain tables + 4 supporting tables, 28 SQL statements).
-- `pnpm exec tsc -p tsconfig.worker.json --noEmit` — passed (`0` errors).
+- `pnpm typecheck` — passed (`0` errors across `tsconfig.app.json` and `tsconfig.worker.json`).
 - `pnpm test:unit` (Vitest `4.1.12`) — `4` files, `19/19` tests passed (`evidence`, `recommendations`, `tasteLearning`, `securityAndUtils`).
-- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `3/3` integration tests passed (auth + cross-user isolation + `503 provider_not_configured`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` conflict → delete reversal, atomic budget ledger reserve/settle/uncertain/exhaustion).
-- Frontend `src/` UI shell has not been built yet (scheduled next).
+- `pnpm test:workers` (`@cloudflare/vitest-plugin` + Miniflare D1) — `1` file, `3/3` integration tests passed (auth + cross-user isolation + `503 provider_not_configured`, dev-fixture → rank → idempotent `too_fatty` → rank shift → `409` conflict → delete reversal, atomic budget ledger reserve/settle/uncertain/exhaustion).
+- `pnpm build` & `pnpm deploy:dry-run` — passed (`dist/worker/index.js` 1,540.99 kB, `dist/client/assets/index-*.js` 396.13 kB, CSS 32.95 kB, 11 assets, Total Upload 1,504.88 KiB / gzip 237.76 KiB; all D1, R2, and budget bindings verified).
+- **Live Vite + Worker HTTP E2E smoke test** (`http://localhost:5173`):
+  1. `POST /api/auth/register` (`201` + `umami_session` cookie), `GET /api/auth/me` (`200`), `GET /api/profiles` (`200`).
+  2. `POST /api/menus/dev-fixture` (`201`, `isDevFixture: true`) → `POST /api/recommendations/rank` (`best_match` top 3 + `best_value`, baseline `Rich Tonkotsu Pork Ramen` `personalTasteScore = 50`).
+  3. `POST /api/diary` `2★` + `too_fatty` (`201`) + exact `mutationId` replay (`200`, `idempotentReplay: true`) → `GET /api/diary` (1 entry) + `GET /api/diary/export?format=csv` (`200`, header + row).
+  4. Verified learned taste shifts: `richness:high = -0.333`, `flavor:fatty = -0.333`, `flavor:rich = -0.300` with **zero negative penalty** on `pork` or `ramen`; re-rank shifted `personalTasteScore` from `50` → `18`.
+  5. `PUT /api/settings` (`theme: 'dark'`, `200`), `POST /api/ask` (`503 provider_not_configured`), `GET /api/restaurants/search?q=ramen` (`503 provider_not_configured`).
+  6. Temporary test accounts deleted via `DELETE /api/auth/account` (`200`).
+- **Mobile visual check (`390×844`)**:
+  - Verified Auth screen renders cleanly with warm ivory palette, crisp serif typography, forest green actions, understated borders, and `0px` horizontal overflow.
+  - Note: automated browser `POST` submissions to localhost were rejected before reaching the Worker in the remote browser environment (the Worker logged only `GET /api/auth/me`); all post-login API mutations were verified end-to-end directly against the running Vite + Worker server above. Plain-text HTTP error handling in `src/lib/api.ts` was also improved to surface concise server error text instead of a generic status fallback.
 
 ## Open Decisions / External Setup Required
 1. **API credentials**: `GEMINI_API_KEY` and `GOOGLE_PLACES_API_KEY` (not yet set locally; live routes return honest `503 provider_not_configured`).
