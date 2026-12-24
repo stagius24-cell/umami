@@ -1,0 +1,624 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type {
+  ApiUsageSummary,
+  AppSettings,
+  MealRatingRecord,
+  MenuScanRecord,
+  ProfileWithPreferences,
+  RecommendationMode,
+  RecommendationResponse,
+  ResearchBundle,
+  Restaurant,
+  UserAccount,
+} from '@shared/types/domain';
+import { ApiError, api, type CreateMealPayload, type MenuListItem, type SettingsPayload, type UpdateMealPayload } from '@/lib/api';
+import { getTranslations, type TranslationDict } from '@/i18n';
+import { applyTheme, readStoredTheme } from '@/lib/theme';
+import {
+  cacheGet,
+  cacheSet,
+  enqueueMutation,
+  flushMutationQueue,
+  listPendingMutations,
+  type SyncConflict,
+} from '@/lib/offlineDb';
+
+export type NavTab = 'discover' | 'ask' | 'scan' | 'diary' | 'taste';
+
+interface AppContextValue {
+  authLoading: boolean;
+  user: UserAccount | null;
+  profiles: ProfileWithPreferences[];
+  selectedProfileIds: string[];
+  settings: AppSettings;
+  usage: ApiUsageSummary | null;
+  providers: SettingsPayload['providers'] | null;
+  t: TranslationDict;
+  activeTab: NavTab;
+  setActiveTab: (tab: NavTab) => void;
+  isOnline: boolean;
+  pendingSyncCount: number;
+  syncConflicts: SyncConflict[];
+  dismissConflict: (mutationId: string) => void;
+  toast: string | null;
+  showToast: (msg: string) => void;
+
+  // Active dining session state
+  recentMenus: MenuListItem[];
+  savedRestaurants: Restaurant[];
+  activeMenu: MenuScanRecord | null;
+  activeRestaurant: Restaurant | null;
+  activeResearch: ResearchBundle | null;
+  researchLoading: boolean;
+  researchError: string | null;
+  rankingMode: RecommendationMode;
+  recommendation: RecommendationResponse | null;
+  rankingLoading: boolean;
+  diaryEntries: MealRatingRecord[];
+
+  // Actions
+  setUser: (user: UserAccount | null) => void;
+  refreshAll: () => Promise<void>;
+  refreshProfiles: () => Promise<void>;
+  refreshSettings: () => Promise<void>;
+  refreshDiary: (filters?: Record<string, string | undefined>) => Promise<void>;
+  refreshMenus: () => Promise<void>;
+  refreshRestaurants: () => Promise<void>;
+  setSelectedProfileIds: (ids: string[]) => void;
+  toggleProfileSelection: (id: string) => void;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  setActiveMenuBundle: (bundle: {
+    menu: MenuScanRecord;
+    restaurant: Restaurant | null;
+    research: ResearchBundle | null;
+  }) => void;
+  loadMenuById: (menuId: string) => Promise<void>;
+  linkRestaurantToActiveMenu: (restaurant: Restaurant, runResearch?: boolean) => Promise<void>;
+  runParallelResearch: (restaurant: Restaurant, dishNamesHint?: string[]) => Promise<void>;
+  cancelActiveResearch: () => void;
+  setRankingMode: (mode: RecommendationMode) => void;
+  rerunRanking: (opts?: {
+    menu?: MenuScanRecord | null;
+    mode?: RecommendationMode;
+    profileIds?: string[];
+    research?: ResearchBundle | null;
+  }) => Promise<void>;
+  submitMealCreate: (payload: CreateMealPayload) => Promise<{ offline: boolean; conflict?: SyncConflict }>;
+  submitMealUpdate: (id: string, payload: UpdateMealPayload) => Promise<{ offline: boolean; conflict?: boolean }>;
+  submitMealDelete: (id: string, expectedRevision?: number) => Promise<{ offline: boolean }>;
+  syncOfflineQueue: () => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  uiLanguage: 'en',
+  translationLanguage: 'en',
+  displayCurrency: 'USD',
+  theme: readStoredTheme(),
+  enableRestaurantResearch: true,
+  storeMenuImagesR2: false,
+  weights: { taste: 0.5, reviews: 0.25, popularity: 0.15, value: 0.1 },
+  dailyBudgetUsd: 0.75,
+  monthlyBudgetUsd: 8.0,
+};
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState<UserAccount | null>(null);
+  const [profiles, setProfiles] = useState<ProfileWithPreferences[]>([]);
+  const [selectedProfileIds, setSelectedProfileIds] = useState<string[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [usage, setUsage] = useState<ApiUsageSummary | null>(null);
+  const [providers, setProviders] = useState<SettingsPayload['providers'] | null>(null);
+  const [activeTab, setActiveTab] = useState<NavTab>('scan');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [syncConflicts, setSyncConflicts] = useState<SyncConflict[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [recentMenus, setRecentMenus] = useState<MenuListItem[]>([]);
+  const [savedRestaurants, setSavedRestaurants] = useState<Restaurant[]>([]);
+  const [activeMenu, setActiveMenu] = useState<MenuScanRecord | null>(null);
+  const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(null);
+  // Ephemeral request-memory research — never persisted to IndexedDB/D1!
+  const [activeResearch, setActiveResearch] = useState<ResearchBundle | null>(null);
+  const [researchLoading, setResearchLoading] = useState(false);
+  const [researchError, setResearchError] = useState<string | null>(null);
+  const [rankingMode, setRankingMode] = useState<RecommendationMode>('best_match');
+  const [recommendation, setRecommendation] = useState<RecommendationResponse | null>(null);
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [diaryEntries, setDiaryEntries] = useState<MealRatingRecord[]>([]);
+
+  const researchAbortRef = useRef<AbortController | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const cancelActiveResearch = useCallback(() => {
+    if (researchAbortRef.current) {
+      researchAbortRef.current.abort();
+      researchAbortRef.current = null;
+    }
+    setResearchLoading(false);
+  }, []);
+
+  const refreshPendingCount = useCallback(async () => {
+    const q = await listPendingMutations();
+    setPendingSyncCount(q.length);
+  }, []);
+
+  const refreshProfiles = useCallback(async () => {
+    try {
+      const { profiles: list } = await api.profiles.list();
+      setProfiles(list);
+      await cacheSet('profiles', list);
+      setSelectedProfileIds((prev) => {
+        const valid = prev.filter((id) => list.some((p) => p.id === id));
+        if (valid.length > 0) return valid;
+        const def = list.find((p) => p.isDefault) ?? list[0];
+        return def ? [def.id] : [];
+      });
+    } catch {
+      const cached = await cacheGet<ProfileWithPreferences[]>('profiles');
+      if (cached) setProfiles(cached);
+    }
+  }, []);
+
+  const refreshSettings = useCallback(async () => {
+    try {
+      const data = await api.settings.get();
+      setSettings(data.settings);
+      setUsage(data.usage);
+      setProviders(data.providers);
+      applyTheme(data.settings.theme);
+      await cacheSet('settings', data.settings);
+    } catch {
+      const cached = await cacheGet<AppSettings>('settings');
+      if (cached) {
+        setSettings(cached);
+        applyTheme(cached.theme);
+      }
+    }
+  }, []);
+
+  const refreshMenus = useCallback(async () => {
+    try {
+      const { menus } = await api.menus.list();
+      setRecentMenus(menus);
+      await cacheSet('recentMenus', menus);
+    } catch {
+      const cached = await cacheGet<MenuListItem[]>('recentMenus');
+      if (cached) setRecentMenus(cached);
+    }
+  }, []);
+
+  const refreshRestaurants = useCallback(async () => {
+    try {
+      const { restaurants } = await api.restaurants.list();
+      setSavedRestaurants(restaurants);
+      await cacheSet('savedRestaurants', restaurants);
+    } catch {
+      const cached = await cacheGet<Restaurant[]>('savedRestaurants');
+      if (cached) setSavedRestaurants(cached);
+    }
+  }, []);
+
+  const refreshDiary = useCallback(async (filters?: Record<string, string | undefined>) => {
+    try {
+      const { entries } = await api.diary.list(filters);
+      setDiaryEntries(entries);
+      if (!filters || Object.values(filters).every((v) => !v)) {
+        await cacheSet('diaryEntries', entries);
+      }
+    } catch {
+      const cached = await cacheGet<MealRatingRecord[]>('diaryEntries');
+      if (cached) setDiaryEntries(cached);
+    }
+  }, []);
+
+  const rerunRanking = useCallback(
+    async (opts?: {
+      menu?: MenuScanRecord | null;
+      mode?: RecommendationMode;
+      profileIds?: string[];
+      research?: ResearchBundle | null;
+    }) => {
+      const targetMenu = opts?.menu !== undefined ? opts.menu : activeMenu;
+      const targetMode = opts?.mode ?? rankingMode;
+      const targetProfiles = opts?.profileIds ?? selectedProfileIds;
+      const targetResearch = opts?.research !== undefined ? opts.research : activeResearch;
+
+      if (!targetMenu || targetProfiles.length === 0) {
+        setRecommendation(null);
+        return;
+      }
+
+      setRankingLoading(true);
+      try {
+        const res = await api.recommendations.rank({
+          menuId: targetMenu.id,
+          profileIds: targetProfiles,
+          mode: targetMode,
+          weights: settings.weights,
+          research: targetResearch,
+          provisional: targetResearch === null,
+        });
+        setRecommendation(res);
+      } catch (err) {
+        if (err instanceof ApiError && err.status !== 401) {
+          showToast(err.message);
+        }
+      } finally {
+        setRankingLoading(false);
+      }
+    },
+    [activeMenu, activeResearch, rankingMode, selectedProfileIds, settings.weights, showToast],
+  );
+
+  const runParallelResearch = useCallback(
+    async (restaurant: Restaurant, dishNamesHint?: string[]) => {
+      cancelActiveResearch();
+      setResearchError(null);
+      if (!settings.enableRestaurantResearch) {
+        setResearchError('Web research is disabled in My Taste > Settings. Menu-only ranking remains active.');
+        return;
+      }
+
+      const controller = new AbortController();
+      researchAbortRef.current = controller;
+      setResearchLoading(true);
+
+      try {
+        const { research } = await api.restaurants.research(
+          restaurant.id,
+          { targetLanguage: settings.translationLanguage, dishNamesHint },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setActiveResearch(research);
+        if (activeMenu) {
+          await rerunRanking({ menu: activeMenu, research });
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (err instanceof ApiError) {
+          setResearchError(err.message);
+        } else {
+          setResearchError('External research unavailable — menu-only ranking remains active.');
+        }
+      } finally {
+        if (researchAbortRef.current === controller) {
+          researchAbortRef.current = null;
+          setResearchLoading(false);
+        }
+      }
+    },
+    [activeMenu, cancelActiveResearch, rerunRanking, settings.enableRestaurantResearch, settings.translationLanguage],
+  );
+
+  const setActiveMenuBundle = useCallback(
+    (bundle: { menu: MenuScanRecord; restaurant: Restaurant | null; research: ResearchBundle | null }) => {
+      cancelActiveResearch();
+      setActiveMenu(bundle.menu);
+      setActiveRestaurant(bundle.restaurant);
+      setActiveResearch(bundle.research);
+      setResearchError(null);
+      void cacheSet(`menu:${bundle.menu.id}`, bundle.menu);
+      void refreshMenus();
+      void rerunRanking({ menu: bundle.menu, research: bundle.research });
+    },
+    [cancelActiveResearch, refreshMenus, rerunRanking],
+  );
+
+  const loadMenuById = useCallback(
+    async (menuId: string) => {
+      try {
+        const bundle = await api.menus.get(menuId);
+        setActiveMenuBundle(bundle);
+      } catch {
+        const cached = await cacheGet<MenuScanRecord>(`menu:${menuId}`);
+        if (cached) {
+          setActiveMenu(cached);
+          setActiveResearch(null);
+          showToast('Loaded cached menu offline.');
+        }
+      }
+    },
+    [setActiveMenuBundle, showToast],
+  );
+
+  const linkRestaurantToActiveMenu = useCallback(
+    async (restaurant: Restaurant, runResearch = false) => {
+      setActiveRestaurant(restaurant);
+      if (activeMenu) {
+        try {
+          const updated = await api.menus.linkRestaurant(activeMenu.id, restaurant.id);
+          setActiveMenu(updated.menu);
+          setActiveRestaurant(updated.restaurant ?? restaurant);
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Could not link branch.');
+        }
+      }
+      if (runResearch) {
+        const hints = activeMenu?.dishes.slice(0, 20).map((d) => d.originalName);
+        void runParallelResearch(restaurant, hints);
+      }
+    },
+    [activeMenu, runParallelResearch, showToast],
+  );
+
+  const toggleProfileSelection = useCallback(
+    (id: string) => {
+      setSelectedProfileIds((prev) => {
+        const next = prev.includes(id)
+          ? prev.length > 1
+            ? prev.filter((x) => x !== id)
+            : prev
+          : [...prev, id];
+        const nextMode: RecommendationMode = next.length > 1 ? 'family_match' : rankingMode === 'family_match' ? 'best_match' : rankingMode;
+        if (nextMode !== rankingMode) setRankingMode(nextMode);
+        if (activeMenu) {
+          void rerunRanking({ menu: activeMenu, profileIds: next, mode: nextMode });
+        }
+        return next;
+      });
+    },
+    [activeMenu, rankingMode, rerunRanking],
+  );
+
+  const updateSettings = useCallback(
+    async (patch: Partial<AppSettings>) => {
+      const { settings: nextSettings, usage: nextUsage } = await api.settings.update(patch);
+      setSettings(nextSettings);
+      setUsage(nextUsage);
+      applyTheme(nextSettings.theme);
+      await cacheSet('settings', nextSettings);
+      if (activeMenu && patch.weights) {
+        await rerunRanking({ menu: activeMenu });
+      }
+    },
+    [activeMenu, rerunRanking],
+  );
+
+  const syncOfflineQueue = useCallback(async () => {
+    if (!navigator.onLine) return;
+    const result = await flushMutationQueue();
+    setPendingSyncCount(result.remaining);
+    if (result.conflicts.length > 0) {
+      setSyncConflicts((prev) => [...prev, ...result.conflicts]);
+    }
+    if (result.synced > 0) {
+      showToast(`Synced ${result.synced} offline rating${result.synced > 1 ? 's' : ''}.`);
+      await Promise.all([refreshDiary(), refreshProfiles()]);
+      if (activeMenu) await rerunRanking({ menu: activeMenu });
+    }
+  }, [activeMenu, refreshDiary, refreshProfiles, rerunRanking, showToast]);
+
+  const submitMealCreate = useCallback(
+    async (payload: CreateMealPayload): Promise<{ offline: boolean; conflict?: SyncConflict }> => {
+      const mutationId = payload.mutationId ?? crypto.randomUUID();
+      const stableId = payload.id ?? crypto.randomUUID();
+      const fullPayload = { ...payload, id: stableId, mutationId };
+
+      if (!navigator.onLine) {
+        await enqueueMutation({
+          mutationId,
+          kind: 'create',
+          payload: fullPayload,
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        });
+        await refreshPendingCount();
+        showToast('Saved offline — will sync & update taste when back online.');
+        return { offline: true };
+      }
+
+      try {
+        await api.diary.create(fullPayload);
+        await Promise.all([refreshDiary(), refreshProfiles()]);
+        if (activeMenu) await rerunRanking({ menu: activeMenu });
+        return { offline: false };
+      } catch (err) {
+        if (!(err instanceof ApiError)) {
+          await enqueueMutation({
+            mutationId,
+            kind: 'create',
+            payload: fullPayload,
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          });
+          await refreshPendingCount();
+          showToast('Connection lost — saved offline for sync.');
+          return { offline: true };
+        }
+        throw err;
+      }
+    },
+    [activeMenu, refreshDiary, refreshPendingCount, refreshProfiles, rerunRanking, showToast],
+  );
+
+  const submitMealUpdate = useCallback(
+    async (id: string, payload: UpdateMealPayload): Promise<{ offline: boolean; conflict?: boolean }> => {
+      const mutationId = payload.mutationId ?? crypto.randomUUID();
+      if (!navigator.onLine) {
+        await enqueueMutation({
+          mutationId,
+          kind: 'update',
+          id,
+          payload: { ...payload, mutationId },
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        });
+        await refreshPendingCount();
+        showToast('Edit queued offline — will sync when connected.');
+        return { offline: true };
+      }
+      await api.diary.update(id, { ...payload, mutationId });
+      await Promise.all([refreshDiary(), refreshProfiles()]);
+      if (activeMenu) await rerunRanking({ menu: activeMenu });
+      return { offline: false };
+    },
+    [activeMenu, refreshDiary, refreshPendingCount, refreshProfiles, rerunRanking, showToast],
+  );
+
+  const submitMealDelete = useCallback(
+    async (id: string, expectedRevision?: number): Promise<{ offline: boolean }> => {
+      const mutationId = crypto.randomUUID();
+      if (!navigator.onLine) {
+        await enqueueMutation({
+          mutationId,
+          kind: 'delete',
+          id,
+          expectedRevision,
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        });
+        await refreshPendingCount();
+        showToast('Delete queued offline.');
+        return { offline: true };
+      }
+      await api.diary.remove(id, { mutationId, expectedRevision });
+      await Promise.all([refreshDiary(), refreshProfiles()]);
+      if (activeMenu) await rerunRanking({ menu: activeMenu });
+      return { offline: false };
+    },
+    [activeMenu, refreshDiary, refreshPendingCount, refreshProfiles, rerunRanking, showToast],
+  );
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      refreshProfiles(),
+      refreshSettings(),
+      refreshMenus(),
+      refreshRestaurants(),
+      refreshDiary(),
+      refreshPendingCount(),
+    ]);
+  }, [refreshDiary, refreshMenus, refreshPendingCount, refreshProfiles, refreshRestaurants, refreshSettings]);
+
+  const signOut = useCallback(async () => {
+    cancelActiveResearch();
+    await api.auth.logout().catch(() => undefined);
+    setUser(null);
+    setProfiles([]);
+    setSelectedProfileIds([]);
+    setActiveMenu(null);
+    setActiveRestaurant(null);
+    setActiveResearch(null);
+    setRecommendation(null);
+    setDiaryEntries([]);
+    setRecentMenus([]);
+    setSavedRestaurants([]);
+  }, [cancelActiveResearch]);
+
+  useEffect(() => {
+    applyTheme(readStoredTheme());
+    void (async () => {
+      try {
+        const { user: current } = await api.auth.me();
+        setUser(current);
+        if (current) {
+          await refreshAll();
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    })();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      void syncOfflineQueue();
+    };
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [syncOfflineQueue]);
+
+  useEffect(() => {
+    document.documentElement.lang = settings.uiLanguage;
+  }, [settings.uiLanguage]);
+
+  const t = getTranslations(settings.uiLanguage);
+
+  return (
+    <AppContext.Provider
+      value={{
+        authLoading,
+        user,
+        profiles,
+        selectedProfileIds,
+        settings,
+        usage,
+        providers,
+        t,
+        activeTab,
+        setActiveTab,
+        isOnline,
+        pendingSyncCount,
+        syncConflicts,
+        dismissConflict: (mutationId) =>
+          setSyncConflicts((prev) => prev.filter((c) => c.mutation.mutationId !== mutationId)),
+        toast,
+        showToast,
+        recentMenus,
+        savedRestaurants,
+        activeMenu,
+        activeRestaurant,
+        activeResearch,
+        researchLoading,
+        researchError,
+        rankingMode,
+        recommendation,
+        rankingLoading,
+        diaryEntries,
+        setUser,
+        refreshAll,
+        refreshProfiles,
+        refreshSettings,
+        refreshDiary,
+        refreshMenus,
+        refreshRestaurants,
+        setSelectedProfileIds,
+        toggleProfileSelection,
+        updateSettings,
+        setActiveMenuBundle,
+        loadMenuById,
+        linkRestaurantToActiveMenu,
+        runParallelResearch,
+        cancelActiveResearch,
+        setRankingMode: (mode) => {
+          setRankingMode(mode);
+          if (activeMenu) void rerunRanking({ menu: activeMenu, mode });
+        },
+        rerunRanking,
+        submitMealCreate,
+        submitMealUpdate,
+        submitMealDelete,
+        syncOfflineQueue,
+        signOut,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

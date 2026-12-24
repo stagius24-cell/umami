@@ -1,0 +1,1104 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Ban,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Edit3,
+  FlaskConical,
+  ImagePlus,
+  Languages,
+  MapPin,
+  Search,
+  Sparkles,
+  Star,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import type { Dish, RankedDish, RecommendationMode } from '@shared/types/domain';
+import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
+import {
+  compressMenuImage,
+  type CompressedImage,
+  type CompressionProfile,
+} from '@/lib/imageCompression';
+import { useApp } from '@/context/AppContext';
+import { ModalDialog } from '@/components/ModalDialog';
+import { WaiterCardModal } from '@/components/WaiterCardModal';
+import { DishCorrectionModal } from '@/components/DishCorrectionModal';
+import { MealRatingModal } from '@/components/MealRatingModal';
+import { SourceCitations } from '@/components/SourceCitations';
+
+const ALL_MODES: RecommendationMode[] = [
+  'best_match',
+  'most_popular',
+  'eat_like_local',
+  'best_value',
+  'try_something_new',
+  'family_match',
+  'light_meal',
+  'quick_meal',
+];
+
+function formatKb(bytes: number): string {
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+export function ScanPage() {
+  const {
+    t,
+    settings,
+    profiles,
+    selectedProfileIds,
+    toggleProfileSelection,
+    recentMenus,
+    activeMenu,
+    activeRestaurant,
+    activeResearch,
+    researchLoading,
+    researchError,
+    rankingMode,
+    setRankingMode,
+    recommendation,
+    rankingLoading,
+    setActiveMenuBundle,
+    loadMenuById,
+    linkRestaurantToActiveMenu,
+    runParallelResearch,
+    refreshRestaurants,
+    rerunRanking,
+    showToast,
+  } = useApp();
+
+  const [quality, setQuality] = useState<CompressionProfile>('standard');
+  const [pages, setPages] = useState<CompressedImage[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [fixtureLoading, setFixtureLoading] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [menuQuery, setMenuQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [showCitations, setShowCitations] = useState(false);
+
+  // Modals
+  const [waiterDish, setWaiterDish] = useState<Dish | null>(null);
+  const [editingDish, setEditingDish] = useState<Dish | null>(null);
+  const [ratingDish, setRatingDish] = useState<Dish | null>(null);
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [branchTab, setBranchTab] = useState<'search' | 'url' | 'photo' | 'manual'>('search');
+  const [branchQuery, setBranchQuery] = useState('');
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [branchResults, setBranchResults] = useState<DiscoveryPlace[]>([]);
+  const [branchNotice, setBranchNotice] = useState<string | null>(null);
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [manualName, setManualName] = useState('');
+  const [manualCity, setManualCity] = useState('Tokyo');
+  const [manualAddress, setManualAddress] = useState('');
+
+  const selectedProfiles = useMemo(
+    () => profiles.filter((p) => selectedProfileIds.includes(p.id)),
+    [profiles, selectedProfileIds],
+  );
+
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (fileList.length === 0) return;
+    setScanError(null);
+
+    const slotsLeft = 4 - pages.length;
+    if (slotsLeft <= 0) {
+      setScanError('MVP limit: maximum 4 pages per menu scan. Remove a page to add another.');
+      return;
+    }
+
+    const toProcess = fileList.slice(0, slotsLeft);
+    if (fileList.length > slotsLeft) {
+      showToast(`MVP limit is 4 pages/scan — added first ${slotsLeft} page(s).`);
+    }
+
+    try {
+      const compressed = await Promise.all(toProcess.map((f) => compressMenuImage(f, quality)));
+      setPages((prev) => [...prev, ...compressed].slice(0, 4));
+    } catch {
+      setScanError('Could not process one or more selected images. Try JPEG or PNG photos.');
+    }
+  };
+
+  const handleAnalyzeMenu = async () => {
+    if (pages.length === 0) return;
+    setScanError(null);
+    setScanning(true);
+    try {
+      const bundle = await api.menus.scan({
+        images: pages.map((p) => ({
+          dataUrlOrBase64: p.dataUrlOrBase64,
+          mimeType: p.mimeType,
+          sha256: p.sha256,
+          width: p.width,
+          height: p.height,
+        })),
+        targetLanguage: settings.translationLanguage,
+        restaurantId: activeRestaurant?.id ?? null,
+        highAccuracy: quality === 'dense',
+      });
+      setActiveMenuBundle(bundle);
+      setPages([]);
+      if (bundle.cacheHit) {
+        showToast('Matched cached scan by SHA-256 hash — 0 AI tokens spent!');
+      } else {
+        showToast(`Extracted ${bundle.menu.dishes.length} dishes.`);
+      }
+      // If branch already confirmed, run research in parallel without blocking provisional menu ranking!
+      if (activeRestaurant && activeRestaurant.verifiedBranch && settings.enableRestaurantResearch) {
+        void runParallelResearch(
+          activeRestaurant,
+          bundle.menu.dishes.slice(0, 20).map((d) => d.originalName),
+        );
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'provider_not_configured') {
+        setScanError(
+          `${err.message} You can still test the full ranking, waiter card, and learning loop with the Sample Tokyo Izakaya Menu below.`,
+        );
+      } else {
+        setScanError(err instanceof Error ? err.message : 'Menu scan failed.');
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleLoadFixture = async () => {
+    setScanError(null);
+    setFixtureLoading(true);
+    try {
+      const bundle = await api.menus.loadDevFixture(settings.translationLanguage);
+      setActiveMenuBundle(bundle);
+      showToast('Loaded labeled Dev Fixture Tokyo Izakaya menu.');
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Could not load dev fixture.');
+    } finally {
+      setFixtureLoading(false);
+    }
+  };
+
+  const toggleExpand = (dishId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(dishId)) next.delete(dishId);
+      else next.add(dishId);
+      return next;
+    });
+  };
+
+  const handleDishCorrected = (updated: Dish) => {
+    if (!activeMenu) return;
+    const nextMenu = {
+      ...activeMenu,
+      dishes: activeMenu.dishes.map((d) => (d.id === updated.id ? updated : d)),
+    };
+    setActiveMenuBundle({ menu: nextMenu, restaurant: activeRestaurant, research: activeResearch });
+  };
+
+  const handleBranchSearch = async (useGps = false) => {
+    setBranchNotice(null);
+    setBranchBusy(true);
+    try {
+      if (useGps) {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 }),
+        );
+        const { results } = await api.restaurants.search({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setBranchResults(results);
+        if (results.length === 0) setBranchNotice('No nearby restaurants found.');
+      } else if (branchQuery.trim()) {
+        const { results } = await api.restaurants.search({ q: branchQuery.trim() });
+        setBranchResults(results);
+        if (results.length === 0) setBranchNotice('No matching branches found.');
+      }
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Branch search failed.');
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const handleMapsUrlParse = async () => {
+    if (!mapsUrl.trim()) return;
+    setBranchNotice(null);
+    setBranchBusy(true);
+    try {
+      const res = await api.restaurants.parseMapsUrl(mapsUrl.trim());
+      setBranchResults(res.candidates);
+      if (res.notice) setBranchNotice(res.notice);
+      else if (res.parsed.reason) setBranchNotice(res.parsed.reason);
+      else if (res.parsed.query && res.candidates.length === 0) {
+        setManualName(res.parsed.query);
+        setBranchNotice(`Parsed name "${res.parsed.query}" — confirm manually if Places is unconfigured.`);
+      }
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Invalid URL.');
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const handleStorefrontPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBranchNotice(null);
+    setBranchBusy(true);
+    try {
+      const img = await compressMenuImage(file, 'standard');
+      const { detection } = await api.restaurants.identifyStorefront(img.dataUrlOrBase64, img.mimeType);
+      const clue = detection.nativeName || detection.restaurantName;
+      if (clue) {
+        setBranchQuery(clue);
+        setManualName(detection.restaurantName || clue);
+        setBranchNotice(`Detected signage: "${clue}" (${Math.round(detection.confidence * 100)}% confidence). Search or confirm manually.`);
+      } else {
+        setBranchNotice('Could not read restaurant name from storefront photo.');
+      }
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Storefront identification failed.');
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const confirmPlaceCandidate = async (place: DiscoveryPlace) => {
+    try {
+      const { restaurant } = await api.restaurants.confirmBranch({
+        googlePlaceId: place.googlePlaceId,
+        name: place.name,
+        formattedAddress: place.formattedAddress,
+        primaryCuisine: place.primaryCuisine,
+        priceLevel: place.priceLevel,
+        googleMapsUri: place.googleMapsUri,
+        websiteUri: place.websiteUri,
+        verifiedBranch: true,
+      });
+      await refreshRestaurants();
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
+      setBranchModalOpen(false);
+      showToast(`Confirmed branch: ${restaurant.name}`);
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Could not confirm branch.');
+    }
+  };
+
+  const confirmManualBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualName.trim()) return;
+    try {
+      const { restaurant } = await api.restaurants.confirmBranch({
+        name: manualName.trim(),
+        city: manualCity.trim() || null,
+        formattedAddress: manualAddress.trim() || null,
+        countryCode: 'JP',
+        verifiedBranch: true,
+      });
+      await refreshRestaurants();
+      await linkRestaurantToActiveMenu(restaurant, false);
+      setBranchModalOpen(false);
+      showToast(`Linked branch: ${restaurant.name}`);
+    } catch (err) {
+      setBranchNotice(err instanceof Error ? err.message : 'Failed to save branch.');
+    }
+  };
+
+  const categories = useMemo(() => {
+    const cats = new Set<string>();
+    for (const r of recommendation?.rankedDishes ?? []) {
+      if (r.dish.menuCategory) cats.add(r.dish.menuCategory);
+    }
+    return ['all', ...Array.from(cats)];
+  }, [recommendation]);
+
+  const filteredMenuDishes = useMemo(() => {
+    const q = menuQuery.trim().toLowerCase();
+    return (recommendation?.rankedDishes ?? []).filter((r) => {
+      if (selectedCategory !== 'all' && r.dish.menuCategory !== selectedCategory) return false;
+      if (!q) return true;
+      const hay = [
+        r.dish.originalName,
+        r.dish.translatedName,
+        r.dish.menuCategory ?? '',
+        ...r.dish.confirmedIngredients,
+        ...r.dish.inferredIngredients,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [recommendation, menuQuery, selectedCategory]);
+
+  const renderDishCard = (item: RankedDish, rankIndex?: number) => {
+    const isExpanded = expandedIds.has(item.dish.id);
+    const isBlocked = item.restrictionStatus === 'blocked';
+    const isWarning = item.restrictionStatus === 'warning';
+
+    return (
+      <article
+        key={item.dish.id}
+        className="u-card-elevated space-y-3 p-4"
+        style={
+          isBlocked
+            ? { borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)' }
+            : rankIndex === 0
+              ? { borderColor: 'var(--primary)' }
+              : undefined
+        }
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {rankIndex !== undefined && !isBlocked && (
+                <span
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums"
+                  style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
+                >
+                  {rankIndex + 1}
+                </span>
+              )}
+              {item.isSignature && (
+                <span
+                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                >
+                  {t.scan.signature}
+                </span>
+              )}
+              {item.isLocalSpecialty && !item.isSignature && (
+                <span
+                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
+                >
+                  {t.scan.localSpecialty}
+                </span>
+              )}
+              {item.dish.userCorrected && (
+                <span className="text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                  Edited
+                </span>
+              )}
+            </div>
+            <h3 className="mt-1 font-serif-display text-lg font-semibold leading-snug">
+              {item.dish.translatedName}
+            </h3>
+            <p className="text-sm" style={{ color: 'var(--ink-muted)' }}>
+              {item.dish.originalName}
+            </p>
+          </div>
+
+          <div className="shrink-0 text-right tabular-nums">
+            <div className="text-base font-bold">{item.localPriceFormatted}</div>
+            {item.convertedPrice && (
+              <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                ≈ {item.convertedPrice.formatted}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Restriction status — always icon + text, NEVER labels AI inference as "safe" */}
+        {isBlocked ? (
+          <div
+            className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium"
+            style={{ borderColor: 'var(--danger)', color: 'var(--danger)', backgroundColor: 'var(--elevated)' }}
+          >
+            <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>{t.scan.blockedLabel}:</strong> {item.restrictionReasons.join(' · ')}
+            </span>
+          </div>
+        ) : isWarning ? (
+          <div
+            className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs"
+            style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>{t.scan.warningLabel}:</strong> {item.restrictionWarnings[0]}
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+            <span>{t.scan.noDetectedConflict}</span>
+          </div>
+        )}
+
+        {/* Distinct v3 Score Strip */}
+        <div
+          className="grid grid-cols-4 gap-1.5 rounded-lg border px-2 py-2 text-center tabular-nums"
+          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+        >
+          <div>
+            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+              {t.scan.scoreOverall}
+            </div>
+            <div className="text-sm font-bold">{item.overallScore ?? t.scan.unavailable}</div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+              {t.scan.scoreTaste}
+            </div>
+            <div className="text-sm font-semibold">{item.personalTasteScore}</div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+              {t.scan.scoreReviews}
+            </div>
+            <div className="text-sm font-semibold">{item.dishReviewScore ?? t.scan.unavailable}</div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+              Conf.
+            </div>
+            <div className="text-sm font-semibold capitalize">{item.evidenceConfidenceLevel}</div>
+          </div>
+        </div>
+
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+          {item.shortReason}
+        </p>
+
+        {/* Action row (all >= 44px touch targets) */}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary flex-1 text-xs">
+            <Languages className="h-4 w-4" aria-hidden="true" />
+            <span>{t.scan.waiterBtn}</span>
+          </button>
+          <button type="button" onClick={() => setRatingDish(item.dish)} className="u-btn-secondary text-xs">
+            <Star className="h-4 w-4" aria-hidden="true" />
+            <span>{t.scan.rateBtn}</span>
+          </button>
+          <button type="button" onClick={() => setEditingDish(item.dish)} className="u-btn-secondary text-xs">
+            <Edit3 className="h-4 w-4" aria-hidden="true" />
+            <span>{t.scan.editBtn}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => toggleExpand(item.dish.id)}
+          aria-expanded={isExpanded}
+          className="flex min-h-11 w-full items-center justify-between border-t pt-2 text-xs font-medium"
+          style={{ borderColor: 'var(--border)', color: 'var(--primary)' }}
+        >
+          <span>{t.scan.whyBtn}</span>
+          {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {isExpanded && (
+          <div className="space-y-2.5 text-xs">
+            {item.dish.translatedDescription && (
+              <p className="leading-relaxed">{item.dish.translatedDescription}</p>
+            )}
+            <div className="space-y-1">
+              <p className="font-semibold">Ranking breakdown (normalized weights):</p>
+              <p className="tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                Taste {Math.round(item.effectiveWeights.taste * 100)}% · Reviews{' '}
+                {Math.round(item.effectiveWeights.reviews * 100)}% · Popularity{' '}
+                {Math.round(item.effectiveWeights.popularity * 100)}% · Value{' '}
+                {Math.round(item.effectiveWeights.value * 100)}%
+              </p>
+              <p style={{ color: 'var(--ink-muted)' }}>
+                {t.scan.tasteConfidenceLabel}: {Math.round(item.tasteConfidence * 100)}% ·{' '}
+                {t.scan.confidenceLabel}: {Math.round(item.evidenceConfidence * 100)}%
+              </p>
+            </div>
+            {item.detailedReasons.length > 0 && (
+              <ul className="list-disc space-y-0.5 pl-4" style={{ color: 'var(--ink-muted)' }}>
+                {item.detailedReasons.map((reason, idx) => (
+                  <li key={idx}>{reason}</li>
+                ))}
+              </ul>
+            )}
+            <div className="grid grid-cols-1 gap-2 rounded-lg border p-2.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
+              <div>
+                <span className="font-semibold">{t.scan.confirmedIngredients}: </span>
+                <span>{item.dish.confirmedIngredients.join(', ') || 'None explicitly printed'}</span>
+              </div>
+              <div>
+                <span className="font-semibold">{t.scan.inferredIngredients}: </span>
+                <span style={{ color: 'var(--warning)' }}>
+                  {item.dish.inferredIngredients.join(', ') || 'None inferred'}
+                </span>
+              </div>
+            </div>
+            {item.supportingClaims.length > 0 && (
+              <div className="space-y-1">
+                <p className="font-semibold" style={{ color: 'var(--primary)' }}>Supporting evidence</p>
+                {item.supportingClaims.map((c, i) => (
+                  <p key={i} style={{ color: 'var(--ink-muted)' }}>• {c.summary}</p>
+                ))}
+              </div>
+            )}
+            {item.conflictingClaims.length > 0 && (
+              <div className="space-y-1">
+                <p className="font-semibold" style={{ color: 'var(--warning)' }}>Critical / conflicting notes</p>
+                {item.conflictingClaims.map((c, i) => (
+                  <p key={i} style={{ color: 'var(--ink-muted)' }}>• {c.summary}</p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Scanner Card */}
+      <section className="u-card space-y-3.5 p-4" aria-labelledby="scan-heading">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 id="scan-heading" className="font-serif-display text-2xl font-semibold">
+              {t.scan.title}
+            </h1>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Vertical Japanese, handwritten, printed, or menu boards (up to 4 pages).
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="u-btn-primary cursor-pointer">
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span>{t.scan.cameraCta}</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={handleFiles}
+            />
+          </label>
+          <label className="u-btn-secondary cursor-pointer">
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            <span>{t.scan.uploadCta}</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={handleFiles}
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQuality('standard')}
+            className="u-chip min-h-10 text-xs"
+            data-active={quality === 'standard'}
+          >
+            {t.scan.qualityStandard}
+          </button>
+          <button
+            type="button"
+            onClick={() => setQuality('dense')}
+            className="u-chip min-h-10 text-xs"
+            data-active={quality === 'dense'}
+          >
+            {t.scan.qualityDense}
+          </button>
+        </div>
+
+        {pages.length > 0 && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+              {pages.length} / 4 {t.scan.pagesSelected}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {pages.map((p, idx) => (
+                <div key={p.sha256 + idx} className="relative overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+                  <img
+                    src={p.dataUrlOrBase64}
+                    alt={`Menu page ${idx + 1}`}
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                  <div className="flex items-center justify-between px-2 py-1 text-[11px]" style={{ backgroundColor: 'var(--elevated)' }}>
+                    <span className="truncate tabular-nums">
+                      P{idx + 1} · {formatKb(p.byteSize)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label={`Remove page ${idx + 1}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={handleAnalyzeMenu} disabled={scanning} className="u-btn-primary w-full">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>{scanning ? t.scan.analyzing : t.scan.analyzeCta}</span>
+            </button>
+          </div>
+        )}
+
+        {scanError && (
+          <div
+            role="alert"
+            className="rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
+            style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+          >
+            {scanError}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+          <button
+            type="button"
+            onClick={handleLoadFixture}
+            disabled={fixtureLoading}
+            className="u-btn-secondary w-full text-xs"
+          >
+            <FlaskConical className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span>{fixtureLoading ? t.common.loading : t.scan.fixtureCta}</span>
+          </button>
+        </div>
+
+        {recentMenus.length > 0 && (
+          <div className="space-y-1">
+            <label htmlFor="recent-scans-select" className="block text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+              {t.scan.recentScans}
+            </label>
+            <select
+              id="recent-scans-select"
+              className="u-input text-xs"
+              value={activeMenu?.id ?? ''}
+              onChange={(e) => {
+                if (e.target.value) void loadMenuById(e.target.value);
+              }}
+            >
+              <option value="">Select a saved scan…</option>
+              {recentMenus.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.isDevFixture ? '[DEV FIXTURE] ' : ''}
+                  {m.title} ({m.dishCount} dishes)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </section>
+
+      {/* Active Menu Results */}
+      {activeMenu && (
+        <>
+          {activeMenu.isDevFixture && (
+            <div
+              className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+              style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--accent-soft)', color: 'var(--ink)' }}
+            >
+              <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+              <span>
+                <strong>{t.scan.fixtureBadge}:</strong> {t.scan.fixtureNote}
+              </span>
+            </div>
+          )}
+
+          {/* Branch & Parallel Research Strip */}
+          <section className="u-card space-y-2.5 p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                  <span className="truncate">{activeRestaurant ? activeRestaurant.name : t.scan.confirmBranch}</span>
+                </p>
+                <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {activeRestaurant?.formattedAddress ?? t.scan.noBranch}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchModalOpen(true)}
+                className="u-btn-secondary min-h-10 px-3 text-xs"
+              >
+                {activeRestaurant ? 'Change' : 'Identify'}
+              </button>
+            </div>
+
+            {activeRestaurant && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runParallelResearch(
+                      activeRestaurant,
+                      activeMenu.dishes.slice(0, 20).map((d) => d.originalName),
+                    )
+                  }
+                  disabled={researchLoading}
+                  className="u-btn-secondary min-h-10 text-xs"
+                >
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{researchLoading ? t.scan.researching : t.scan.researchBtn}</span>
+                </button>
+                {activeResearch && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCitations((v) => !v)}
+                    className="u-btn-secondary min-h-10 text-xs"
+                  >
+                    <span>{showCitations ? 'Hide Sources' : `Sources (${activeResearch.sources.length})`}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {recommendation && (
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                {recommendation.provisional ? t.scan.provisionalNote : t.scan.enrichedNote}
+              </p>
+            )}
+
+            {researchError && (
+              <p
+                className="rounded-lg border px-2.5 py-2 text-xs"
+                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+              >
+                {researchError}
+              </p>
+            )}
+
+            {showCitations && activeResearch && <SourceCitations research={activeResearch} />}
+          </section>
+
+          {/* Profile / Family Switcher */}
+          {profiles.length > 1 && (
+            <div className="space-y-1.5">
+              <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Dining profiles (select multiple for Family Match)</span>
+              </p>
+              <div className="u-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                {profiles.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => toggleProfileSelection(p.id)}
+                    className="u-chip min-h-10 text-xs"
+                    data-active={selectedProfileIds.includes(p.id)}
+                  >
+                    {p.name} ({p.role})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Mode Presets (zero AI calls) */}
+          <div className="u-no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Recommendation modes">
+            {ALL_MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setRankingMode(m)}
+                className="u-chip min-h-10 text-xs"
+                data-active={rankingMode === m}
+              >
+                {t.modes[m]}
+              </button>
+            ))}
+          </div>
+
+          {recommendation?.zeroWeightWarning && (
+            <div
+              role="alert"
+              className="rounded-lg border px-3 py-2 text-xs"
+              style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+            >
+              {recommendation.zeroWeightWarning}
+            </div>
+          )}
+
+          {/* Family Match Summary */}
+          {recommendation?.familyBundle && (
+            <section className="u-card space-y-2.5 p-4" style={{ backgroundColor: 'var(--sage)' }}>
+              <h2 className="font-serif-display text-lg font-semibold">{t.scan.familySummary}</h2>
+              {recommendation.familyBundle.allergenNotes.length > 0 && (
+                <ul className="space-y-1 text-xs font-medium" style={{ color: 'var(--danger)' }}>
+                  {recommendation.familyBundle.allergenNotes.map((n, i) => (
+                    <li key={i}>• {n}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="text-xs">
+                <strong>{t.scan.sharedNoConflict}: </strong>
+                {recommendation.familyBundle.sharedNoConflictDishes.map((d) => d.dish.translatedName).join(' · ') || 'None found'}
+              </div>
+              {recommendation.familyBundle.childFriendlyDishes.length > 0 && (
+                <div className="text-xs">
+                  <strong>{t.scan.childFriendly}: </strong>
+                  {recommendation.familyBundle.childFriendlyDishes.map((d) => d.dish.translatedName).join(' · ')}
+                </div>
+              )}
+              {recommendation.familyBundle.estimatedTotalDisplay && (
+                <div className="text-xs font-semibold tabular-nums">
+                  {t.scan.estTotal}: ¥{recommendation.familyBundle.estimatedTotalLocal?.toLocaleString()} (≈{' '}
+                  {recommendation.familyBundle.estimatedTotalDisplay.formatted})
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Top 3 Recommendations */}
+          <section className="space-y-3" aria-labelledby="top-picks-heading">
+            <div className="flex items-center justify-between">
+              <h2 id="top-picks-heading" className="font-serif-display text-xl font-semibold">
+                {t.scan.topPicks}
+              </h2>
+              {rankingLoading && (
+                <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  Updating…
+                </span>
+              )}
+            </div>
+            <div className="space-y-3">
+              {(recommendation?.topRecommendations ?? []).map((item, i) => renderDishCard(item, i))}
+            </div>
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              {recommendation?.disclaimer ?? t.scan.scoreDisclaimer}
+            </p>
+          </section>
+
+          {/* Full Translated Menu */}
+          <section className="space-y-3 pt-2" aria-labelledby="full-menu-heading">
+            <h2 id="full-menu-heading" className="font-serif-display text-xl font-semibold">
+              {t.scan.fullMenu} ({activeMenu.dishes.length})
+            </h2>
+            <search>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                  style={{ color: 'var(--ink-muted)' }}
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={menuQuery}
+                  onChange={(e) => setMenuQuery(e.target.value)}
+                  placeholder={t.scan.searchMenu}
+                  aria-label={t.scan.searchMenu}
+                  className="u-input pl-9 pr-9"
+                />
+                {menuQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setMenuQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </search>
+            <div className="u-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className="u-chip min-h-10 text-xs"
+                  data-active={selectedCategory === cat}
+                >
+                  {cat === 'all' ? t.scan.allCategories : cat}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-3">{filteredMenuDishes.map((item) => renderDishCard(item))}</div>
+          </section>
+        </>
+      )}
+
+      {/* Modals */}
+      <WaiterCardModal
+        open={waiterDish !== null}
+        onClose={() => setWaiterDish(null)}
+        dish={waiterDish}
+        menuLanguage={activeMenu?.detectedLanguage ?? 'ja'}
+        selectedProfiles={selectedProfiles}
+      />
+
+      <DishCorrectionModal
+        open={editingDish !== null}
+        onClose={() => setEditingDish(null)}
+        dish={editingDish}
+        onSaved={handleDishCorrected}
+      />
+
+      <MealRatingModal
+        open={ratingDish !== null}
+        onClose={() => setRatingDish(null)}
+        dish={ratingDish}
+        restaurant={activeRestaurant}
+      />
+
+      <ModalDialog
+        open={branchModalOpen}
+        onClose={() => setBranchModalOpen(false)}
+        title={t.scan.branchModalTitle}
+        subtitle="Confirm exact branch so reviews from other branches are never mixed."
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-4 gap-1.5">
+            {(['search', 'url', 'photo', 'manual'] as const).map((tabId) => (
+              <button
+                key={tabId}
+                type="button"
+                onClick={() => setBranchTab(tabId)}
+                className="u-chip min-h-10 px-2 text-xs"
+                data-active={branchTab === tabId}
+              >
+                {t.scan.tabs[tabId]}
+              </button>
+            ))}
+          </div>
+
+          {branchNotice && (
+            <div
+              className="rounded-lg border px-3 py-2 text-xs"
+              style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+            >
+              {branchNotice}
+            </div>
+          )}
+
+          {branchTab === 'search' && (
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="search"
+                  className="u-input"
+                  placeholder="Restaurant name + ward/city…"
+                  value={branchQuery}
+                  onChange={(e) => setBranchQuery(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleBranchSearch(false)}
+                  disabled={branchBusy}
+                  className="u-btn-primary shrink-0"
+                >
+                  Search
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleBranchSearch(true)}
+                disabled={branchBusy}
+                className="u-btn-secondary w-full text-xs"
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                <span>Find Nearby Using GPS</span>
+              </button>
+            </div>
+          )}
+
+          {branchTab === 'url' && (
+            <div className="space-y-2.5">
+              <label htmlFor="maps-url-input" className="block text-xs font-semibold">
+                Paste full Google Maps URL (parsed locally — zero SSRF)
+              </label>
+              <input
+                id="maps-url-input"
+                type="url"
+                className="u-input"
+                placeholder="https://www.google.com/maps/place/..."
+                value={mapsUrl}
+                onChange={(e) => setMapsUrl(e.target.value)}
+              />
+              <button type="button" onClick={handleMapsUrlParse} disabled={branchBusy} className="u-btn-primary w-full">
+                Parse Branch URL
+              </button>
+            </div>
+          )}
+
+          {branchTab === 'photo' && (
+            <div className="space-y-2">
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                Upload a storefront signage photo so Gemini can read the restaurant name.
+              </p>
+              <label className="u-btn-primary w-full cursor-pointer">
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                <span>{branchBusy ? 'Reading signage…' : 'Photo of Storefront'}</span>
+                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleStorefrontPhoto} />
+              </label>
+            </div>
+          )}
+
+          {branchTab === 'manual' && (
+            <form onSubmit={confirmManualBranch} className="space-y-3">
+              <div className="space-y-1">
+                <label htmlFor="man-name" className="block text-xs font-semibold">Restaurant Name *</label>
+                <input id="man-name" required className="u-input" value={manualName} onChange={(e) => setManualName(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="man-city" className="block text-xs font-semibold">City</label>
+                <input id="man-city" className="u-input" value={manualCity} onChange={(e) => setManualCity(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="man-addr" className="block text-xs font-semibold">Branch / Address</label>
+                <input id="man-addr" className="u-input" value={manualAddress} onChange={(e) => setManualAddress(e.target.value)} />
+              </div>
+              <button type="submit" className="u-btn-primary w-full">Confirm Branch</button>
+            </form>
+          )}
+
+          {branchResults.length > 0 && (
+            <ul className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+              {branchResults.map((place) => (
+                <li key={place.googlePlaceId} className="u-card flex items-start justify-between gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{place.name}</p>
+                    <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{place.formattedAddress}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void confirmPlaceCandidate(place)}
+                    className="u-btn-primary shrink-0 text-xs"
+                  >
+                    Select
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="border-t pt-2 text-right">
+            <button
+              type="button"
+              onClick={() => {
+                setBranchModalOpen(false);
+                void rerunRanking();
+              }}
+              className="text-xs underline"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              Keep menu-only without branch
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+    </div>
+  );
+}

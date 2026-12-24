@@ -1,0 +1,349 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --umami-canvas-light: #f7f4ee;
+  --umami-canvas-dark: #121614;
+  --umami-surface-light: #fcfbf8;
+  --umami-surface-dark: #1a201d;
+  --umami-elevated-light: #ffffff;
+  --umami-elevated-dark: #222925;
+  --umami-muted-light: #efeae0;
+  --umami-muted-dark: #252d28;
+  --umami-ink-light: #232724;
+  --umami-ink-dark: #f0ece4;
+  --umami-ink-2-light: #545c56;
+  --umami-ink-2-dark: #b5beb6;
+  --umami-border-light: #ddd5c7;
+  --umami-border-dark: #303a34;
+  --umami-control-border-light: #7a827a;
+  --umami-control-border-dark: #707f75;
+  --umami-forest-light: #244234;
+  --umami-forest-dark: #85b496;
+  --umami-forest-ink-light: #f7f4ee;
+  --umami-forest-ink-dark: #101d16;
+  --umami-sage-light: #e3ebe4;
+  --umami-sage-dark: #203228;
+  --umami-terracotta-light: #b35437;
+  --umami-terracotta-dark: #e38564;
+  --umami-terracotta-soft-light: #f6e9e3;
+  --umami-terracotta-soft-dark: #38221b;
+  --umami-warning-light: #8f5114;
+  --umami-warning-dark: #eab061;
+  --umami-warning-bg-light: #fbf1e1;
+  --umami-warning-bg-dark: #322413;
+  --umami-danger-light: #9e2a2b;
+  --umami-danger-dark: #f08080;
+  --umami-danger-bg-light: #f9e6e6;
+  --umami-danger-bg-dark: #351b1c;
+
+  /* Baseline fallback for browsers without light-dark() */
+  --canvas: var(--umami-canvas-light);
+  --surface: var(--umami-surface-light);
+  --elevated: var(--umami-elevated-light);
+  --muted: var(--umami-muted-light);
+  --ink: var(--umami-ink-light);
+  --ink-muted: var(--umami-ink-2-light);
+  --border: var(--umami-border-light);
+  --border-strong: var(--umami-control-border-light);
+  --primary: var(--umami-forest-light);
+  --primary-ink: var(--umami-forest-ink-light);
+  --sage: var(--umami-sage-light);
+  --accent: var(--umami-terracotta-light);
+  --accent-soft: var(--umami-terracotta-soft-light);
+  --warning: var(--umami-warning-light);
+  --warning-bg: var(--umami-warning-bg-light);
+  --danger: var(--umami-danger-light);
+  --danger-bg: var(--umami-danger-bg-light);
+
+  --font-serif: "Shippori Mincho", "Noto Serif JP", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+
+  scrollbar-color: var(--border-strong) transparent;
+  accent-color: var(--primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: var(--umami-canvas-dark);
+    --surface: var(--umami-surface-dark);
+    --elevated: var(--umami-elevated-dark);
+    --muted: var(--umami-muted-dark);
+    --ink: var(--umami-ink-dark);
+    --ink-muted: var(--umami-ink-2-dark);
+    --border: var(--umami-border-dark);
+    --border-strong: var(--umami-control-border-dark);
+    --primary: var(--umami-forest-dark);
+    --primary-ink: var(--umami-forest-ink-dark);
+    --sage: var(--umami-sage-dark);
+    --accent: var(--umami-terracotta-dark);
+    --accent-soft: var(--umami-terracotta-soft-dark);
+    --warning: var(--umami-warning-dark);
+    --warning-bg: var(--umami-warning-bg-dark);
+    --danger: var(--umami-danger-dark);
+    --danger-bg: var(--umami-danger-bg-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --canvas: light-dark(var(--umami-canvas-light), var(--umami-canvas-dark));
+    --surface: light-dark(var(--umami-surface-light), var(--umami-surface-dark));
+    --elevated: light-dark(var(--umami-elevated-light), var(--umami-elevated-dark));
+    --muted: light-dark(var(--umami-muted-light), var(--umami-muted-dark));
+    --ink: light-dark(var(--umami-ink-light), var(--umami-ink-dark));
+    --ink-muted: light-dark(var(--umami-ink-2-light), var(--umami-ink-2-dark));
+    --border: light-dark(var(--umami-border-light), var(--umami-border-dark));
+    --border-strong: light-dark(var(--umami-control-border-light), var(--umami-control-border-dark));
+    --primary: light-dark(var(--umami-forest-light), var(--umami-forest-dark));
+    --primary-ink: light-dark(var(--umami-forest-ink-light), var(--umami-forest-ink-dark));
+    --sage: light-dark(var(--umami-sage-light), var(--umami-sage-dark));
+    --accent: light-dark(var(--umami-terracotta-light), var(--umami-terracotta-dark));
+    --accent-soft: light-dark(var(--umami-terracotta-soft-light), var(--umami-terracotta-soft-dark));
+    --warning: light-dark(var(--umami-warning-light), var(--umami-warning-dark));
+    --warning-bg: light-dark(var(--umami-warning-bg-light), var(--umami-warning-bg-dark));
+    --danger: light-dark(var(--umami-danger-light), var(--umami-danger-dark));
+    --danger-bg: light-dark(var(--umami-danger-bg-light), var(--umami-danger-bg-dark));
+  }
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Subtle washi paper surface grain without heavy gradients */
+body {
+  background-image: radial-gradient(color-mix(in oklab, var(--ink) 3.5%, transparent) 0.5px, transparent 0.5px);
+  background-size: 18px 18px;
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic surface classes */
+.u-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.u-card-elevated {
+  background-color: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.u-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 0.75rem;
+  font-family: inherit;
+  font-size: max(1rem, 1em);
+  line-height: 1.4;
+  color: var(--ink);
+  background-color: var(--elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.u-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.85;
+}
+
+.u-input:focus-visible,
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2.5px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.u-input:user-invalid {
+  border-color: var(--danger);
+}
+
+.u-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: var(--primary-ink);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.u-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.u-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.u-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.u-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: 10px;
+  background-color: var(--elevated);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.u-btn-secondary:hover:not(:disabled) {
+  background-color: var(--muted);
+}
+
+.u-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.u-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.u-chip[data-active="true"] {
+  background-color: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+}
+
+/* Native <dialog> modal rules (Modern Web Guidance) */
+dialog.u-dialog {
+  margin: auto;
+  width: min(calc(100vw - 1.5rem), 34rem);
+  max-height: min(90dvh, 48rem);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 48px rgb(0 0 0 / 0.24);
+}
+
+dialog.u-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(18 22 20 / 0.56);
+  backdrop-filter: blur(2px);
+}
+
+/* Waiter card uses high contrast inside modal for staff readability */
+.u-waiter-sheet {
+  background-color: #fffef9;
+  color: #161816;
+  border: 2px solid #1f392c;
+}
+
+.u-waiter-allergy {
+  background-color: #fef1f1;
+  color: #7d191a;
+  border: 2px solid #9e2a2b;
+}
+
+/* Hide scrollbars cleanly inside horizontal pill strips */
+.u-no-scrollbar {
+  scrollbar-width: none;
+}
+.u-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Windows High Contrast / Forced Colors fallback */
+@media (forced-colors: active) {
+  .u-card,
+  .u-card-elevated,
+  .u-input,
+  .u-btn-secondary,
+  .u-chip,
+  dialog.u-dialog {
+    border: 1px solid ButtonBorder;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  .u-btn-primary,
+  .u-chip[data-active="true"] {
+    background-color: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+}
+
+/* Screen-reader only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

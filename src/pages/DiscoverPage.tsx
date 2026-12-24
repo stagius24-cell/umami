@@ -1,0 +1,496 @@
+import React, { useState } from 'react';
+import {
+  CheckCircle2,
+  Compass,
+  ExternalLink,
+  LocateFixed,
+  MapPin,
+  Search,
+  Sparkles,
+  Star,
+  Store,
+} from 'lucide-react';
+import type { DiscoveryMode, Restaurant } from '@shared/types/domain';
+import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
+import { useApp } from '@/context/AppContext';
+
+const DISCOVERY_MODES: DiscoveryMode[] = [
+  'best_for_me',
+  'local_favorites',
+  'hidden_gems',
+  'family_friendly',
+  'best_value',
+  'must_try_regional',
+  'surprise_me',
+];
+
+function formatDistance(meters: number | null): string | null {
+  if (meters === null) return null;
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function formatPriceLevel(level: string | null): string | null {
+  if (!level) return null;
+  const map: Record<string, string> = {
+    PRICE_LEVEL_FREE: 'Free',
+    PRICE_LEVEL_INEXPENSIVE: '¥',
+    PRICE_LEVEL_MODERATE: '¥¥',
+    PRICE_LEVEL_EXPENSIVE: '¥¥¥',
+    PRICE_LEVEL_VERY_EXPENSIVE: '¥¥¥¥',
+  };
+  return map[level] ?? level.replaceAll('PRICE_LEVEL_', '').toLowerCase();
+}
+
+export function DiscoverPage() {
+  const {
+    t,
+    savedRestaurants,
+    activeRestaurant,
+    linkRestaurantToActiveMenu,
+    refreshRestaurants,
+    setActiveTab,
+    showToast,
+  } = useApp();
+
+  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<DiscoveryMode>('best_for_me');
+  const [openNow, setOpenNow] = useState(false);
+  const [familyFriendly, setFamilyFriendly] = useState(false);
+  const [priceLevel, setPriceLevel] = useState('');
+  const [radius, setRadius] = useState(1500);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<DiscoveryPlace[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+
+  const runSearch = async (opts?: {
+    lat?: number;
+    lng?: number;
+    nextMode?: DiscoveryMode;
+  }) => {
+    const activeCoords =
+      opts?.lat !== undefined && opts?.lng !== undefined
+        ? { lat: opts.lat, lng: opts.lng }
+        : coords;
+    const activeMode = opts?.nextMode ?? mode;
+
+    if (!query.trim() && !activeCoords) {
+      setError('Enter a city, neighborhood, cuisine, or tap Use GPS first.');
+      return;
+    }
+
+    setError(null);
+    setSearching(true);
+    setHasSearched(true);
+    try {
+      const res = await api.restaurants.search({
+        q: query.trim() || undefined,
+        lat: activeCoords?.lat,
+        lng: activeCoords?.lng,
+        radius,
+        openNow: openNow || undefined,
+        familyFriendly: familyFriendly || undefined,
+        priceLevel: priceLevel || undefined,
+        mode: activeMode,
+      });
+      setResults(res.results);
+    } catch (err) {
+      setResults([]);
+      if (err instanceof ApiError && err.code === 'provider_not_configured') {
+        setError(
+          `${err.message} Your saved confirmed branches remain available below.`,
+        );
+      } else {
+        setError(err instanceof Error ? err.message : 'Restaurant search failed.');
+      }
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSearch();
+  };
+
+  const handleUseGps = () => {
+    if (!('geolocation' in navigator)) {
+      setError('Geolocation is not supported in this browser.');
+      return;
+    }
+    setError(null);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setCoords(next);
+        setLocating(false);
+        showToast('Location ready for nearby restaurant search (not stored).');
+        void runSearch({ lat: next.lat, lng: next.lng });
+      },
+      () => {
+        setLocating(false);
+        setError('Could not access GPS location. You can still search by city or restaurant name.');
+      },
+      { enableHighAccuracy: false, timeout: 10000 },
+    );
+  };
+
+  const handleSelectPlace = async (place: DiscoveryPlace, triggerResearch: boolean) => {
+    setSelectingId(place.googlePlaceId);
+    try {
+      const { restaurant } = await api.restaurants.confirmBranch({
+        googlePlaceId: place.googlePlaceId,
+        name: place.name,
+        formattedAddress: place.formattedAddress,
+        primaryCuisine: place.primaryCuisine,
+        priceLevel: place.priceLevel,
+        googleMapsUri: place.googleMapsUri,
+        websiteUri: place.websiteUri,
+        verifiedBranch: true,
+      });
+      await refreshRestaurants();
+      await linkRestaurantToActiveMenu(restaurant, triggerResearch);
+      showToast(
+        triggerResearch
+          ? `Selected ${restaurant.name} & started ephemeral research.`
+          : `Confirmed branch: ${restaurant.name}.`,
+      );
+      setActiveTab('scan');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not confirm branch.');
+    } finally {
+      setSelectingId(null);
+    }
+  };
+
+  const handlePickSaved = async (restaurant: Restaurant, triggerResearch: boolean) => {
+    await linkRestaurantToActiveMenu(restaurant, triggerResearch);
+    showToast(
+      triggerResearch
+        ? `Using ${restaurant.name} & researching reviews…`
+        : `Using ${restaurant.name}.`,
+    );
+    setActiveTab('scan');
+  };
+
+  return (
+    <div className="space-y-5">
+      <header className="space-y-1">
+        <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+          {t.discover.subtitle}
+        </p>
+      </header>
+
+      <search>
+        <form onSubmit={handleSearchSubmit} className="u-card space-y-3 p-3.5">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <label htmlFor="discover-query" className="sr-only">
+                Search restaurants
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                style={{ color: 'var(--ink-muted)' }}
+                aria-hidden="true"
+              />
+              <input
+                id="discover-query"
+                type="search"
+                enterKeyHint="search"
+                className="u-input pl-9"
+                placeholder={t.discover.searchPlaceholder}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <button type="submit" disabled={searching} className="u-btn-primary shrink-0">
+              {searching ? t.common.loading : t.discover.searchBtn}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={locating}
+              className="u-chip min-h-11"
+              data-active={Boolean(coords)}
+            >
+              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              <span>{locating ? 'Locating…' : coords ? 'GPS Active' : t.discover.useGps}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOpenNow((v) => !v)}
+              className="u-chip min-h-11"
+              data-active={openNow}
+            >
+              {t.discover.openNow}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFamilyFriendly((v) => !v)}
+              className="u-chip min-h-11"
+              data-active={familyFriendly}
+            >
+              {t.discover.familyFriendly}
+            </button>
+
+            <label className="sr-only" htmlFor="discover-price">
+              Price range
+            </label>
+            <select
+              id="discover-price"
+              className="u-input min-h-11 w-auto py-1.5 text-xs font-medium"
+              value={priceLevel}
+              onChange={(e) => setPriceLevel(e.target.value)}
+            >
+              <option value="">{t.discover.anyPrice}</option>
+              <option value="PRICE_LEVEL_INEXPENSIVE">¥ Budget</option>
+              <option value="PRICE_LEVEL_MODERATE">¥¥ Moderate</option>
+              <option value="PRICE_LEVEL_EXPENSIVE">¥¥¥ Upscale</option>
+            </select>
+
+            <label className="sr-only" htmlFor="discover-radius">
+              Walking radius
+            </label>
+            <select
+              id="discover-radius"
+              className="u-input min-h-11 w-auto py-1.5 text-xs font-medium"
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))}
+            >
+              <option value={500}>500 m</option>
+              <option value={1000}>1 km</option>
+              <option value={1500}>1.5 km</option>
+              <option value={3000}>3 km</option>
+              <option value={5000}>5 km</option>
+            </select>
+          </div>
+        </form>
+      </search>
+
+      <section aria-label="Discovery modes" className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {DISCOVERY_MODES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => {
+              setMode(m);
+              if (query.trim() || coords) void runSearch({ nextMode: m });
+            }}
+            className="u-chip shrink-0"
+            data-active={mode === m}
+          >
+            {t.discoveryModes[m]}
+          </button>
+        ))}
+      </section>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border px-3.5 py-3 text-xs leading-relaxed"
+          style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+        >
+          {error}
+        </div>
+      )}
+
+      {results.length > 0 && (
+        <section aria-label="Search results" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif-display text-lg font-semibold">Matches ({results.length})</h2>
+            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              Google Places metadata not stored
+            </span>
+          </div>
+          {results.map((place) => {
+            const dist = formatDistance(place.distanceMeters);
+            const priceText = formatPriceLevel(place.priceLevel);
+            const busy = selectingId === place.googlePlaceId;
+            return (
+              <article key={place.googlePlaceId} className="u-card-elevated space-y-2.5 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-serif-display text-base font-semibold leading-snug">{place.name}</h3>
+                    <p className="mt-0.5 flex items-start gap-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{place.shortAddress ?? place.formattedAddress ?? 'Address unavailable'}</span>
+                    </p>
+                  </div>
+                  <div
+                    className="shrink-0 rounded-lg border px-2 py-1 text-right tabular-nums"
+                    style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--sage)' }}
+                  >
+                    <div className="text-[10px] font-semibold uppercase" style={{ color: 'var(--ink-muted)' }}>
+                      Fit
+                    </div>
+                    <div className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
+                      {place.compatibilityScore}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  {place.rating !== null && (
+                    <span className="inline-flex items-center gap-1 font-medium tabular-nums" style={{ color: 'var(--ink)' }}>
+                      <Star className="h-3.5 w-3.5" fill="var(--accent)" color="var(--accent)" aria-hidden="true" />
+                      {place.rating.toFixed(1)}
+                      {place.userRatingCount !== null && ` (${place.userRatingCount})`}
+                    </span>
+                  )}
+                  {dist && <span className="tabular-nums">{dist}</span>}
+                  {priceText && <span>{priceText}</span>}
+                  {place.primaryCuisine && <span>{place.primaryCuisine.replaceAll('_', ' ')}</span>}
+                  {place.openNow === true && (
+                    <span className="font-medium" style={{ color: 'var(--primary)' }}>
+                      Open now
+                    </span>
+                  )}
+                  {place.openNow === false && <span>Closed</span>}
+                  {place.goodForChildren && <span>Family-friendly</span>}
+                </div>
+
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  {place.compatibilityReason}
+                </p>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSelectPlace(place, true)}
+                    className="u-btn-primary flex-1 text-xs"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <span>{busy ? 'Confirming…' : 'Select & Research'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSelectPlace(place, false)}
+                    className="u-btn-secondary text-xs"
+                  >
+                    {t.discover.selectBranch}
+                  </button>
+                  {place.googleMapsUri && (
+                    <a
+                      href={place.googleMapsUri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="u-btn-secondary text-xs"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.discover.directions}</span>
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {!hasSearched && results.length === 0 && !error && (
+        <div className="u-card flex flex-col items-center gap-2 px-4 py-8 text-center">
+          <Compass className="h-7 w-7" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+          <p className="max-w-xs text-sm" style={{ color: 'var(--ink-muted)' }}>
+            {t.discover.empty}
+          </p>
+        </div>
+      )}
+
+      <section aria-label={t.discover.savedBranches} className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <Store className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+          <h2 className="font-serif-display text-lg font-semibold">
+            {t.discover.savedBranches} ({savedRestaurants.length})
+          </h2>
+        </div>
+
+        {savedRestaurants.length === 0 ? (
+          <p className="u-card p-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            No confirmed branches yet. Search above, load the sample Tokyo Izakaya fixture on Scan, or add a branch
+            manually during menu scanning.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {savedRestaurants.map((rest) => {
+              const isActive = activeRestaurant?.id === rest.id;
+              return (
+                <article
+                  key={rest.id}
+                  className="u-card space-y-2 p-3.5"
+                  style={{ borderColor: isActive ? 'var(--primary)' : 'var(--border)' }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                        <span className="truncate">{rest.name}</span>
+                        {rest.verifiedBranch && (
+                          <CheckCircle2
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: 'var(--primary)' }}
+                            aria-label="Verified branch"
+                          />
+                        )}
+                      </h3>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                        {[rest.nativeName, rest.city, rest.formattedAddress].filter(Boolean).join(' · ') || 'Manual entry'}
+                      </p>
+                    </div>
+                    {isActive && (
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
+                      >
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handlePickSaved(rest, false)}
+                      className="u-btn-secondary flex-1 text-xs"
+                    >
+                      {t.discover.selectBranch}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handlePickSaved(rest, true)}
+                      className="u-btn-secondary text-xs"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Research</span>
+                    </button>
+                    {rest.googleMapsUri && (
+                      <a
+                        href={rest.googleMapsUri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="u-btn-secondary text-xs"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.discover.directions}</span>
+                      </a>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
