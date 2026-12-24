@@ -23,7 +23,7 @@
     {
       "binding": "DB",
       "database_name": "umami-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "113b1df9-186c-4815-9dee-e53b2eeaa67b",
       "migrations_dir": "migrations"
     }
   ],
@@ -34,7 +34,7 @@
     }
   ],
   "vars": {
-    "APP_ENV": "development",
+    "APP_ENV": "production",
     "GEMINI_MODEL_LITE": "gemini-3.5-flash-lite",
     "GEMINI_MODEL_DEFAULT": "gemini-helium",
     "GEMINI_MODEL_PRO": "gemini-4-neon",

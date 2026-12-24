@@ -39,9 +39,15 @@
   - Verified Auth screen renders cleanly with warm ivory palette, crisp serif typography, forest green actions, understated borders, and `0px` horizontal overflow.
   - Note: automated browser `POST` submissions to localhost were rejected before reaching the Worker in the remote browser environment (the Worker logged only `GET /api/auth/me`); all post-login API mutations were verified end-to-end directly against the running Vite + Worker server above. Plain-text HTTP error handling in `src/lib/api.ts` was also improved to surface concise server error text instead of a generic status fallback.
 
+## Remote Infrastructure Status
+- **GitHub:** `main` pushed to `origin` (`https://github.com/stagius24-cell/umami.git`).
+- **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`; all 12 Umami tables + `d1_migrations` verified).
+- **Cloudflare R2:** `umami-media` created (`Standard`, `ENAM`, public `r2.dev` domain disabled — private).
+- **Worker Config:** `wrangler.jsonc` updated with real `database_id` and `APP_ENV: "production"`.
+
 ## Open Decisions / External Setup Required
-1. **API credentials**: `GEMINI_API_KEY` and `GOOGLE_PLACES_API_KEY` (not yet set locally; live routes return honest `503 provider_not_configured`).
-2. **Cloudflare remote bindings**: Remote D1 (`umami-db`), R2 (`umami-media`), and account deployment target.
+1. **API credentials & Worker secrets**: `SESSION_SECRET`, `GEMINI_API_KEY`, and `GOOGLE_PLACES_API_KEY` (not yet set on Worker; live AI/Places routes return honest `503 provider_not_configured`).
+2. **Worker deployment**: Deploy `umami-food-companion` Worker + static assets and enable `workers.dev` route (or custom domain).
 3. **Auth provider choice**: First-party PBKDF2 cookie auth is active by default; confirm whether Cloudflare Access Zero Trust (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) will be enabled in production.
 4. **Spend caps**: Defaults set conservatively to `$0.75/day`, `$8.00/month` per user and `$5.00/day`, `$50.00/month` global — confirm before production launch.
 5. **Third-party retention policy**: Defaulted to request-memory only for Google metadata, Places review snippets, and grounded research citations until current provider TOS are formally approved.
