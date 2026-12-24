@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "umami-food-companion",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "umami-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "umami-media"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "development",
+    "GEMINI_MODEL_LITE": "gemini-3.5-flash-lite",
+    "GEMINI_MODEL_DEFAULT": "gemini-helium",
+    "GEMINI_MODEL_PRO": "gemini-4-neon",
+    "DEFAULT_DAILY_BUDGET_USD": "1.50",
+    "DEFAULT_MONTHLY_BUDGET_USD": "15.00"
+  }
+}
