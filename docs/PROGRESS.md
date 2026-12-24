@@ -41,13 +41,18 @@
 
 ## Remote Infrastructure Status
 - **GitHub:** `main` pushed to `origin` (`https://github.com/stagius24-cell/umami.git`).
+- **Live URL:** `https://umami-food-companion.stagius24.workers.dev` (Worker `umami-food-companion`, `has_assets: true`, `compatibility_date: "2026-12-24"`).
+- **CI/CD:** Cloudflare Workers Builds connected to `stagius24-cell/umami` (`main`, `pnpm@12.21.0`, build `pnpm build`, deploy `pnpm exec wrangler deploy`, previews enabled; `*.md` and `docs/**` excluded from rebuilds). Verified auto-triggered build `2261de01-4d2c-43cc-95cc-60cb23cc83ce` succeeded (`c3b65d6`).
 - **Cloudflare D1:** `umami-db` (`113b1df9-186c-4815-9dee-e53b2eeaa67b`) created and migrated (`0001_initial.sql`; all 12 Umami tables + `d1_migrations` verified).
 - **Cloudflare R2:** `umami-media` created (`Standard`, `ENAM`, public `r2.dev` domain disabled — private).
-- **Worker Config:** `wrangler.jsonc` updated with real `database_id` and `APP_ENV: "production"`.
+- **Worker Secrets & Vars:** `SESSION_SECRET` generated and bound as `secret_text`; `APP_ENV: "production"` in `wrangler.jsonc`.
+- **Live Production Verification (`https://umami-food-companion.stagius24.workers.dev`):**
+  - `GET /` → `200` (contains `Umami`); `GET /manifest.webmanifest` → `200`.
+  - `GET /api/health` → `200` (`{ ok: true, env: "production", providers: { geminiConfigured: false, placesConfigured: false } }`).
+  - Smoke E2E: `POST /api/auth/register` (`201`) → `GET /api/auth/me` & `/api/profiles` (`200`) → `POST /api/menus/dev-fixture` (`201`) → `POST /api/recommendations/rank` (`200`, Top 3) → `POST /api/ask` (`503 provider_not_configured`) → `DELETE /api/auth/account` (`200`). Zero test rows retained in production D1.
 
 ## Open Decisions / External Setup Required
-1. **API credentials & Worker secrets**: `SESSION_SECRET`, `GEMINI_API_KEY`, and `GOOGLE_PLACES_API_KEY` (not yet set on Worker; live AI/Places routes return honest `503 provider_not_configured`).
-2. **Worker deployment**: Deploy `umami-food-companion` Worker + static assets and enable `workers.dev` route (or custom domain).
-3. **Auth provider choice**: First-party PBKDF2 cookie auth is active by default; confirm whether Cloudflare Access Zero Trust (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) will be enabled in production.
-4. **Spend caps**: Defaults set conservatively to `$0.75/day`, `$8.00/month` per user and `$5.00/day`, `$50.00/month` global — confirm before production launch.
-5. **Third-party retention policy**: Defaulted to request-memory only for Google metadata, Places review snippets, and grounded research citations until current provider TOS are formally approved.
+1. **API credentials & Worker secrets**: Add `GEMINI_API_KEY` and `GOOGLE_PLACES_API_KEY` to `umami-food-companion` (`SESSION_SECRET` is already set; live AI/Places routes currently return honest `503 provider_not_configured`).
+2. **Auth provider choice**: First-party PBKDF2 cookie auth is active by default; confirm whether Cloudflare Access Zero Trust (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) will be enabled in production.
+3. **Spend caps**: Defaults set conservatively to `$0.75/day`, `$8.00/month` per user and `$5.00/day`, `$50.00/month` global — confirm before production launch.
+4. **Third-party retention policy**: Defaulted to request-memory only for Google metadata, Places review snippets, and grounded research citations until current provider TOS are formally approved.
