@@ -220,7 +220,9 @@ menuRoutes.post('/scan', async (c) => {
             escalated: false,
           };
         } else {
-          workersAiError = 'Free Workers AI returned 0 dishes for this image.';
+          workersAiError = freeRes.rawPreview
+            ? `Free Workers AI returned 0 dishes. Raw: ${freeRes.rawPreview}`
+            : 'Free Workers AI returned 0 dishes for this image.';
           console.warn(workersAiError, 'Falling back to Gemini.');
         }
       } catch (aiErr) {

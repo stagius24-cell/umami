@@ -84,6 +84,7 @@ export async function extractMenuWithWorkersAi(
   currency: string;
   dishes: WorkersAiExtractedDish[];
   model: string;
+  rawPreview?: string;
 }> {
   const ai = getAiBinding(env);
   if (!ai) {
@@ -182,5 +183,6 @@ export async function extractMenuWithWorkersAi(
     currency: defaultCurrency,
     dishes,
     model: VISION_MODEL,
+    rawPreview: dishes.length === 0 ? (rawText.trim().slice(0, 180) || JSON.stringify(res ?? {}).slice(0, 180)) : undefined,
   };
 }

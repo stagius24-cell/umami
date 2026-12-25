@@ -1,5 +1,10 @@
 [
   {
+    "sha": "3e5bbd87b86d69732a4f5db71ab13f5d59938c7c",
+    "date": "2026-12-25",
+    "summary": "Simplify Workers AI menu prompt and harden JSON parsing"
+  },
+  {
     "sha": "4fbadcec17ae5d7e211ff418cb3cc486736890e5",
     "date": "2026-12-25",
     "summary": "Strip data URL prefix before base64 decoding in Workers AI"
@@ -43,10 +48,5 @@
     "sha": "ca9e8c8298387954f26bdaf90ea2aa3f93bd151e",
     "date": "2026-12-25",
     "summary": "Remove confirmed status note and refine Google Maps pin icon"
-  },
-  {
-    "sha": "2d77446f30f9745e36f14635bacb701840fbb2a0",
-    "date": "2026-12-25",
-    "summary": "Show scanned menu dish photos in Food Diary"
   }
 ]
