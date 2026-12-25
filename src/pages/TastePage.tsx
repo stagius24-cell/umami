@@ -655,25 +655,49 @@ export function TastePage() {
         <h2 className="text-lg font-semibold">{t.taste.settingsSection}</h2>
 
         <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5">
-          <label className="flex min-h-12 cursor-pointer items-start gap-3 py-3 text-sm leading-snug">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-5 w-5 shrink-0"
-              checked={settings.enableRestaurantResearch}
-              onChange={(e) => void updateSettings({ enableRestaurantResearch: e.target.checked })}
-            />
-            <span>{t.taste.enableResearch}</span>
-          </label>
+          <div className="flex min-h-12 items-center justify-between gap-3 py-3 text-sm leading-snug">
+            <span id="toggle-research-label">{t.taste.enableResearch}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.enableRestaurantResearch}
+              aria-labelledby="toggle-research-label"
+              onClick={() => void updateSettings({ enableRestaurantResearch: !settings.enableRestaurantResearch })}
+              className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{
+                backgroundColor: settings.enableRestaurantResearch ? 'var(--primary)' : 'var(--muted)',
+              }}
+            >
+              <span
+                className="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform"
+                style={{
+                  transform: settings.enableRestaurantResearch ? 'translateX(22px)' : 'translateX(3px)',
+                }}
+              />
+            </button>
+          </div>
 
-          <label className="flex min-h-12 cursor-pointer items-start gap-3 py-3 text-sm leading-snug">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-5 w-5 shrink-0"
-              checked={settings.storeMenuImagesR2}
-              onChange={(e) => void updateSettings({ storeMenuImagesR2: e.target.checked })}
-            />
-            <span>{t.taste.storeMenuPhotos}</span>
-          </label>
+          <div className="flex min-h-12 items-center justify-between gap-3 py-3 text-sm leading-snug">
+            <span id="toggle-r2-label">{t.taste.storeMenuPhotos}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.storeMenuImagesR2}
+              aria-labelledby="toggle-r2-label"
+              onClick={() => void updateSettings({ storeMenuImagesR2: !settings.storeMenuImagesR2 })}
+              className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{
+                backgroundColor: settings.storeMenuImagesR2 ? 'var(--primary)' : 'var(--muted)',
+              }}
+            >
+              <span
+                className="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform"
+                style={{
+                  transform: settings.storeMenuImagesR2 ? 'translateX(22px)' : 'translateX(3px)',
+                }}
+              />
+            </button>
+          </div>
         </div>
 
         {installPromptEvent && (

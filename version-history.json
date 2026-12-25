@@ -1,5 +1,10 @@
 [
   {
+    "sha": "7de38120da8912f1313b83fb9d581ae636f3a322",
+    "date": "2026-12-25",
+    "summary": "Streamline My Taste profile card and hide single-profile switcher pill"
+  },
+  {
     "sha": "ce63b7f329f7549e7118d880f6fe1b001b2eaf89",
     "date": "2026-12-25",
     "summary": "Make From your ratings learned preferences a collapsible panel"
@@ -43,10 +48,5 @@
     "sha": "2ab28e51726f37ae54b296c433fcc86db8fa06cc",
     "date": "2026-12-25",
     "summary": "Let diners open a menu search directly in Google Maps"
-  },
-  {
-    "sha": "4505ce8971595696b11e223f28ed10daaa143348",
-    "date": "2026-12-25",
-    "summary": "Compact dish cards and find branch photos using menu clues and GPS"
   }
 ]
