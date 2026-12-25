@@ -657,9 +657,6 @@ export function ScanPage() {
       .map((v) => v.charAt(0).toUpperCase() + v.slice(1))
       .slice(0, 3);
 
-    const canIdentify = !userPhotoMealId && !activeMenu?.isDevFixture;
-    const identifyText = canPick ? 'Photos' : 'Identify';
-
     return (
       <article
         key={item.dish.id}
@@ -676,70 +673,64 @@ export function ScanPage() {
           <DishPhotoCarousel
             dishName={item.dish.translatedName}
             photos={carouselPhotos}
-            identifyLabel={canIdentify ? identifyText : undefined}
-            onIdentify={
-              canIdentify
-                ? () => (canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish))
-                : undefined
-            }
           />
         )}
 
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              {rankIndex !== undefined && !isBlocked && (
-                <span
-                  className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-xs font-bold tabular-nums"
-                  style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
-                >
-                  {rankIndex + 1}
-                </span>
-              )}
-              <h3 className="min-w-0 flex-1 font-serif-display truncate text-lg font-semibold leading-tight">
+        <div className="space-y-1">
+          {rankIndex !== undefined && !isBlocked && (
+            <span
+              className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums"
+              style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
+            >
+              {rankIndex + 1}
+            </span>
+          )}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <h3 className="min-w-0 font-serif-display truncate text-lg font-semibold leading-tight">
                 {item.dish.translatedName}
               </h3>
+              <p
+                className="text-xs [overflow-wrap:anywhere]"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                {item.dish.originalName}
+              </p>
+              {(item.isSignature || item.isLocalSpecialty || item.dish.userCorrected) && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {item.isSignature && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                    >
+                      {t.scan.signature}
+                    </span>
+                  )}
+                  {item.isLocalSpecialty && !item.isSignature && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
+                    >
+                      {t.scan.localSpecialty}
+                    </span>
+                  )}
+                  {item.dish.userCorrected && (
+                    <span className="text-[10px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                      Edited
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-            <p
-              className={`text-xs [overflow-wrap:anywhere] ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              {item.dish.originalName}
-            </p>
-            {(item.isSignature || item.isLocalSpecialty || item.dish.userCorrected) && (
-              <div className={`flex flex-wrap gap-1 pt-0.5 ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}>
-                {item.isSignature && (
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                  >
-                    {t.scan.signature}
-                  </span>
-                )}
-                {item.isLocalSpecialty && !item.isSignature && (
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
-                  >
-                    {t.scan.localSpecialty}
-                  </span>
-                )}
-                {item.dish.userCorrected && (
-                  <span className="text-[10px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-                    Edited
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
 
-          <div className="shrink-0 text-right tabular-nums">
-            <div className="text-lg font-bold leading-tight">{item.localPriceFormatted}</div>
-            {item.convertedPrice && (
-              <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-                ≈ {item.convertedPrice.formatted}
-              </div>
-            )}
+            <div className="shrink-0 text-right tabular-nums">
+              <div className="text-lg font-bold leading-tight">{item.localPriceFormatted}</div>
+              {item.convertedPrice && (
+                <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+                  ≈ {item.convertedPrice.formatted}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -769,7 +760,7 @@ export function ScanPage() {
         {/* Concise flavor/ingredient tags + compact Match score pill */}
         <div className="flex items-center justify-between gap-2">
           <p
-            className={`min-w-0 truncate text-xs ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}
+            className="min-w-0 truncate text-xs"
             style={{ color: 'var(--ink-muted)' }}
           >
             {compactTags.length > 0 ? compactTags.join(' · ') : (item.dish.menuCategory ? translateMenuCategory(item.dish.menuCategory) : '')}
@@ -812,19 +803,6 @@ export function ScanPage() {
             <Edit3 className="size-4" aria-hidden="true" />
           </button>
         </div>
-
-        {carouselPhotos.length === 0 && canIdentify && (
-          <div className="flex justify-end border-t border-[var(--border)] pt-1.5">
-            <button
-              type="button"
-              className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[var(--primary)]"
-              onClick={() => (canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish))}
-            >
-              <ImagePlus className="size-3.5" aria-hidden="true" />
-              {canPick ? t.scan.branchImages : t.modals.identifyBranch}
-            </button>
-          </div>
-        )}
 
         {isExpanded && (
           <div className="space-y-2.5 text-xs">
@@ -1456,9 +1434,6 @@ export function ScanPage() {
             <div className="space-y-3">
               {(recommendation?.topRecommendations ?? []).map((item, i) => renderDishCard(item, i))}
             </div>
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-              {recommendation?.disclaimer ?? t.scan.scoreDisclaimer}
-            </p>
           </section>
 
           {/* Full Translated Menu */}
@@ -1526,6 +1501,12 @@ export function ScanPage() {
         onClose={() => setEditingDish(null)}
         dish={editingDish}
         onSaved={handleDishCorrected}
+        identifyLabel={editingDish && !activeMenu?.isDevFixture ? (canPick ? 'Photos' : 'Identify') : undefined}
+        onIdentify={
+          editingDish && !activeMenu?.isDevFixture
+            ? () => (canPick ? void handleTogglePhotos(editingDish) : openBranchSearch(editingDish))
+            : undefined
+        }
       />
 
       <MealRatingModal

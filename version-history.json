@@ -1,5 +1,10 @@
 [
   {
+    "sha": "f774ce60e58de29f8514aefb9e4c4a6ca50880c5",
+    "date": "2026-12-25",
+    "summary": "Simplify Reservations header with icon-only add button"
+  },
+  {
     "sha": "ca9e8c8298387954f26bdaf90ea2aa3f93bd151e",
     "date": "2026-12-25",
     "summary": "Remove confirmed status note and refine Google Maps pin icon"
@@ -43,10 +48,5 @@
     "sha": "54bb68b83c70bc10a1dc1e39124b38dd14d0c954",
     "date": "2026-12-25",
     "summary": "Stop linking unrelated scans when picking a different restaurant from Discover"
-  },
-  {
-    "sha": "c2719e53c76803b7bffb20591c9d7298d0a04150",
-    "date": "2026-12-25",
-    "summary": "Redesign recommendation cards with 16:9 photo carousel and compact Match pill"
   }
 ]

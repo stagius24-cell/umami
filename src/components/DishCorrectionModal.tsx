@@ -9,6 +9,8 @@ interface DishCorrectionModalProps {
   onClose: () => void;
   dish: Dish | null;
   onSaved: (updated: Dish) => void;
+  identifyLabel?: string;
+  onIdentify?: () => void;
 }
 
 const joinArr = (a: string[]) => a.join(', ');
@@ -18,7 +20,14 @@ const splitArr = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrectionModalProps) {
+export function DishCorrectionModal({
+  open,
+  onClose,
+  dish,
+  onSaved,
+  identifyLabel,
+  onIdentify,
+}: DishCorrectionModalProps) {
   const { t, showToast } = useApp();
   const [originalName, setOriginalName] = useState('');
   const [translatedName, setTranslatedName] = useState('');
@@ -190,6 +199,20 @@ export function DishCorrectionModal({ open, onClose, dish, onSaved }: DishCorrec
             onChange={(e) => setAllergens(e.target.value)}
           />
         </div>
+        {identifyLabel && onIdentify && (
+          <div className="border-t border-[var(--border)] pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onIdentify();
+              }}
+              className="u-btn-secondary w-full justify-center text-xs"
+            >
+              {identifyLabel}
+            </button>
+          </div>
+        )}
       </form>
     </ModalDialog>
   );
