@@ -1,5 +1,10 @@
 [
   {
+    "sha": "bfc8510bd1417f68d3bf959ae7ebe50f9abdb489",
+    "date": "2026-12-25",
+    "summary": "Default menu scan image quality to high detail"
+  },
+  {
     "sha": "4cbb8a5f4d6f814323664ad364f643b7e69dac84",
     "date": "2026-12-25",
     "summary": "Display last 3 recent scans underneath Take photo and Upload buttons"
@@ -43,10 +48,5 @@
     "sha": "0761c0465967b874ac19a4bae935474fcdb7458e",
     "date": "2026-12-25",
     "summary": "Make API usage collapsible and remove default Gemini model badge"
-  },
-  {
-    "sha": "364b14070a8b265cdcd927e88410d89021a763cb",
-    "date": "2026-12-25",
-    "summary": "Add interactive 1-minute Taste Quiz with progress bar for first-time users"
   }
 ]

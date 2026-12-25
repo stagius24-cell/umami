@@ -19,6 +19,7 @@ import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapL
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from '@/components/ModalDialog';
+import { MapProviderIcon } from '@/components/MapProviderIcon';
 
 const DISCOVERY_MODES: DiscoveryMode[] = [
   'best_for_me',
@@ -620,18 +621,22 @@ export function DiscoverPage() {
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.discover.researchBtn}</span>
                     </button>
-                    {links.map((link) => (
-                      <a
-                        key={link.provider}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--primary)]"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{renderDirectionLabel(link.provider, link.label)}</span>
-                      </a>
-                    ))}
+                    {links.map((link) => {
+                      const label = renderDirectionLabel(link.provider, link.label);
+                      return (
+                        <a
+                          key={link.provider}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={label}
+                          title={label}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] transition-colors hover:bg-[var(--sage)]"
+                        >
+                          <MapProviderIcon provider={link.provider} className="h-5 w-5" />
+                        </a>
+                      );
+                    })}
                   </div>
                 </article>
               );
