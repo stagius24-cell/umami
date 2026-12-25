@@ -1,5 +1,10 @@
 [
   {
+    "sha": "94e5b44614185f6652e257638c4a8b2805ccab14",
+    "date": "2026-12-25",
+    "summary": "Show descriptive 1-sentence dish summaries instead of bare category names"
+  },
+  {
     "sha": "129db0c2a83dd61340349fd896a66c69bfc991ee",
     "date": "2026-12-25",
     "summary": "Add option to delete old scanned menus"
@@ -43,10 +48,5 @@
     "sha": "4fbadcec17ae5d7e211ff418cb3cc486736890e5",
     "date": "2026-12-25",
     "summary": "Strip data URL prefix before base64 decoding in Workers AI"
-  },
-  {
-    "sha": "bf55027ab47083ac76d7dd6cd8c0ce8b60afca65",
-    "date": "2026-12-25",
-    "summary": "Filter untranslated CJK/Korean terms from English dish summaries"
   }
 ]

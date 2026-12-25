@@ -143,44 +143,55 @@ export async function extractMenuWithWorkersAi(
     bytes[i] = binary.charCodeAt(i);
   }
 
-  const prompt = [
-    `Read this restaurant menu photo carefully and extract every dish with its exact price, translated into ${targetLanguage === 'vi' ? 'Vietnamese' : 'English'}.`,
-    'Keep originalName in the original script shown on the menu (e.g., Hangul or Japanese characters).',
-    'Give each dish its own accurate English name based on the original text (never repeat the same generic name for different dishes).',
-    'Include a concise 1-sentence translatedDescription explaining the dish style, key ingredients, and how it is cooked (never repeat the category name alone).',
-    'Read the exact numeric price shown next to each dish (remove commas/symbols, e.g. 9000 for 9,000). Use null only if no price is visible.',
-    'Always translate menuCategory into concise English (e.g., "BBQ & Grilled", "Soups", "Stews", "Rice Bowls", "Noodles", "Sides", "Drinks").',
-    'When clear from the dish, include protein (e.g., "pork", "beef", "chicken", "seafood"), cookingMethod (e.g., "grilled", "stir-fried", "boiled", "fried"), flavorAttributes (e.g., ["savory","spicy"]), and confirmedIngredients.',
-    'Output ONLY a single JSON object (no markdown, no explanation):',
-    '{"title":"Menu","detectedLanguage":"ko|ja|en|other","currency":"KRW|JPY|USD|VND","dishes":[{"originalName":"...","translatedName":"...","translatedDescription":"Savory grilled pork belly served hot with crisp edges.","price":9000,"currency":"KRW","menuCategory":"BBQ & Grilled","protein":"pork","cookingMethod":"grilled","flavorAttributes":["savory"],"confirmedIngredients":["pork"]}]}',
-  ].join(' ');
+  const imageArray = Array.from(bytes);
+  const langName = targetLanguage === 'vi' ? 'Vietnamese' : 'English';
 
-  const res = await ai.run(VISION_MODEL, {
-    image: Array.from(bytes),
-    prompt,
-    max_tokens: 1800,
-    temperature: 0.1,
-  });
+  const prompts = [
+    [
+      `Extract all dishes and exact numeric prices from this menu image into JSON (translate to ${langName}).`,
+      'Keep originalName in the menu script. Translate menuCategory to English.',
+      'Start immediately with { and end with }. No prose, no markdown:',
+      '{"title":"Menu","detectedLanguage":"ko","currency":"KRW","dishes":[{"originalName":"","translatedName":"","price":9000,"currency":"KRW","menuCategory":"BBQ","protein":"pork","cookingMethod":"grilled"}]}',
+    ].join(' '),
+    `Return ONLY valid JSON listing every menu item and price (no prose). Format: {"currency":"KRW","dishes":[{"originalName":"name","translatedName":"${langName} name","price":9000,"menuCategory":"Main"}]}`,
+  ];
 
-  const rawText = extractWorkersAiText(res);
-
-  const stripped = rawText.replace(/```(?:json)?/gi, '').trim();
-  const objMatch = stripped.match(/\{[\s\S]*\}/);
-  const arrMatch = !objMatch ? stripped.match(/\[[\s\S]*\]/) : null;
+  let res: Record<string, unknown> | undefined;
+  let rawText = '';
   let parsed: Record<string, unknown> = {};
-  if (objMatch) {
-    try {
-      parsed = JSON.parse(objMatch[0]) as Record<string, unknown>;
-    } catch {
-      parsed = {};
+
+  for (const p of prompts) {
+    res = await ai.run(VISION_MODEL, {
+      image: imageArray,
+      prompt: p,
+      max_tokens: 1800,
+      temperature: 0.05,
+    });
+    rawText = extractWorkersAiText(res);
+    const stripped = rawText.replace(/```(?:json)?/gi, '').trim();
+    const objMatch = stripped.match(/\{[\s\S]*\}/);
+    const arrMatch = !objMatch ? stripped.match(/\[[\s\S]*\]/) : null;
+    parsed = {};
+    if (objMatch) {
+      try {
+        parsed = JSON.parse(objMatch[0]) as Record<string, unknown>;
+      } catch {
+        parsed = {};
+      }
+    } else if (arrMatch) {
+      try {
+        const arr = JSON.parse(arrMatch[0]);
+        if (Array.isArray(arr)) parsed = { dishes: arr };
+      } catch {
+        parsed = {};
+      }
     }
-  } else if (arrMatch) {
-    try {
-      const arr = JSON.parse(arrMatch[0]);
-      if (Array.isArray(arr)) parsed = { dishes: arr };
-    } catch {
-      parsed = {};
-    }
+    const checkDishes = Array.isArray(parsed.dishes)
+      ? parsed.dishes
+      : Array.isArray(parsed.items)
+        ? parsed.items
+        : [];
+    if (checkDishes.length > 0) break;
   }
 
   const rawDishes = Array.isArray(parsed.dishes)
