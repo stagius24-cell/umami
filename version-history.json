@@ -1,5 +1,10 @@
 [
   {
+    "sha": "bf55027ab47083ac76d7dd6cd8c0ce8b60afca65",
+    "date": "2026-12-25",
+    "summary": "Filter untranslated CJK/Korean terms from English dish summaries"
+  },
+  {
     "sha": "59488155e14d098bc0abaa3c7a6ba1691fe8b16d",
     "date": "2026-12-25",
     "summary": "Surface Workers AI error when Gemini fallback hits budget cap"
@@ -43,10 +48,5 @@
     "sha": "2ddc79a0a7503862eb64b7f0f0e0f6f823661a4a",
     "date": "2026-12-25",
     "summary": "Use free Cloudflare Workers AI for Ask AI and optional menu scanning"
-  },
-  {
-    "sha": "58cc58d40c4583cd33b87af1fa63ec66e06b5311",
-    "date": "2026-12-25",
-    "summary": "Restore last active scanned menu after page refresh"
   }
 ]

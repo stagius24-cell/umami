@@ -95,7 +95,13 @@ export async function extractMenuWithWorkersAi(
     return { title: 'Scanned Menu', detectedLanguage: 'ja', currency: 'JPY', dishes: [], model: VISION_MODEL };
   }
 
-  const binary = atob(first.base64);
+  const rawBase64 = first.base64
+    .replace(/^data:[^;]+;base64,/i, '')
+    .replace(/\s+/g, '')
+    .replace(/-/g, '+')
+    .replace(/_/g, '/');
+  const paddedBase64 = rawBase64.padEnd(Math.ceil(rawBase64.length / 4) * 4, '=');
+  const binary = atob(paddedBase64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
