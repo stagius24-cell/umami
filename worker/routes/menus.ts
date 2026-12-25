@@ -17,6 +17,7 @@ import {
   BudgetExceededError,
   ProviderNotConfiguredError,
   extractMenuFromImages,
+  IncompleteMenuError,
 } from '../services/gemini';
 import { sha256Hex } from '../middleware/security';
 import { checkRateLimit } from '../middleware/rateLimit';
@@ -194,8 +195,11 @@ menuRoutes.post('/scan', async (c) => {
     if (err instanceof BudgetExceededError) {
       return c.json({ error: err.message, code: err.code }, 429);
     }
-    console.error(JSON.stringify({ message: 'menu scan error', err: err instanceof Error ? err.message : String(err) }));
-    return c.json({ error: 'Menu analysis failed. Check image clarity and try again.' }, 502);
+    if (err instanceof IncompleteMenuError) {
+      return c.json({ code: 'menu_incomplete', error: 'Incomplete menu response. Scan a smaller section at a time.' }, 502);
+    }
+    console.error('Menu scan failed', err instanceof Error ? err.name : 'unknown');
+    return c.json({ error: 'The menu service could not finish the scan. Please try again later.' }, 502);
   }
 
   const settings = await getUserSettings(c.env.DB, user.id, c.env);

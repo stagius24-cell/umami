@@ -1,3 +1,4 @@
+import { IncompleteMenuError, parseMenuOutput } from '@worker/services/gemini';
 import { describe, it, expect } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { reserveBudget, settleBudgetReservation, markReservationUncertain } from '@worker/services/usage';
@@ -845,4 +846,12 @@ it('protects dish photo lookups by account and web research preference', async (
   });
   expect(updated.status).toBe(200);
   expect((await SELF.fetch(url, { headers })).status).toBe(403);
+});
+
+it('rejects truncated scans without saving partial dishes and preserves Japanese names', () => {
+  const dish = { originalName: '塩そば', translatedName: 'Salt ramen', price: 750 };
+  const output = JSON.stringify({ dishes: [dish, dish] });
+  expect(() => parseMenuOutput(output.slice(0, -10))).toThrow(IncompleteMenuError);
+  expect(() => parseMenuOutput('{"dishes":[]}')).toThrow(IncompleteMenuError);
+  expect(parseMenuOutput(output).dishes[0]).toMatchObject(dish);
 });

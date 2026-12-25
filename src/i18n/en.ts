@@ -40,6 +40,7 @@ export const en = {
     removePage: 'Remove page',
     pageLimit: 'Up to 4 pages per scan. Remove a page to add another.',
     imageError: 'Try a JPEG or PNG photo.',
+    incomplete: 'The scan didn’t return a complete menu. Try scanning one section at a time.',
     scanUnavailable: 'Live scanning isn’t connected yet. Try a sample menu below.',
     analyzeCta: 'Analyze Menu',
     analyzing: 'Reading menu…',

@@ -42,6 +42,7 @@ export const vi: TranslationDict = {
     removePage: 'Xóa trang',
     pageLimit: 'Tối đa 4 trang. Xóa một trang để thêm trang khác.',
     imageError: 'Hãy thử ảnh JPEG hoặc PNG.',
+    incomplete: 'Không nhận được thực đơn đầy đủ. Hãy thử quét từng phần.',
     scanUnavailable: 'Chưa kết nối dịch vụ quét. Hãy thử thực đơn mẫu bên dưới.',
     analyzeCta: 'Phân tích thực đơn',
     analyzing: 'Đang đọc menu…',

@@ -236,6 +236,8 @@ export function ScanPage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'provider_not_configured') {
         setScanError(t.scan.scanUnavailable);
+      } else if (err instanceof ApiError && err.code === 'menu_incomplete') {
+        setScanError(t.scan.incomplete);
       } else {
         setScanError(err instanceof Error ? err.message : 'Menu scan failed.');
       }

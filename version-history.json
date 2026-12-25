@@ -1,5 +1,10 @@
 [
   {
+    "sha": "273373836c1d33e942e7624da61a89b1f0a9f532",
+    "date": "2026-12-25",
+    "summary": "Give taste profiles a full phone screen with wrapping fields and five-stop sliders"
+  },
+  {
     "sha": "a68fdf4c9784d54972c1a69ce3003b59b58d5368",
     "date": "2026-12-25",
     "summary": "Simplify taste preferences and make dish scores and controls easier to read"
@@ -43,10 +48,5 @@
     "sha": "a0ac829a0947433b64c8579d067ea3ff22da1de0",
     "date": "2026-12-25",
     "summary": "Find attributed Commons photographs for top dishes and verify licensed branch candidates during research"
-  },
-  {
-    "sha": "a51ac7289557eab18e308a888fec24c7a5b55dcc",
-    "date": "2026-12-25",
-    "summary": "Show credited example photos for matching Korean and Japanese menu dishes"
   }
 ]
