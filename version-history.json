@@ -1,5 +1,10 @@
 [
   {
+    "sha": "eac5ab1173670898fbb379265c7fba6bd4c2f313",
+    "date": "2026-12-25",
+    "summary": "Fix Korean cuisine detection and exclude plain rice/sari add-ons from Top picks"
+  },
+  {
     "sha": "d65fe7b344806946d98f66808e9b4d3765f4baf8",
     "date": "2026-12-25",
     "summary": "Extract and parse prices accurately in Workers AI menu scan"
@@ -43,10 +48,5 @@
     "sha": "59488155e14d098bc0abaa3c7a6ba1691fe8b16d",
     "date": "2026-12-25",
     "summary": "Surface Workers AI error when Gemini fallback hits budget cap"
-  },
-  {
-    "sha": "093582fd47dd1bc72ad58ce5a37280420ba7da7d",
-    "date": "2026-12-25",
-    "summary": "Remove rank number and match pill on Top picks for full-width description"
   }
 ]

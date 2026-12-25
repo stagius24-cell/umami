@@ -239,6 +239,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
+    delete: (menuId: string) =>
+      apiRequest<{ ok: boolean; deletedId: string }>(`/api/menus/${menuId}`, {
+        method: 'DELETE',
+      }),
   },
   restaurants: {
     list: () => apiRequest<{ restaurants: Restaurant[] }>('/api/restaurants'),

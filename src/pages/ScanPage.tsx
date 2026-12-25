@@ -76,6 +76,7 @@ export function ScanPage() {
     menuPhotos,
     setActiveMenuBundle,
     loadMenuById,
+    deleteMenuById,
     linkRestaurantToActiveMenu,
     runParallelResearch,
     refreshRestaurants,
@@ -132,6 +133,8 @@ export function ScanPage() {
   const [waiterDish, setWaiterDish] = useState<Dish | null>(null);
   const [editingDish, setEditingDish] = useState<Dish | null>(null);
   const [ratingDish, setRatingDish] = useState<Dish | null>(null);
+  const [pendingDeleteMenu, setPendingDeleteMenu] = useState<{ id: string; title: string } | null>(null);
+  const [deletingMenu, setDeletingMenu] = useState(false);
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [branchTab, setBranchTab] = useState<'search' | 'url' | 'photo' | 'manual'>('search');
   const [branchQuery, setBranchQuery] = useState('');
@@ -912,12 +915,24 @@ export function ScanPage() {
               </label>
             )}
             {activeMenu && (
-              <button type="button" disabled={busy} aria-expanded={showScanner}
-                onClick={() => { setScanError(null); setNewScan(!newScan); }}
-                className="inline-flex min-h-11 items-center gap-1">
-                {newScan ? <X className="size-4" /> : <Plus className="size-4" />}
-                {newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Delete scan ${activeMenu.title}`}
+                  title="Delete this scan"
+                  onClick={() => setPendingDeleteMenu({ id: activeMenu.id, title: activeMenu.title })}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+                <button type="button" disabled={busy} aria-expanded={showScanner}
+                  onClick={() => { setScanError(null); setNewScan(!newScan); }}
+                  className="inline-flex min-h-11 items-center gap-1">
+                  {newScan ? <X className="size-4" /> : <Plus className="size-4" />}
+                  {newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -973,25 +988,36 @@ export function ScanPage() {
                 </p>
                 <div className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                   {recentMenus.slice(0, 3).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setNewScan(false);
-                        setScanError(null);
-                        void loadMenuById(m.id);
-                      }}
-                      className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--sage)]"
-                    >
-                      <span className="truncate font-medium">
-                        {m.isDevFixture ? `[${t.scan.fixtureBadge}] ` : ''}
-                        {m.title}
-                      </span>
-                      <span className="shrink-0 tabular-nums text-[var(--ink-muted)]">
-                        {m.dishCount} {t.ask.dishesCount}
-                      </span>
-                    </button>
+                    <div key={m.id} className="flex items-center">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setNewScan(false);
+                          setScanError(null);
+                          void loadMenuById(m.id);
+                        }}
+                        className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--sage)]"
+                      >
+                        <span className="truncate font-medium">
+                          {m.isDevFixture ? `[${t.scan.fixtureBadge}] ` : ''}
+                          {m.title}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-[var(--ink-muted)]">
+                          {m.dishCount} {t.ask.dishesCount}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Delete scan ${m.title}`}
+                        title="Delete scan"
+                        onClick={() => setPendingDeleteMenu({ id: m.id, title: m.title })}
+                        className="grid size-11 shrink-0 place-items-center text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1807,6 +1833,49 @@ export function ScanPage() {
               style={{ color: 'var(--ink-muted)' }}
             >
               {t.modals.keepMenuOnly}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      <ModalDialog
+        open={pendingDeleteMenu !== null}
+        onClose={() => { if (!deletingMenu) setPendingDeleteMenu(null); }}
+        title="Delete menu scan?"
+        subtitle={pendingDeleteMenu?.title}
+      >
+        <div className="space-y-4 text-xs">
+          <p style={{ color: 'var(--ink-muted)' }}>
+            This permanently removes this scanned menu and its extracted dishes. Your Food Diary ratings will be kept.
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingMenu}
+              onClick={() => setPendingDeleteMenu(null)}
+              className="u-btn-secondary min-h-11 px-4 text-xs"
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={deletingMenu}
+              onClick={async () => {
+                if (!pendingDeleteMenu) return;
+                setDeletingMenu(true);
+                try {
+                  await deleteMenuById(pendingDeleteMenu.id);
+                  setPendingDeleteMenu(null);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Could not delete menu scan.');
+                } finally {
+                  setDeletingMenu(false);
+                }
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded-[10px] px-4 text-xs font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: 'var(--danger)' }}
+            >
+              {deletingMenu ? 'Deleting…' : t.common.delete}
             </button>
           </div>
         </div>

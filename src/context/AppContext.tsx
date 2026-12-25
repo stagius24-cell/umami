@@ -78,6 +78,7 @@ interface AppContextValue {
     research: ResearchBundle | null;
   }) => void;
   loadMenuById: (menuId: string) => Promise<void>;
+  deleteMenuById: (menuId: string) => Promise<void>;
   linkRestaurantToActiveMenu: (restaurant: Restaurant, runResearch?: boolean) => Promise<void>;
   runParallelResearch: (restaurant: Restaurant, dishNamesHint?: string[]) => Promise<void>;
   cancelActiveResearch: () => void;
@@ -360,6 +361,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [setActiveMenuBundle, showToast],
+  );
+
+  const deleteMenuById = useCallback(
+    async (menuId: string) => {
+      await api.menus.delete(menuId);
+      setRecentMenus((prev) => prev.filter((m) => m.id !== menuId));
+      if (activeMenu?.id === menuId) {
+        cancelActiveResearch();
+        setMenuPhotos(new Map());
+        setActiveMenu(null);
+        setActiveRestaurant(null);
+        setActiveResearch(null);
+        setRecommendation(null);
+        setResearchError(null);
+        try {
+          localStorage.removeItem('umami_active_menu_id');
+        } catch {
+          // ignore storage errors
+        }
+      }
+      await refreshMenus();
+      showToast('Deleted menu scan.');
+    },
+    [activeMenu?.id, cancelActiveResearch, refreshMenus, showToast],
   );
 
   const linkRestaurantToActiveMenu = useCallback(
@@ -794,6 +819,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         menuPhotos,
         setActiveMenuBundle,
         loadMenuById,
+        deleteMenuById,
         linkRestaurantToActiveMenu,
         runParallelResearch,
         cancelActiveResearch,

@@ -696,3 +696,37 @@ menuRoutes.get('/dishes/:dishId/photo', async (c) => {
     return c.json({ error: 'Photo search unavailable' }, 502);
   }
 });
+
+menuRoutes.delete('/:menuId', async (c) => {
+  const user = c.get('user');
+  const menuId = c.req.param('menuId');
+  const existing = await c.env.DB.prepare(
+    'SELECT id, image_refs_json FROM menu_scans WHERE id = ? AND user_id = ?',
+  )
+    .bind(menuId, user.id)
+    .first<{ id: string; image_refs_json: string | null }>();
+  if (!existing) {
+    return c.json({ error: 'Menu scan not found' }, 404);
+  }
+
+  if (existing.image_refs_json) {
+    try {
+      const refs = JSON.parse(existing.image_refs_json) as unknown;
+      if (Array.isArray(refs)) {
+        for (const key of refs) {
+          if (typeof key === 'string' && key) {
+            await c.env.MEDIA_BUCKET.delete(key).catch(() => undefined);
+          }
+        }
+      }
+    } catch {
+      // ignore malformed image_refs_json
+    }
+  }
+
+  await c.env.DB.prepare('DELETE FROM menu_scans WHERE id = ? AND user_id = ?')
+    .bind(menuId, user.id)
+    .run();
+
+  return c.json({ ok: true, deletedId: menuId });
+});
