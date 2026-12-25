@@ -1,3 +1,4 @@
+import { useDishPhotos } from '@/lib/useDishPhotos';
 import { dishPhoto } from '@/lib/dishPhotos';
 import { cropMenuPhotos } from '@/lib/menuPhotos';
 import React, { useMemo, useState } from 'react';
@@ -63,6 +64,7 @@ export function ScanPage() {
     activeMenu,
     activeRestaurant,
     activeResearch,
+    branchPhotos,
     researchLoading,
     researchError,
     diaryEntries,
@@ -470,18 +472,32 @@ export function ScanPage() {
     });
   }, [recommendation, menuQuery, selectedCategory]);
 
+  const searchPhotos = settings.enableRestaurantResearch && !activeMenu?.isDevFixture;
+  const branchMatch = (dish: Dish) =>
+    searchPhotos && activeRestaurant?.verifiedBranch && activeMenu?.restaurantId === activeRestaurant.id &&
+    activeResearch?.restaurantId === activeRestaurant.id && activeResearch.verifiedBranch
+      ? branchPhotos.get(dish.originalName) : undefined;
+  const diaryPhoto = (dish: Dish) => diaryPhotoByDish.get(dish.id) ??
+    diaryPhotoByDish.get(`name:${dish.originalName.trim().toLowerCase()}`) ??
+    diaryPhotoByDish.get(`name:${dish.translatedName.trim().toLowerCase()}`);
+  const lookupDishes = (recommendation?.topRecommendations ?? [])
+    .filter(({ dish }) => dish.menuScanId === activeMenu?.id && !diaryPhoto(dish) &&
+      !menuPhotos.has(dish.id) && !branchMatch(dish))
+    .map(({ dish }) => dish);
+  const online = useDishPhotos(lookupDishes, searchPhotos ? activeMenu?.id : undefined);
+
   const renderDishCard = (item: RankedDish, rankIndex?: number) => {
     const isExpanded = expandedIds.has(item.dish.id);
     const isBlocked = item.restrictionStatus === 'blocked';
     const isWarning = item.restrictionStatus === 'warning';
-    const menuPhoto = menuPhotos.get(item.dish.id);
-    const userPhotoMealId =
-      diaryPhotoByDish.get(item.dish.id) ??
-      diaryPhotoByDish.get(`orig:${item.dish.originalName.trim().toLowerCase()}`) ??
-      diaryPhotoByDish.get(`name:${item.dish.translatedName.trim().toLowerCase()}`) ??
-      null;
-
-    const example = userPhotoMealId || menuPhoto ? null : dishPhoto(item.dish.originalName);
+    const userPhotoMealId = diaryPhoto(item.dish);
+    const branch = branchMatch(item.dish);
+    const restaurantPhoto = branch && !online.failed.has(branch.src) ? branch : null;
+    const menuPhoto = restaurantPhoto ? undefined : menuPhotos.get(item.dish.id);
+    const web = searchPhotos ? online.get(item.dish) : null;
+    const candidate = restaurantPhoto ?? (web && !online.failed.has(web.src) ? web : dishPhoto(item.dish.originalName));
+    const example = userPhotoMealId || menuPhoto || !candidate || online.failed.has(candidate.src) ? null : candidate;
+    const label = restaurantPhoto ? t.scan.restaurantPhoto : t.scan.examplePhoto;
 
     return (
       <article
@@ -498,14 +514,17 @@ export function ScanPage() {
         {example && (
           <figure>
             <img
+              key={example.src}
               src={example.src}
-              alt={`${t.scan.examplePhoto} · ${item.dish.translatedName}`}
+              referrerPolicy="no-referrer"
+              onError={() => online.onFailure(example.src)}
+              alt={`${label} · ${item.dish.translatedName}`}
               loading="lazy"
               className="aspect-[2/1] w-full rounded-xl object-cover"
             />
             <figcaption className="flex flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              <span>{t.scan.examplePhoto}</span>
-              <a className="inline-flex min-h-11 items-center underline" href={example.source} target="_blank" rel="noreferrer">
+              <span>{label}</span>
+              <a className="inline-flex min-h-11 max-w-full items-center break-all underline" href={example.source} target="_blank" rel="noreferrer">
                 © {example.author}
               </a>
               <a className="inline-flex min-h-11 items-center underline" href={example.link} target="_blank" rel="noreferrer">

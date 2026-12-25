@@ -458,3 +458,11 @@ export interface ApiUsageSummary {
     createdAt: string;
   }>;
 }
+
+export interface DishPhoto {
+  src: string;
+  source: string;
+  author: string;
+  license: string;
+  link: string;
+}

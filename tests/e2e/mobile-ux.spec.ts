@@ -183,8 +183,9 @@ test('1. mobile shell, landmarks, dynamic titles, touch targets, IME guard & 320
         }),
       );
     });
-    await input.dispatchEvent('compositionend');
+    // Keep the IME commit and its Enter in the same task, inside the 50 ms guard.
     await input.evaluate((el) => {
+      el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
       el.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'Enter',

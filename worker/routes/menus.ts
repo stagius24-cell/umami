@@ -1,3 +1,4 @@
+import { findExample } from '../../shared/commonsPhotos';
 import { Hono } from 'hono';
 import type { WorkerEnv, AppVariables } from '../env';
 import { scanMenuRequestSchema, updateDishSchema } from '../../shared/schemas/menu';
@@ -593,4 +594,23 @@ menuRoutes.patch('/dishes/:dishId', async (c) => {
     .bind(dishId, user.id)
     .first<Record<string, unknown>>();
   return c.json({ dish: updated ? mapDishRow(updated) : null });
+});
+
+menuRoutes.get('/dishes/:dishId/photo', async (c) => {
+  const user = c.get('user');
+  const dish = await c.env.DB.prepare('SELECT original_name, translated_name FROM dishes WHERE id = ? AND user_id = ?')
+    .bind(c.req.param('dishId'), user.id).first<{ original_name: string; translated_name: string }>();
+  if (!dish) return c.json({ error: 'Dish not found' }, 404);
+  const settings = await getUserSettings(c.env.DB, user.id, c.env);
+  if (!settings.enableRestaurantResearch) return c.json({ error: 'Research disabled' }, 403);
+  if (!await checkRateLimit(c, 'dish_photo', user.id, 24, 60)) return c.json({ error: 'Too many lookups' }, 429);
+  try {
+    return c.json({ photo: await findExample(dish.original_name, dish.translated_name) });
+  } catch (err) {
+    // A transport failure in the Worker can be retried directly against Commons.
+    if (err instanceof TypeError || (err instanceof Error && err.message === 'Network connection lost.')) {
+      return c.json({ error: 'Photo connection failed', code: 'photo_transport_error' }, 502);
+    }
+    return c.json({ error: 'Photo search unavailable' }, 502);
+  }
 });

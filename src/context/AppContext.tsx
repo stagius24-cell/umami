@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type {
   ApiUsageSummary,
+  DishPhoto,
   AppSettings,
   MealRatingRecord,
   MenuScanRecord,
@@ -50,6 +51,7 @@ interface AppContextValue {
   activeMenu: MenuScanRecord | null;
   activeRestaurant: Restaurant | null;
   activeResearch: ResearchBundle | null;
+  branchPhotos: ReadonlyMap<string, DishPhoto>;
   researchLoading: boolean;
   researchError: string | null;
   rankingMode: RecommendationMode;
@@ -127,6 +129,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeMenu, setActiveMenu] = useState<MenuScanRecord | null>(null);
   const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(null);
   // Ephemeral request-memory research — never persisted to IndexedDB/D1!
+  const [branchPhotos, setBranchPhotos] = useState<ReadonlyMap<string, DishPhoto>>(new Map());
   const [activeResearch, setActiveResearch] = useState<ResearchBundle | null>(null);
   const [researchLoading, setResearchLoading] = useState(false);
   const [researchError, setResearchError] = useState<string | null>(null);
@@ -279,12 +282,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setResearchLoading(true);
 
       try {
-        const { research } = await api.restaurants.research(
+        const { research, photos } = await api.restaurants.research(
           restaurant.id,
           { targetLanguage: settings.translationLanguage, dishNamesHint },
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        setBranchPhotos(new Map(photos?.map(({ dish, photo }) => [dish, photo])));
         setActiveResearch(research);
         if (activeMenu) {
           await rerunRanking({ menu: activeMenu, research });
@@ -312,13 +316,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setMenuPhotos(bundle.photos ?? new Map());
       setActiveMenu(bundle.menu);
       setActiveRestaurant(bundle.restaurant);
+      if (bundle.research !== activeResearch) setBranchPhotos(new Map());
       setActiveResearch(bundle.research);
       setResearchError(null);
       void cacheSet(`menu:${bundle.menu.id}`, bundle.menu);
       void refreshMenus();
       void rerunRanking({ menu: bundle.menu, research: bundle.research });
     },
-    [cancelActiveResearch, refreshMenus, rerunRanking],
+    [activeResearch, cancelActiveResearch, refreshMenus, rerunRanking],
   );
 
   const loadMenuById = useCallback(
@@ -639,6 +644,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setProfiles([]);
     setSelectedProfileIds([]);
     setMenuPhotos(new Map());
+    setBranchPhotos(new Map());
     setActiveMenu(null);
     setActiveRestaurant(null);
     setActiveResearch(null);
@@ -717,6 +723,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedRestaurants,
         activeMenu,
         activeRestaurant,
+        branchPhotos,
         activeResearch,
         researchLoading,
         researchError,

@@ -828,3 +828,21 @@ describe('Umami v3 Worker + D1 integration', () => {
     expect(ranked.topRecommendations.some((d) => d.localPriceFormatted.includes('₩'))).toBe(true);
   });
 });
+
+it('protects dish photo lookups by account and web research preference', async () => {
+  const a = await registerAndGetCookie('photo-owner@example.com', 'Owner');
+  const b = await registerAndGetCookie('photo-other@example.com', 'Other');
+  const headers = { Cookie: a.cookie, 'Content-Type': 'application/json' };
+  const fixture = await SELF.fetch('https://example.com/api/menus/dev-fixture', {
+    method: 'POST', headers, body: JSON.stringify({ targetLanguage: 'en' }),
+  });
+  const data = await fixture.json() as { menu: { dishes: { id: string }[] } };
+  const url = 'https://example.com/api/menus/dishes/' + data.menu.dishes[0].id + '/photo';
+  expect((await SELF.fetch(url)).status).toBe(401);
+  expect((await SELF.fetch(url, { headers: { Cookie: b.cookie } })).status).toBe(404);
+  const updated = await SELF.fetch('https://example.com/api/settings', {
+    method: 'PUT', headers, body: JSON.stringify({ enableRestaurantResearch: false }),
+  });
+  expect(updated.status).toBe(200);
+  expect((await SELF.fetch(url, { headers })).status).toBe(403);
+});

@@ -1,3 +1,4 @@
+import { branchPhotos } from '../services/dishPhotos';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { WorkerEnv, AppVariables } from '../env';
@@ -327,7 +328,9 @@ restaurantRoutes.post('/:id/research', async (c) => {
       targetLanguage: body.targetLanguage ?? settings.translationLanguage,
       dishNamesHint: body.dishNamesHint,
     });
-    return c.json({ research, ephemeral: true });
+    const photos = await branchPhotos(c.env, user.id, restaurant, body.dishNamesHint)
+      .catch(() => null);
+    return c.json({ research, photos, ephemeral: true });
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {
       return c.json({ error: err.message, code: err.code }, 503);

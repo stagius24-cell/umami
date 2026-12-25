@@ -1,3 +1,4 @@
+import type { DishPhoto } from '@shared/types/domain';
 import type {
   ApiUsageSummary,
   AppSettings,
@@ -308,7 +309,7 @@ export const api = {
       body: { targetLanguage: 'en' | 'vi'; dishNamesHint?: string[] },
       signal?: AbortSignal,
     ) =>
-      apiRequest<{ research: ResearchBundle; ephemeral: boolean }>(
+      apiRequest<{ research: ResearchBundle; photos: Array<{ dish: string; photo: DishPhoto }> | null; ephemeral: boolean }>(
         `/api/restaurants/${restaurantId}/research`,
         { method: 'POST', body: JSON.stringify(body), signal },
       ),

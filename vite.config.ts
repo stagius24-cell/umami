@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
+  optimizeDeps: { include: ["zod"] },
   plugins: [
     react(),
     tailwindcss(),

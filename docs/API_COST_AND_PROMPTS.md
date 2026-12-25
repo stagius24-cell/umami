@@ -44,3 +44,11 @@ All untrusted input (menu text, OCR descriptions, user free text, Google Places 
 - **Natural-Language Onboarding (`gemini-3.5-flash-lite`)**: Extracts structured sliders (`0..5`), soft dislikes, strict exclusions, and allergies (never inventing unmentioned allergies).
 - **Grounded Restaurant Research (`gemini-helium` + `google_search`)**: Runs native-language queries per `COUNTRY_SEARCH_TEMPLATES` (Japan: `おすすめメニュー`, `人気メニュー`, `口コミ`, `名物`, `食べログ`; South Korea: `추천 메뉴`, `대표 메뉴`, `후기`, `메뉴 가격`; plus VN/FR/TH/IT/ES/EN). Never requires a Google Place ID — works with manual names, storefront photos, Naver Map URLs, and KakaoMap URLs. Requires exact branch match, separates official claims from independent reviews, returns `claims[]` with `sourceType` + `sentiment` + `isExactDishMatch`, extracts `url_citation` annotations, and falls back to 2-step grounding (`gemini-helium` search → `gemini-3.5-flash-lite` structuring) if combined tool + JSON is rejected.
 - **Contextual Ask AI**: Sends only compact active profile + active menu slice + ephemeral research summary + at most 3 recent meals. Never sends the entire diary.
+
+### Recommendation photos
+
+With web research enabled, top recommendations from real scans can use Wikimedia Commons. Search sends the dish name, then its translation if necessary. A Worker transport failure permits an anonymous browser retry. Images load directly from Wikimedia without a referrer. Research disabled, missing matches, and unavailable providers leave local photos usable. Fixtures use local photos only.
+
+Priority is personal Diary photo, probable branch match, printed menu crop, Commons example, then bundled example. The Commons filter requires a JPEG with camera model metadata, attribution and an accepted Creative Commons license. It rejects generation markers and ambiguous titles. Metadata cannot prove photographic authenticity or ingredients.
+
+During restaurant research, a verified restaurant name and distinct branch label can trigger a separate Commons lookup. Only filenames matching both and a supplied dish name qualify for Gemini vision review. Each of at most three checks reserves budget independently. The model checks appearance, never provenance. Places photos remain in the attributed gallery. No paid image checks run during ranking or mode switching.
