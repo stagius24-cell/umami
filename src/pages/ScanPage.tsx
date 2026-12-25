@@ -584,6 +584,40 @@ export function ScanPage() {
     </figcaption>
   );
 
+  const buildRecommendationSummary = (item: RankedDish): string => {
+    const sentences: string[] = [];
+    const desc = item.dish.translatedDescription?.trim();
+    if (desc) {
+      sentences.push(desc.endsWith('.') ? desc : `${desc}.`);
+    } else if (item.dish.cookingMethod || item.dish.flavorAttributes.length > 0) {
+      const style = [item.dish.cookingMethod, ...item.dish.flavorAttributes.slice(0, 2)]
+        .filter(Boolean)
+        .join(', ');
+      if (style) {
+        sentences.push(`Features a ${style} profile${item.dish.protein ? ` with ${item.dish.protein}` : ''}.`);
+      }
+    }
+
+    const reasonText = item.shortReason?.trim() || item.detailedReasons?.[0]?.trim();
+    if (reasonText) {
+      sentences.push(reasonText.endsWith('.') ? reasonText : `${reasonText}.`);
+    } else {
+      const highlights: string[] = [];
+      if (item.isSignature) highlights.push('house signature dish');
+      if (item.personalTasteScore >= 75) highlights.push('strong match for your taste profile');
+      if (typeof item.dishReviewScore === 'number' && item.dishReviewScore >= 75) highlights.push('well-reviewed by diners');
+      if (typeof item.dimensions.value === 'number' && item.dimensions.value >= 75) highlights.push('great value for the price');
+      if (highlights.length > 0) {
+        sentences.push(`Stands out as a ${highlights.slice(0, 2).join(' and ')}.`);
+      }
+    }
+
+    if (sentences.length === 0) {
+      sentences.push('Top-ranked option from this menu based on your preferences.');
+    }
+    return sentences.slice(0, 2).join(' ');
+  };
+
   const renderDishCard = (item: RankedDish, rankIndex?: number) => {
     const isExpanded = expandedIds.has(item.dish.id);
     const isBlocked = item.restrictionStatus === 'blocked';
@@ -735,6 +769,12 @@ export function ScanPage() {
             <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} aria-hidden="true" />
             <span>{t.scan.noDetectedConflict}</span>
           </div>
+        )}
+
+        {rankIndex !== undefined && (
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+            {buildRecommendationSummary(item)}
+          </p>
         )}
 
         <div className="flex items-center gap-1">
