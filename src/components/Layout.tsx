@@ -62,7 +62,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}
       >
         <header
-          className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b px-4 py-2.5 backdrop-blur-md"
+          className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b px-4 py-1 backdrop-blur-md"
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'color-mix(in oklab, var(--surface) 92%, transparent)',
@@ -71,10 +71,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setActiveTab('scan')}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 text-left"
+            className="flex min-h-11 min-w-0 items-center gap-2 text-left"
           >
             <span
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-serif-display text-lg font-bold"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-serif-display text-base font-bold"
               style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
               aria-hidden="true"
             >
@@ -82,9 +82,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </span>
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="font-serif-display text-lg font-semibold tracking-tight">{t.brand}</span>
-              <span className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                {t.tagline}
-              </span>
             </span>
           </button>
 
@@ -108,8 +105,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setActiveTab('taste')}
-              className="inline-flex min-h-11 max-w-[116px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
+              className="inline-flex min-h-11 max-w-[116px] items-center gap-1.5 px-1 text-xs font-semibold"
+              style={{ color: 'var(--primary)' }}
               title={t.layout.manageProfilesTitle}
             >
               <span className="truncate">{selectedLabel}</span>
@@ -118,8 +115,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={toggleTheme}
               aria-label={effectiveTheme === 'dark' ? t.layout.switchToLight : t.layout.switchToDark}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
-              style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--elevated)', color: 'var(--ink)' }}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+              style={{ color: 'var(--ink-muted)' }}
             >
               {effectiveTheme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -130,7 +127,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pb-28 pt-4 focus:outline-none">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pb-20 pt-2 focus:outline-none">
           {children}
         </main>
 
@@ -138,7 +135,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-24 left-1/2 z-40 w-[min(calc(100vw-2rem),30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
+            className="fixed bottom-16 left-1/2 z-40 w-[min(calc(100vw-2rem),30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
             style={{
               backgroundColor: 'var(--elevated)',
               borderColor: 'var(--primary)',
@@ -170,17 +167,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       type="button"
                       onClick={() => setActiveTab('scan')}
                       aria-current={isActive ? 'page' : undefined}
-                      className="-mt-4 flex flex-col items-center gap-0.5 px-2 pb-0.5"
+                      className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5"
                     >
                       <span
-                        className="flex h-14 w-14 items-center justify-center rounded-full border-2 shadow-md transition-transform active:scale-95"
+                        className="flex h-7 w-11 items-center justify-center rounded-full transition-transform active:scale-95"
                         style={{
-                          backgroundColor: isActive ? 'var(--primary)' : 'var(--elevated)',
+                          backgroundColor: isActive ? 'var(--primary)' : 'var(--sage)',
                           borderColor: isActive ? 'var(--surface)' : 'var(--primary)',
                           color: isActive ? 'var(--primary-ink)' : 'var(--primary)',
                         }}
                       >
-                        <Icon className="h-6 w-6" aria-hidden="true" />
+                        <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span
                         className="text-[11px] font-semibold"
@@ -202,7 +199,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors"
                     style={{
                       color: isActive ? 'var(--primary)' : 'var(--ink-muted)',
-                      backgroundColor: isActive ? 'var(--sage)' : 'transparent',
+                      fontWeight: isActive ? 700 : 500,
                     }}
                   >
                     <Icon className="h-5 w-5" aria-hidden="true" />

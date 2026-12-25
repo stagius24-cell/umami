@@ -359,6 +359,21 @@ test('4. Discover Place-ID-less Korean branch (Naver Map URL) + Vietnamese UI to
     await registerFreshUser(page, context, ipOctet);
 
     await clickBottomTab(page, 'Discover');
+    const filters = page.getByRole('button', { name: 'Filters' });
+    await expect(page.locator('#discover-price')).toBeHidden();
+    await maybeShot(page, 'discover-light.png');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await maybeShot(page, 'discover-dark.png');
+    await filters.click();
+    await page.getByRole('button', { name: 'Open now' }).click();
+    await page.locator('#discover-price').selectOption('PRICE_LEVEL_MODERATE');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await assertNoHorizontalOverflow(page, 'Discover filters');
+    await assertMinTouchTargets(page, 'Discover filters');
+    await maybeShot(page, 'filters.png');
+    await filters.click();
+    await expect(filters).toContainText('2');
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Add Branch' }).click();
     const addDialog = page.getByRole('dialog');
     await addDialog.locator('#discover-map-url').fill('https://map.naver.com/p/entry/place/1234567890');

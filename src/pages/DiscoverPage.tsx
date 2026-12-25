@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2,
-  Compass,
+  ArrowRight,
+  ChevronDown,
+  SlidersHorizontal,
+  LoaderCircle,
   ExternalLink,
   LocateFixed,
   MapPin,
@@ -9,7 +12,7 @@ import {
   Search,
   Sparkles,
   Star,
-  Store,
+  Bookmark,
 } from 'lucide-react';
 import type { DiscoveryMode, ExternalMapProvider, Restaurant } from '@shared/types/domain';
 import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
@@ -60,6 +63,7 @@ export function DiscoverPage() {
 
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<DiscoveryMode>('best_for_me');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [openNow, setOpenNow] = useState(false);
   const [familyFriendly, setFamilyFriendly] = useState(false);
   const [priceLevel, setPriceLevel] = useState('');
@@ -293,69 +297,71 @@ export function DiscoverPage() {
   const visibleResults =
     walkFilter === 'all' ? results : results.filter((r) => r.walkingCluster === walkFilter);
 
+  const filterCount = [openNow, familyFriendly, priceLevel, radius !== 1500].filter(Boolean).length;
   return (
-    <div className="space-y-5">
-      <header className="flex items-start justify-between gap-2">
-        <div className="space-y-1">
-          <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            {t.discover.subtitle}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="u-btn-secondary shrink-0 px-3 text-xs"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t.discover.addBranchBtn}</span>
+    <div className="space-y-3">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
+        <button type="button" onClick={() => setAddOpen(true)}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+          <Plus className="size-4" aria-hidden="true" />
+          {t.discover.addBranchBtn}
         </button>
       </header>
 
       <search>
-        <form onSubmit={handleSearchSubmit} className="u-card space-y-3 p-3.5">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <label htmlFor="discover-query" className="sr-only">
-                Search restaurants
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
-                style={{ color: 'var(--ink-muted)' }}
-                aria-hidden="true"
-              />
-              <input
-                id="discover-query"
-                type="search"
-                enterKeyHint="search"
-                className="u-input pl-9"
-                placeholder={t.discover.searchPlaceholder}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <button type="submit" disabled={searching} className="u-btn-primary shrink-0">
-              {searching ? t.common.loading : t.discover.searchBtn}
+        <form onSubmit={handleSearchSubmit}>
+          <div className="relative">
+            <label htmlFor="discover-query" className="sr-only">{t.discover.searchPlaceholder}</label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
+            <input id="discover-query" type="search" enterKeyHint="search"
+              className="u-input h-12 rounded-2xl pl-9 pr-12"
+              placeholder={t.discover.searchPlaceholder} value={query}
+              onChange={(e) => setQuery(e.target.value)} />
+            <button type="submit" disabled={searching} aria-label={searching ? t.common.loading : t.discover.searchBtn}
+              className="absolute right-0.5 top-0.5 grid size-11 place-items-center">
+              <span className="grid size-9 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-ink)]">
+                {searching ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowRight className="size-5" />}
+              </span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleUseGps}
-              disabled={locating}
-              className="u-chip min-h-11"
-              data-active={Boolean(coords)}
-            >
-              <LocateFixed className="h-4 w-4" aria-hidden="true" />
-              <span>{locating ? 'Locating…' : coords ? 'GPS Active' : t.discover.useGps}</span>
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-1 text-xs font-semibold">
+            <label className="relative flex min-h-11 min-w-11 focus-within:outline-2 items-center gap-1 text-[var(--primary)]">
+              <span aria-hidden="true" className="truncate">{t.discoveryModes[mode]}</span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+              <select aria-label={t.discover.mode} value={mode}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const nextMode = e.target.value as DiscoveryMode;
+                  setMode(nextMode);
+                  if (query.trim() || coords) void runSearch({ nextMode });
+                }}>
+                {DISCOVERY_MODES.map(m => <option value={m} key={m}>{t.discoveryModes[m]}</option>)}
+              </select>
+            </label>
+            <button type="button" onClick={handleUseGps} disabled={locating}
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5"
+              style={{ color: coords ? 'var(--primary)' : 'var(--ink-muted)' }}>
+              <LocateFixed className="size-4" aria-hidden="true" />
+              {locating ? t.discover.locating : coords ? t.discover.gpsActive : t.discover.useGps}
             </button>
+            <button type="button" aria-expanded={filtersOpen} aria-controls="discover-filters"
+              onClick={() => setFiltersOpen(v => !v)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 pl-2"
+              style={{ color: filtersOpen || filterCount ? 'var(--primary)' : 'var(--ink-muted)' }}>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              {t.discover.filters}
+              {filterCount > 0 && <span className="rounded-full bg-[var(--sage)] px-1.5">{filterCount}</span>}
+            </button>
+          </div>
 
+          <div id="discover-filters" className={filtersOpen ? 'grid grid-cols-2 gap-2 pt-3' : 'hidden'}>
             <button
               type="button"
               onClick={() => setOpenNow((v) => !v)}
-              className="u-chip min-h-11"
-              data-active={openNow}
+              className="u-chip min-h-11 px-1 text-xs"
+              aria-pressed={openNow} data-active={openNow}
             >
               {t.discover.openNow}
             </button>
@@ -363,33 +369,33 @@ export function DiscoverPage() {
             <button
               type="button"
               onClick={() => setFamilyFriendly((v) => !v)}
-              className="u-chip min-h-11"
-              data-active={familyFriendly}
+              className="u-chip min-h-11 px-1 text-xs"
+              aria-pressed={familyFriendly} data-active={familyFriendly}
             >
               {t.discover.familyFriendly}
             </button>
 
             <label className="sr-only" htmlFor="discover-price">
-              Price range
+              {t.discover.anyPrice}
             </label>
             <select
               id="discover-price"
-              className="u-input min-h-11 w-auto py-1.5 text-xs font-medium"
+              className="u-input min-w-0 px-2 text-sm"
               value={priceLevel}
               onChange={(e) => setPriceLevel(e.target.value)}
             >
               <option value="">{t.discover.anyPrice}</option>
-              <option value="PRICE_LEVEL_INEXPENSIVE">$ Budget</option>
-              <option value="PRICE_LEVEL_MODERATE">$$ Moderate</option>
-              <option value="PRICE_LEVEL_EXPENSIVE">$$$ Upscale</option>
+              <option value="PRICE_LEVEL_INEXPENSIVE"> $</option>
+              <option value="PRICE_LEVEL_MODERATE">$$</option>
+              <option value="PRICE_LEVEL_EXPENSIVE">$$$</option>
             </select>
 
             <label className="sr-only" htmlFor="discover-radius">
-              Walking radius
+              {t.discover.radius}
             </label>
             <select
               id="discover-radius"
-              className="u-input min-h-11 w-auto py-1.5 text-xs font-medium"
+              className="u-input min-w-0 px-2 text-sm"
               value={radius}
               onChange={(e) => setRadius(Number(e.target.value))}
             >
@@ -402,23 +408,6 @@ export function DiscoverPage() {
           </div>
         </form>
       </search>
-
-      <section aria-label="Discovery modes" className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {DISCOVERY_MODES.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => {
-              setMode(m);
-              if (query.trim() || coords) void runSearch({ nextMode: m });
-            }}
-            className="u-chip shrink-0"
-            data-active={mode === m}
-          >
-            {t.discoveryModes[m]}
-          </button>
-        ))}
-      </section>
 
       {error && (
         <div
@@ -539,7 +528,7 @@ export function DiscoverPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => handleSelectPlace(place, false)}
-                    className="u-btn-secondary text-xs"
+                    className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
                   >
                     {t.discover.selectBranch}
                   </button>
@@ -549,7 +538,7 @@ export function DiscoverPage() {
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="u-btn-secondary text-xs"
+                      className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{renderDirectionLabel(link.provider, link.label)}</span>
@@ -562,28 +551,24 @@ export function DiscoverPage() {
         </section>
       )}
 
-      {!hasSearched && results.length === 0 && !error && (
-        <div className="u-card flex flex-col items-center gap-2 px-4 py-8 text-center">
-          <Compass className="h-7 w-7" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <p className="max-w-xs text-sm" style={{ color: 'var(--ink-muted)' }}>
-            {t.discover.empty}
-          </p>
-        </div>
+      {hasSearched && !searching && !results.length && !error && (
+        <p role="status" className="py-2 text-sm text-[var(--ink-muted)]">{t.discover.noResults}</p>
       )}
 
-      <section aria-label={t.discover.savedBranches} className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <Store className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <h2 className="font-serif-display text-lg font-semibold">
-            {t.discover.savedBranches} ({savedRestaurants.length})
-          </h2>
-        </div>
-
+      <section aria-label={t.discover.savedBranches} className="space-y-2 pt-1">
         {savedRestaurants.length === 0 ? (
-          <p className="u-card p-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
-            {t.discover.emptySaved}
-          </p>
+          <div className="mx-auto flex max-w-xs flex-col items-center px-3 py-7 text-center">
+            <Storefront />
+            <h2 className="mt-5 text-base font-semibold">{t.discover.emptyTitle}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">{t.discover.emptySaved}</p>
+          </div>
         ) : (
+          <>
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Bookmark className="size-4 text-[var(--primary)]" aria-hidden="true" />
+            {t.discover.savedBranches}
+            <span className="text-xs text-[var(--ink-muted)]">{savedRestaurants.length}</span>
+          </h2>
           <div className="space-y-2.5">
             {savedRestaurants.map((rest) => {
               const isActive = activeRestaurant?.id === rest.id;
@@ -591,7 +576,7 @@ export function DiscoverPage() {
               return (
                 <article
                   key={rest.id}
-                  className="u-card space-y-2 p-3.5"
+                  className="space-y-1 border-b py-2"
                   style={{ borderColor: isActive ? 'var(--primary)' : 'var(--border)' }}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -623,14 +608,14 @@ export function DiscoverPage() {
                     <button
                       type="button"
                       onClick={() => void handlePickSaved(rest, false)}
-                      className="u-btn-secondary flex-1 text-xs"
+                      className="u-btn-primary flex-1 text-xs"
                     >
                       {t.discover.selectBranch}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handlePickSaved(rest, true)}
-                      className="u-btn-secondary text-xs"
+                      className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.discover.researchBtn}</span>
@@ -641,7 +626,7 @@ export function DiscoverPage() {
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="u-btn-secondary text-xs"
+                        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
                       >
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{renderDirectionLabel(link.provider, link.label)}</span>
@@ -652,6 +637,7 @@ export function DiscoverPage() {
               );
             })}
           </div>
+          </>
         )}
       </section>
 
@@ -774,5 +760,26 @@ export function DiscoverPage() {
         </div>
       </ModalDialog>
     </div>
+  );
+}
+
+function Storefront() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 180 108" className="w-40 text-[var(--primary)]" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="88" cy="55" r="51" fill="var(--sage)" stroke="none" />
+      <circle cx="130" cy="24" r="11" fill="var(--accent)" stroke="none" />
+      <path d="M14 95h152M36 100h28m57 0h15" />
+      <path fill="var(--surface)" d="M46 43h86v52H46z" />
+      <path d="M55 95V57h22v38M70 77h2M86 58h37v22H86zM83 83h43M104 58v22" />
+      <path fill="var(--surface)" d="M49 24h80l9 18H40z" />
+      {[0, 1, 2, 3, 4, 5, 6].map(i => (
+        <path key={i} fill={i % 2 ? 'var(--surface)' : 'currentColor'}
+          d={`M${49 + i * 80 / 7} 24h${80 / 7}L${54 + i * 14} 42a7 7 0 0 1-14 0Z`} />
+      ))}
+      <path d="M47 23h84M60 17h58M60 62v24m30-18 5-5m-4 10 9-9" />
+      <path fill="var(--accent-soft)" d="M29 81h14l-2 14H31zM137 85h11l-2 10h-7z" />
+      <path d="M36 81q-13-3-12-14 9 0 12 14 0-14 6-16 2 8-6 16m106 4q-5-11-1-15 5 5 1 15 3-10 11-10 0 7-11 10" />
+    </svg>
   );
 }
