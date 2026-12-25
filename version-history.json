@@ -1,5 +1,10 @@
 [
   {
+    "sha": "0761c0465967b874ac19a4bae935474fcdb7458e",
+    "date": "2026-12-25",
+    "summary": "Make API usage collapsible and remove default Gemini model badge"
+  },
+  {
     "sha": "364b14070a8b265cdcd927e88410d89021a763cb",
     "date": "2026-12-25",
     "summary": "Add interactive 1-minute Taste Quiz with progress bar for first-time users"
@@ -43,10 +48,5 @@
     "sha": "529d76bb40ca3249cdb4fe5d008115aeabe89f06",
     "date": "2026-12-25",
     "summary": "Simplify menu scan requests and retry when Gemini rejects the format"
-  },
-  {
-    "sha": "2bf2bf6078be30d91980cc0ebf8e3babbf627c9a",
-    "date": "2026-12-25",
-    "summary": "Recover incomplete scans with a compact retry and handle menu discounts"
   }
 ]

@@ -37,7 +37,6 @@ export function TastePage() {
     selectedProfileIds,
     settings,
     usage,
-    providers,
     refreshProfiles,
     refreshSettings,
     updateSettings,
@@ -559,18 +558,12 @@ export function TastePage() {
       </section>
 
       {/* API Usage & Budget Ledger */}
-      <details className="group border-t border-[var(--border)] pt-5">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-lg font-semibold">
-          <span className="flex items-center gap-2">
-            <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-            <span>{t.taste.budgetSection}</span>
-          </span>
-          <span className="text-xs font-normal tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-            ${dailyTotal.toFixed(3)} / ${(usage?.dailyBudgetUsd ?? settings.dailyBudgetUsd).toFixed(2)}
-          </span>
-        </summary>
+      <section className="space-y-3 border-t border-[var(--border)] pt-5">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+          <span>{t.taste.budgetSection}</span>
+        </h2>
 
-        <div className="space-y-3 pt-3">
         <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div className="space-y-1">
             <div className="flex justify-between font-medium tabular-nums">
@@ -615,66 +608,46 @@ export function TastePage() {
           </div>
         </div>
 
-        <form onSubmit={handleSaveCaps} className="grid grid-cols-3 items-end gap-2 pt-1">
-          <div className="space-y-1">
-            <label htmlFor="cap-daily" className="block text-[11px] font-medium">
-              Daily USD cap
-            </label>
-            <input
-              id="cap-daily"
-              type="number"
-              min={0.05}
-              step={0.05}
-              className="u-input text-xs tabular-nums"
-              value={dailyCap}
-              onChange={(e) => setDailyCap(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="cap-monthly" className="block text-[11px] font-medium">
-              Monthly USD cap
-            </label>
-            <input
-              id="cap-monthly"
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="u-input text-xs tabular-nums"
-              value={monthlyCap}
-              onChange={(e) => setMonthlyCap(e.target.value)}
-            />
-          </div>
-          <button type="submit" disabled={busy} className="u-btn-secondary min-h-11 text-xs">
-            Update Caps
-          </button>
-        </form>
-
-        {providers && (
-          <div className="flex flex-wrap gap-2 border-t pt-2.5 text-[11px]" style={{ borderColor: 'var(--border)' }}>
-            <span
-              className="rounded-full border px-2 py-0.5 font-medium"
-              style={{
-                borderColor: providers.geminiConfigured ? 'var(--primary)' : 'var(--warning)',
-                color: providers.geminiConfigured ? 'var(--primary)' : 'var(--warning)',
-                backgroundColor: providers.geminiConfigured ? 'var(--sage)' : 'var(--warning-bg)',
-              }}
-            >
-              Gemini: {providers.geminiConfigured ? 'Configured' : t.common.notConfigured}
-            </span>
-            <span
-              className="rounded-full border px-2 py-0.5 font-medium"
-              style={{
-                borderColor: providers.placesConfigured ? 'var(--primary)' : 'var(--warning)',
-                color: providers.placesConfigured ? 'var(--primary)' : 'var(--warning)',
-                backgroundColor: providers.placesConfigured ? 'var(--sage)' : 'var(--warning-bg)',
-              }}
-            >
-              Places: {providers.placesConfigured ? 'Configured' : t.common.notConfigured}
-            </span>
-          </div>
-        )}
-        </div>
-      </details>
+        <details className="group border-t pt-2" style={{ borderColor: 'var(--border)' }}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+            <span>Budget caps</span>
+            <span className="tabular-nums">${Number(dailyCap || settings.dailyBudgetUsd).toFixed(2)} / day · ${Number(monthlyCap || settings.monthlyBudgetUsd).toFixed(2)} / mo</span>
+          </summary>
+          <form onSubmit={handleSaveCaps} className="grid grid-cols-3 items-end gap-2 pt-2">
+            <div className="space-y-1">
+              <label htmlFor="cap-daily" className="block text-[11px] font-medium">
+                Daily USD cap
+              </label>
+              <input
+                id="cap-daily"
+                type="number"
+                min={0.05}
+                step={0.05}
+                className="u-input text-xs tabular-nums"
+                value={dailyCap}
+                onChange={(e) => setDailyCap(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="cap-monthly" className="block text-[11px] font-medium">
+                Monthly USD cap
+              </label>
+              <input
+                id="cap-monthly"
+                type="number"
+                min={0.5}
+                step={0.5}
+                className="u-input text-xs tabular-nums"
+                value={monthlyCap}
+                onChange={(e) => setMonthlyCap(e.target.value)}
+              />
+            </div>
+            <button type="submit" disabled={busy} className="u-btn-secondary min-h-11 text-xs">
+              Update Caps
+            </button>
+          </form>
+        </details>
+      </section>
 
       {/* Preferences & Privacy */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">
