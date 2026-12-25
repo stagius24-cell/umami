@@ -1,5 +1,10 @@
 [
   {
+    "sha": "052999e6172bd299f5ccb337e1900b204f1d5d0f",
+    "date": "2026-12-25",
+    "summary": "Remove Try a sample menu section from Scan page"
+  },
+  {
     "sha": "4c32b8eaa3c5a940c0ce0ee8cd0e3579882e3e4d",
     "date": "2026-12-25",
     "summary": "Convert Preferences & Privacy checkboxes to toggle switches"
@@ -43,10 +48,5 @@
     "sha": "49ed00e5ceead50ee841574bc115a262d242f805",
     "date": "2026-12-25",
     "summary": "Remove Gemini Neon and cap escalation at Gemini Helium"
-  },
-  {
-    "sha": "b959ff804f60d379312aa1e24281665d02bf9aac",
-    "date": "2026-12-25",
-    "summary": "Automatically match Google Maps branch photos to menu dishes"
   }
 ]
