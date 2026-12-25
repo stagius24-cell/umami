@@ -1,5 +1,10 @@
 [
   {
+    "sha": "a319d11c32346bf50be390a63ddff13d511895b9",
+    "date": "2026-12-25",
+    "summary": "Show only menu default language and English in Waiter Card"
+  },
+  {
     "sha": "b5847d7bd287f0d801043ac44cff7593d9a2f828",
     "date": "2026-12-25",
     "summary": "Replace map text links with Google, Naver, and KakaoMap icon buttons"
@@ -43,10 +48,5 @@
     "sha": "42403d3afc8acf637c7906e0ff1a96a1b78de15d",
     "date": "2026-12-25",
     "summary": "Remove Display currency and Appearance dropdowns from Preferences & Privacy"
-  },
-  {
-    "sha": "6adf4660cbf2cdc6c07995b41da2d1a09ae9de28",
-    "date": "2026-12-25",
-    "summary": "Make only API budget caps collapsible and remove provider status badges"
   }
 ]

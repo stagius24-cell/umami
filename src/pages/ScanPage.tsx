@@ -749,8 +749,29 @@ export function ScanPage() {
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] text-xs font-semibold text-[var(--primary)]">
           <button type="button" onClick={() => toggleExpand(item.dish.id)} aria-expanded={isExpanded}
-            aria-label={t.scan.whyBtn} className="inline-flex min-h-11 items-center gap-1">
-            {t.scan.scoreOverall} {item.overallScore ?? t.scan.unavailable}
+            aria-label={t.scan.whyBtn} className="inline-flex min-h-11 items-center gap-2">
+            <span>{t.scan.scoreOverall}</span>
+            {typeof item.overallScore === 'number' ? (
+              <>
+                <span className="h-2 w-16 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--muted)' }} aria-hidden="true">
+                  <span
+                    className="block h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, item.overallScore))}%`,
+                      backgroundColor:
+                        item.overallScore >= 75
+                          ? 'var(--primary)'
+                          : item.overallScore >= 45
+                            ? 'var(--accent)'
+                            : 'var(--danger)',
+                    }}
+                  />
+                </span>
+                <span className="tabular-nums">{item.overallScore}</span>
+              </>
+            ) : (
+              <span>{t.scan.unavailable}</span>
+            )}
             {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
           </button>
           {!userPhotoMealId && !activeMenu?.isDevFixture && (
