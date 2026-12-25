@@ -42,7 +42,7 @@ settingsRoutes.get('/', async (c) => {
       models: {
         lite: c.env.GEMINI_MODEL_LITE || 'gemini-3.5-flash-lite',
         default: c.env.GEMINI_MODEL_DEFAULT || 'gemini-helium',
-        pro: c.env.GEMINI_MODEL_PRO || 'gemini-4-neon',
+        pro: c.env.GEMINI_MODEL_PRO || 'gemini-helium',
       },
       globalCaps: {
         dailyUsd: Number(c.env.GLOBAL_DAILY_BUDGET_USD || '5.00'),

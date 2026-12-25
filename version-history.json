@@ -1,5 +1,10 @@
 [
   {
+    "sha": "b959ff804f60d379312aa1e24281665d02bf9aac",
+    "date": "2026-12-25",
+    "summary": "Automatically match Google Maps branch photos to menu dishes"
+  },
+  {
     "sha": "2ab28e51726f37ae54b296c433fcc86db8fa06cc",
     "date": "2026-12-25",
     "summary": "Let diners open a menu search directly in Google Maps"
@@ -43,10 +48,5 @@
     "sha": "a68fdf4c9784d54972c1a69ce3003b59b58d5368",
     "date": "2026-12-25",
     "summary": "Simplify taste preferences and make dish scores and controls easier to read"
-  },
-  {
-    "sha": "8b45794bde875df12f15567b6f25eac22d04d129",
-    "date": "2026-12-25",
-    "summary": "Show ten recent changes in settings and tap any row to open GitHub"
   }
 ]

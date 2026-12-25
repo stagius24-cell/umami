@@ -6,7 +6,6 @@ import { getUserSettings } from './db';
 const MODEL_PRICING: Record<string, { inputPerM: number; outputPerM: number }> = {
   'gemini-3.5-flash-lite': { inputPerM: 0.3, outputPerM: 2.5 },
   'gemini-helium': { inputPerM: 1.5, outputPerM: 7.5 },
-  'gemini-4-neon': { inputPerM: 3.0, outputPerM: 15.0 },
   'gemini-4-carbon': { inputPerM: 4.0, outputPerM: 20.0 },
 };
 

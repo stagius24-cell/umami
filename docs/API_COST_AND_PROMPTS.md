@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Lite | `GEMINI_MODEL_LITE` | `gemini-3.5-flash-lite` | $0.30 in / $2.50 out | Menu OCR/translation (1–4 pages), NL onboarding parse, lightweight Ask AI, fallback JSON structuring |
 | Default | `GEMINI_MODEL_DEFAULT` | `gemini-helium` | $1.50 in / $7.50 out | Menu escalation, Search-grounded research, contextual Ask AI |
-| Pro Escalation | `GEMINI_MODEL_PRO` | `gemini-4-neon` | $3.00 in / $15.00 out | Reserved for non-menu use |
+| Pro Escalation | `GEMINI_MODEL_PRO` | `gemini-helium` | $1.50 in / $7.50 out | Highest escalation ceiling (`gemini-4-neon` removed) |
 
 - **API surface**: `@google/genai` >= 3.8.0 **Interactions API (`v1`)** with `store: false` on one-shot requests and `response_format: { type: 'text', mime_type: 'application/json', schema }` (never legacy `response_mime_type`).
 - **Google Search grounding**: billed per executed search query on Gemini 3+ (5,000 free/month shared, then **$14 / 1,000 queries**).
