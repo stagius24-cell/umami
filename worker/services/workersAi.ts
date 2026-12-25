@@ -45,10 +45,14 @@ export async function askFoodConciergeWorkersAi(
     temperature: 0.3,
   });
 
+  const choices = Array.isArray(res?.choices) ? res.choices : [];
+  const firstChoice = choices[0] as { message?: { content?: unknown } } | undefined;
   const answer =
     typeof res?.response === 'string'
       ? res.response.trim()
-      : 'Sorry, I could not generate a response right now.';
+      : typeof firstChoice?.message?.content === 'string'
+        ? firstChoice.message.content.trim()
+        : 'Sorry, I could not generate a response right now.';
   return { answer, model: TEXT_MODEL };
 }
 
@@ -122,11 +126,19 @@ export async function extractMenuWithWorkersAi(
     temperature: 0.1,
   });
 
-  const rawText = typeof res?.description === 'string'
-    ? res.description
-    : typeof res?.response === 'string'
-      ? res.response
-      : '';
+function extractWorkersAiText(res: Record<string, unknown> | undefined): string {
+  if (!res) return '';
+  if (typeof res.description === 'string') return res.description;
+  if (typeof res.response === 'string') return res.response;
+  const choices = Array.isArray(res.choices) ? res.choices : [];
+  const firstChoice = choices[0] as { message?: { content?: unknown } } | undefined;
+  if (typeof firstChoice?.message?.content === 'string') {
+    return firstChoice.message.content;
+  }
+  return '';
+}
+
+  const rawText = extractWorkersAiText(res);
 
   const stripped = rawText.replace(/```(?:json)?/gi, '').trim();
   const objMatch = stripped.match(/\{[\s\S]*\}/);

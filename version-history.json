@@ -1,5 +1,10 @@
 [
   {
+    "sha": "5ae4f96b63851b786d2960fa5349b0ed35c11517",
+    "date": "2026-12-25",
+    "summary": "Include raw Workers AI preview when 0 dishes are parsed"
+  },
+  {
     "sha": "3e5bbd87b86d69732a4f5db71ab13f5d59938c7c",
     "date": "2026-12-25",
     "summary": "Simplify Workers AI menu prompt and harden JSON parsing"
@@ -43,10 +48,5 @@
     "sha": "f774ce60e58de29f8514aefb9e4c4a6ca50880c5",
     "date": "2026-12-25",
     "summary": "Simplify Reservations header with icon-only add button"
-  },
-  {
-    "sha": "ca9e8c8298387954f26bdaf90ea2aa3f93bd151e",
-    "date": "2026-12-25",
-    "summary": "Remove confirmed status note and refine Google Maps pin icon"
   }
 ]
