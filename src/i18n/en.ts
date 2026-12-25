@@ -58,6 +58,7 @@ export const en = {
     warningLabel: 'Confirm with staff',
     blockedLabel: 'Strict exclusion conflict',
     scoreOverall: 'Match',
+    examplePhoto: 'Example photo',
     menuPhoto: 'Menu photo',
     yourPhoto: 'Your photo',
     restaurantPhotosBtn: 'Photos',

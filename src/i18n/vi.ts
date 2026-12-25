@@ -60,6 +60,7 @@ export const vi: TranslationDict = {
     warningLabel: 'Cần xác nhận với quán',
     blockedLabel: 'Xung đột dị ứng / kiêng kỵ',
     scoreOverall: 'Điểm hợp',
+    examplePhoto: 'Ảnh minh họa',
     menuPhoto: 'Ảnh thực đơn',
     yourPhoto: 'Ảnh của bạn',
     restaurantPhotosBtn: 'Ảnh quán',

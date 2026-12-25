@@ -16,3 +16,12 @@ it('drops unusable bounds without losing the dish', () => {
     expect(extractedDishSchema.parse({ ...dish, imageRegion })).toMatchObject({ ...dish, imageRegion: null });
   }
 });
+
+it('matches dish names conservatively across spelling and spacing variations', async () => {
+  const { dishPhoto } = await import('../../src/lib/dishPhotos');
+  expect(dishPhoto('명동 손칼국수')?.src).toBe('/dishes/kalguksu.webp');
+  expect(dishPhoto('Kal-guksu')).toEqual(dishPhoto('칼국수'));
+  expect(dishPhoto('김치 찌개')).toEqual(dishPhoto('Kimchi-jjigae'));
+  expect(dishPhoto('Seafood Kalguksu')).toBeNull();
+  expect(dishPhoto('Kimchi Jjigae flavored chips')).toBeNull();
+});

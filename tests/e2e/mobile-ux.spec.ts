@@ -217,6 +217,12 @@ test('2. South Korea (kr_seoul) dev fixture, Naver/Kakao links & Korean Waiter C
     await expect(page.getByText('명동 손칼국수').first()).toBeVisible();
     await expect(page.getByText(/₩/).first()).toBeVisible();
 
+    const dishImage = page.locator('article img[src="/dishes/kalguksu.webp"]').first();
+    await expect(dishImage).toHaveAttribute('alt', /Example photo.*Kalguksu/);
+    await dishImage.scrollIntoViewIfNeeded();
+    await expect.poll(() => dishImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(200);
+    await maybeShot(page, 'kalguksu.png');
+
     const naverLink = page.getByRole('link', { name: 'Open in Naver Map' });
     const kakaoLink = page.getByRole('link', { name: 'Open in KakaoMap' });
     await expect(naverLink).toBeVisible();

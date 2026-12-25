@@ -1,3 +1,4 @@
+import { dishPhoto } from '@/lib/dishPhotos';
 import { cropMenuPhotos } from '@/lib/menuPhotos';
 import React, { useMemo, useState } from 'react';
 import {
@@ -480,6 +481,8 @@ export function ScanPage() {
       diaryPhotoByDish.get(`name:${item.dish.translatedName.trim().toLowerCase()}`) ??
       null;
 
+    const example = userPhotoMealId || menuPhoto ? null : dishPhoto(item.dish.originalName);
+
     return (
       <article
         key={item.dish.id}
@@ -492,6 +495,25 @@ export function ScanPage() {
               : undefined
         }
       >
+        {example && (
+          <figure>
+            <img
+              src={example.src}
+              alt={`${t.scan.examplePhoto} · ${item.dish.translatedName}`}
+              loading="lazy"
+              className="aspect-[2/1] w-full rounded-xl object-cover"
+            />
+            <figcaption className="flex flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              <span>{t.scan.examplePhoto}</span>
+              <a className="inline-flex min-h-11 items-center underline" href={example.source} target="_blank" rel="noreferrer">
+                © {example.author}
+              </a>
+              <a className="inline-flex min-h-11 items-center underline" href={example.link} target="_blank" rel="noreferrer">
+                {example.license}
+              </a>
+            </figcaption>
+          </figure>
+        )}
         <div className="flex items-start justify-between gap-3">
           {(userPhotoMealId || menuPhoto) && (
             <figure className="shrink-0 space-y-0.5 text-center">
