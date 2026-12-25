@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Ban,
   Camera,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Edit3,
@@ -764,12 +763,7 @@ export function ScanPage() {
               <strong>{t.scan.warningLabel}:</strong> {item.restrictionWarnings[0]}
             </span>
           </div>
-        ) : (
-          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
-            <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-            <span>{t.scan.noDetectedConflict}</span>
-          </div>
-        )}
+        ) : null}
 
         {rankIndex !== undefined && (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
