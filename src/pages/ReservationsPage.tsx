@@ -289,11 +289,19 @@ export function ReservationsPage() {
                         Confirmation: {res.confirmationCode}
                       </p>
                     )}
-                    {res.notes && (
-                      <p className="mt-1 text-xs italic" style={{ color: 'var(--ink-muted)' }}>
-                        {res.notes}
-                      </p>
-                    )}
+                    {res.notes && (() => {
+                      const cleanedNotes = res.notes
+                        .split(/\n/)
+                        .map((line) => line.trim())
+                        .filter((line) => line && line.toLowerCase() !== 'status: confirmed reservation')
+                        .join('\n');
+                      if (!cleanedNotes) return null;
+                      return (
+                        <p className="mt-1 whitespace-pre-line text-xs italic" style={{ color: 'var(--ink-muted)' }}>
+                          {cleanedNotes}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   <button

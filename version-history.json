@@ -1,5 +1,10 @@
 [
   {
+    "sha": "2d77446f30f9745e36f14635bacb701840fbb2a0",
+    "date": "2026-12-25",
+    "summary": "Show scanned menu dish photos in Food Diary"
+  },
+  {
     "sha": "2ddc79a0a7503862eb64b7f0f0e0f6f823661a4a",
     "date": "2026-12-25",
     "summary": "Use free Cloudflare Workers AI for Ask AI and optional menu scanning"
@@ -43,10 +48,5 @@
     "sha": "623cb625d5ec1013fcfd056ac34774ef73d4dd8c",
     "date": "2026-12-25",
     "summary": "Fix Shopping Mall filter and match sub-cuisines like Ramen to Japanese"
-  },
-  {
-    "sha": "2bc7f876502f26897262a059723176b441289396",
-    "date": "2026-12-25",
-    "summary": "Use varied, personalized recommendation summaries across top dish picks"
   }
 ]

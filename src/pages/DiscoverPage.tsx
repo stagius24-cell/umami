@@ -407,7 +407,7 @@ export function DiscoverPage() {
     setPlanBusy(true);
     try {
       const noteParts = [
-        planBooked ? 'Status: Confirmed reservation' : 'Status: Planned visit (not booked)',
+        ...(planBooked ? [] : ['Status: Planned visit (not booked)']),
         planReminder ? `Reminder: ${planReminder}` : '',
         planNotes.trim(),
       ].filter(Boolean);
