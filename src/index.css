@@ -161,17 +161,68 @@ li {
 }
 
 @layer components {
+  .u-title {
+    font-size: clamp(1.5rem, 7vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+  }
+
+  .u-display {
+    font-family: var(--font-serif);
+    font-size: clamp(1.375rem, 6.7vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    color: var(--primary);
+  }
+
+  .u-seal {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-family: var(--font-serif);
+    font-weight: 700;
+    line-height: 1;
+    background: var(--umami-terracotta-light);
+    color: var(--umami-surface-light);
+    transform: rotate(-6deg);
+  }
+
+  .u-masthead {
+    color: var(--umami-surface-light);
+    background: var(--umami-forest-light);
+  }
+
+
+  .u-navigation button[aria-current="page"] svg {
+    stroke-width: 2.5;
+  }
+
+  .u-navigation button[aria-current="page"] {
+    position: relative;
+    font-weight: 700;
+  }
+
+  .u-navigation button[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: -0.25rem;
+    width: 2rem;
+    border-top: 3px solid var(--accent);
+  }
+
   /* Semantic surface classes */
   .u-card {
     background-color: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 16px;
   }
 
   .u-card-elevated {
     background-color: var(--elevated);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 16px;
   }
 
   .u-input {
@@ -184,12 +235,12 @@ li {
     color: var(--ink);
     background-color: var(--elevated);
     border: 1px solid var(--border-strong);
-    border-radius: 10px;
+    border-radius: 12px;
   }
 
   .u-input::placeholder {
     color: var(--ink-muted);
-    opacity: 0.85;
+    opacity: 1;
   }
 
   .u-input:user-invalid {
@@ -205,7 +256,7 @@ li {
     padding: 0.625rem 1rem;
     font-weight: 600;
     font-size: 0.9375rem;
-    border-radius: 10px;
+    border-radius: 12px;
     background-color: var(--primary);
     color: var(--primary-ink);
     border: 1px solid transparent;
@@ -235,7 +286,7 @@ li {
     padding: 0.55rem 0.9rem;
     font-weight: 600;
     font-size: 0.875rem;
-    border-radius: 10px;
+    border-radius: 12px;
     background-color: var(--elevated);
     color: var(--ink);
     border: 1px solid var(--border-strong);
@@ -261,7 +312,7 @@ li {
     padding: 0.4rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
     border: 1px solid var(--border-strong);
     background-color: var(--surface);
     color: var(--ink);
@@ -281,8 +332,8 @@ li {
     width: min(calc(100vw - 1.5rem), 34rem);
     max-height: min(90dvh, 48rem);
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    border: 0;
+    border-radius: 16px;
     background-color: var(--surface);
     color: var(--ink);
     box-shadow: 0 20px 48px rgb(0 0 0 / 0.24);
@@ -357,6 +408,25 @@ li {
   }
 }
 
+::selection {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+input, textarea {
+  caret-color: var(--primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .u-navigation button[aria-current="page"]::before {
+    animation: mark-tab 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes mark-tab {
+    from { transform: scaleX(0.2); }
+    to { transform: scaleX(1); }
+  }
+}
+
 /* Keep focus outlines unlayered so they always win */
 .u-input:focus-visible,
 button:focus-visible,
@@ -368,6 +438,8 @@ input:focus-visible {
   outline: 2.5px solid var(--primary);
   outline-offset: 2px;
 }
+
+.u-masthead button:focus-visible { outline-color: currentColor; }
 
 /* Prevent iOS Safari auto-zoom on touch inputs even with text-xs */
 @media (pointer: coarse) {

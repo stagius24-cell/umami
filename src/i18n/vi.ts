@@ -243,6 +243,8 @@ export const vi: TranslationDict = {
     dismiss: 'Bỏ qua',
   },
   taste: {
+    coverageHint: 'Độ tin cậy phản ánh lượng dữ liệu đánh giá hiện có, không phải xác suất.',
+    learnHint: 'Đánh giá món trong mục Quét hoặc Nhật ký để xem xu hướng khẩu vị của bạn.',
     title: 'Khẩu vị của tôi',
     addMember: 'Thêm thành viên',
     editPreferences: 'Chỉnh sửa / Nhập khẩu vị',

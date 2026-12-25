@@ -39,6 +39,7 @@ async function registerFreshUser(
   await page.goto('/');
   await expect(page.locator('main')).toBeVisible();
   await expect(page).toHaveTitle(/Sign in/i);
+  if (ipOctet < 70) await maybeShot(page, "auth.png");
 
   await page.getByRole('button', { name: /New here\? Create an account/i }).click();
   await expect(page).toHaveTitle(/Create account/i);
@@ -157,9 +158,13 @@ test('1. mobile shell, landmarks, dynamic titles, touch targets, IME guard & 320
       await expect(page.locator('h1:visible')).toHaveCount(1);
       await assertNoHorizontalOverflow(page, `${tab.label} @390px`);
       await assertMinTouchTargets(page, `${tab.label} @390px`);
+      await maybeShot(page, `page-${tab.label}.png`);
 
       await page.setViewportSize({ width: 320, height: 568 });
       await assertNoHorizontalOverflow(page, `${tab.label} @320px`);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await maybeShot(page, `small-${tab.label}.png`);
+      await page.emulateMedia({ colorScheme: 'light' });
       if (tab.label === 'Diary') {
         await expect(page.getByRole('search')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Log Meal' })).toBeInViewport();

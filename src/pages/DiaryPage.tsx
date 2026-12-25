@@ -138,7 +138,7 @@ export function DiaryPage() {
   return (
     <div className="space-y-3">
       <header className="flex min-h-11 items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.diary.title}</h1>
+        <h1 className="u-title">{t.diary.title}</h1>
         {hasMeals && (
           <button type="button" onClick={openNew}
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
@@ -255,7 +255,7 @@ export function DiaryPage() {
       {!hasMeals && (
         <section className="mx-auto flex max-w-xs flex-col items-center px-3 pt-[clamp(1.5rem,10dvh,6rem)] text-center [@media(max-height:650px)]:pt-3">
           <DiaryIllustration />
-          <h2 className="mt-6 font-serif-display text-[22px] font-semibold tracking-tight">{t.diary.emptyTitle}</h2>
+          <h2 className="mt-6 u-display">{t.diary.emptyTitle}</h2>
           <p className="mt-2 max-w-64 text-sm leading-relaxed text-[var(--ink-muted)]">{t.diary.empty}</p>
           <button type="button" onClick={openNew} className="u-btn-primary mt-6 min-w-44 rounded-full">
             <Plus className="size-4" aria-hidden="true" />{t.diary.addMeal}
@@ -338,10 +338,10 @@ export function DiaryPage() {
                 <div className="flex items-start gap-3">
                   {entry.photoR2Key && (
                     <img src={`/api/diary/photo/${entry.id}`} alt={entry.dishName}
-                      className="size-16 shrink-0 rounded-xl object-cover" loading="lazy" />
+                      className="size-20 shrink-0 rounded-xl object-cover" loading="lazy" />
                   )}
                   <div className="min-w-0 flex-1 space-y-1">
-                    <h2 className="text-base font-semibold leading-snug">{entry.dishName}</h2>
+                    <h2 className="font-serif-display text-xl font-bold leading-snug">{entry.dishName}</h2>
                     {entry.nativeDishName && entry.nativeDishName !== entry.dishName && (
                       <p className="text-sm text-[var(--ink-muted)]">{entry.nativeDishName}</p>
                     )}
@@ -349,7 +349,7 @@ export function DiaryPage() {
                       {[entry.restaurantName, entry.city, entry.countryCode].filter(Boolean).join(' · ')}
                     </p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2 py-1 text-sm font-semibold text-[var(--accent)]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--sage)] px-2 py-1 text-base font-bold text-[var(--primary)]">
                     <Star className="size-3.5" fill="currentColor" aria-hidden="true" />
                     {entry.rating}<span className="sr-only"> / 5</span>
                   </span>

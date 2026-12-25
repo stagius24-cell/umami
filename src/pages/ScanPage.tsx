@@ -515,7 +515,7 @@ export function ScanPage() {
         }
       >
         {example && (
-          <figure>
+          <figure className="-mx-4 -mt-4">
             <img
               key={example.src}
               src={example.src}
@@ -523,9 +523,9 @@ export function ScanPage() {
               onError={() => online.onFailure(example.src)}
               alt={`${label} · ${item.dish.translatedName}`}
               loading="lazy"
-              className="aspect-[2/1] w-full rounded-xl object-cover"
+              className="aspect-[2/1] w-full rounded-t-2xl object-cover"
             />
-            <figcaption className="flex flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            <figcaption className="flex flex-wrap items-center gap-x-2 px-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
               <span>{label}</span>
               <a className="inline-flex min-h-11 max-w-full items-center break-all underline" href={example.source} target="_blank" rel="noreferrer">
                 © {example.author}
@@ -555,7 +555,7 @@ export function ScanPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               {rankIndex !== undefined && !isBlocked && (
                 <span
-                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums"
+                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums"
                   style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
                 >
                   {rankIndex + 1}
@@ -583,7 +583,7 @@ export function ScanPage() {
                 </span>
               )}
             </div>
-            <h3 className="mt-1 font-serif-display text-lg font-semibold leading-snug">
+            <h3 className="mt-1 font-serif-display text-xl font-bold leading-snug">
               {item.dish.translatedName}
             </h3>
             <p className="text-sm" style={{ color: 'var(--ink-muted)' }}>
@@ -631,14 +631,14 @@ export function ScanPage() {
 
         {/* Distinct v3 Score Strip */}
         <div
-          className="grid grid-cols-4 gap-1.5 rounded-lg border px-2 py-2 text-center tabular-nums"
+          className="grid grid-cols-4 items-end gap-1.5 border-y py-2 text-center tabular-nums"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
         >
           <div>
             <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
               {t.scan.scoreOverall}
             </div>
-            <div className="text-sm font-bold">{item.overallScore ?? t.scan.unavailable}</div>
+            <div className="text-lg font-bold leading-5 text-[var(--primary)]">{item.overallScore ?? t.scan.unavailable}</div>
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
@@ -757,7 +757,7 @@ export function ScanPage() {
     <div className="space-y-4">
       <section aria-labelledby="scan-heading" className="space-y-3">
         <header className="flex min-h-11 items-center justify-between gap-2">
-          <h1 id="scan-heading" className="text-2xl font-semibold tracking-tight">{t.scan.title}</h1>
+          <h1 id="scan-heading" className="u-title">{t.scan.title}</h1>
           <div className="flex items-center gap-3 text-xs font-semibold text-[var(--primary)]">
             {recentMenus.length > 0 && !pages.length && (
               <label className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg focus-within:outline-2">
@@ -796,7 +796,7 @@ export function ScanPage() {
             {!pages.length && (
               <div className="flex flex-col items-center pt-[clamp(1rem,7dvh,5rem)] pb-3 text-center [@media(max-height:650px)]:pt-1">
                 <MenuIllustration />
-                <h2 className="mt-5 font-serif-display text-[22px] font-semibold tracking-tight">{t.scan.intro}</h2>
+                <h2 className="mt-5 u-display">{t.scan.intro}</h2>
                 <p className="mt-1 text-sm text-[var(--ink-muted)]">{t.scan.hint}</p>
               </div>
             )}

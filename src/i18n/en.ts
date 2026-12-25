@@ -241,6 +241,8 @@ export const en = {
     dismiss: 'Dismiss',
   },
   taste: {
+    coverageHint: 'Confidence reflects how much rating evidence is available. It isn’t a probability.',
+    learnHint: 'Rate dishes in Scan or Food Diary to see your taste patterns here.',
     title: 'My Taste',
     addMember: 'Add Member',
     editPreferences: 'Edit / Onboard',

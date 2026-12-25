@@ -29,3 +29,19 @@
 5. **Documentation & Verification**:
    - Keep only the lean 5-file `docs/` tree (`ARCHITECTURE.md`, `SCORING_AND_LEARNING.md`, `API_COST_AND_PROMPTS.md`, `TESTING.md`, `PROGRESS.md`).
    - Run `pnpm typecheck`, `pnpm test`, and commit coherent changes after each major phase.
+
+## Visual direction for every Umami screen
+
+Use the Bolder playbook from [Impeccable](https://github.com/pbakaus/impeccable) for UI refinements across sign-in, the five tabs, and dialogs. The project shortcut is `$bolder` (equivalent to `$impeccable bolder`). The upstream skill and its version are recorded in `skills-lock.json`. To restore the project installation on a fresh checkout, run:
+
+```sh
+npx skills add https://github.com/pbakaus/impeccable --skill impeccable --agent codex
+```
+
+Read `.agents/skills/impeccable/SKILL.md` and `reference/bolder.md` under that skill. If the launcher is unavailable, use the Umami design guidance below.
+
+- Design for someone holding a phone at a restaurant. Give each view one clear priority, such as taking a photo, choosing a dish, asking a question, or logging a meal. Keep secondary controls within reach and reveal details on demand.
+- Use the existing forest masthead, terracotta 旨 seal, warm paper surfaces and sage selection states. Keep the active navigation marker visible with motion disabled. Reserve warning and danger treatments for genuine risks or destructive actions.
+- Use `.u-title` for page names and `.u-display` for a single editorial focus such as a profile name or illustrated invitation. Use the existing sans face for controls, tabular figures for scores and prices, and the serif face for dish names. Avoid competing large headings.
+- Keep lists easy to scan with spacing and rules. Prefer one grouped surface over nested cards. Preserve the full source credit, dietary warnings and visible sample labels. Never imply that an example photo came from a restaurant.
+- Check both English and Vietnamese with long dish names and profile labels. Inspect light and dark layouts at 320 × 568 and 390 × 844, including an empty page, populated results, keyboard focus and a dialog. Keep 44 px targets and the contrast requirements above. Use `E2E_SCREENSHOT_DIR=/tmp/umami-review pnpm test:e2e` for local visual review.

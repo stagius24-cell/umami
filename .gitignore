@@ -30,3 +30,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Project-local third-party skill restored with the command in AGENTS.md
+/.agents/skills/impeccable/

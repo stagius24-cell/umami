@@ -258,13 +258,13 @@ export function TastePage() {
   return (
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.taste.title}</h1>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="u-title">{t.taste.title}</h1>
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
             {user?.email}
           </p>
         </div>
-        <button type="button" onClick={() => setAddMemberOpen(true)} className="u-btn-secondary text-xs">
+        <button type="button" onClick={() => setAddMemberOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--primary)]">
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           <span>{t.taste.addMember}</span>
         </button>
@@ -294,10 +294,10 @@ export function TastePage() {
       {focusedProfile && (
         <>
           {/* Summary stats */}
-          <section className="u-card-elevated space-y-3 p-4">
+          <section className="space-y-4 rounded-2xl bg-[var(--sage)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-serif-display text-lg font-semibold">{focusedProfile.name}</h2>
+                <h2 className="u-display [overflow-wrap:anywhere]">{focusedProfile.name}</h2>
                 <p className="text-xs capitalize" style={{ color: 'var(--ink-muted)' }}>
                   {focusedProfile.role} profile
                 </p>
@@ -321,23 +321,23 @@ export function TastePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg border p-2" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
-                <div className="text-lg font-bold tabular-nums">{focusedProfile.totalMealsRated}</div>
+            <div className="grid grid-cols-3 gap-1 text-center">
+              <div className="min-w-0">
+                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{focusedProfile.totalMealsRated}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.mealsRated}
                 </div>
               </div>
-              <div className="rounded-lg border p-2" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
-                <div className="text-lg font-bold tabular-nums">
+              <div className="min-w-0">
+                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">
                   {Math.round(focusedProfile.tasteConfidence * 100)}%
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.tasteConfidence}
                 </div>
               </div>
-              <div className="rounded-lg border p-2" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
-                <div className="text-lg font-bold tabular-nums">{focusedProfile.learned.length}</div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{focusedProfile.learned.length}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.learnedCount}
                 </div>
@@ -355,14 +355,14 @@ export function TastePage() {
                 />
               </div>
               <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                Heuristic evidence coverage indicator (not a statistical probability).
+                {t.taste.coverageHint}
               </p>
             </div>
           </section>
 
           {/* Explicit Preferences */}
-          <section className="u-card space-y-2.5 p-4 text-xs">
-            <h2 className="font-serif-display text-base font-semibold">{t.taste.explicitSection}</h2>
+          <section className="space-y-3 text-sm">
+            <h2 className="text-lg font-bold tracking-tight">{t.taste.explicitSection}</h2>
             <p style={{ color: 'var(--ink-muted)' }}>
               Explicit rules always override learned signals. Strict allergies override all scores.
             </p>
@@ -425,9 +425,9 @@ export function TastePage() {
           </section>
 
           {/* Learned Taste Signals (v3.0) */}
-          <section className="u-card space-y-3 p-4">
+          <section className="space-y-3 border-t border-[var(--border)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif-display text-base font-semibold">{t.taste.learnedSection}</h2>
+              <h2 className="text-lg font-bold tracking-tight">{t.taste.learnedSection}</h2>
               <div className="flex gap-1.5">
                 <button
                   type="button"
@@ -452,8 +452,7 @@ export function TastePage() {
 
             {focusedProfile.learned.length === 0 ? (
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                No meal-learned signals yet. Rate dishes from Scan or Food Diary — bounded formula{' '}
-                <code className="text-[11px]">clamp(Σw·s / (2 + Σw), −1, 1)</code> runs deterministically with zero AI calls.
+                {t.taste.learnHint}
               </p>
             ) : (
               <div className="space-y-2">
@@ -514,9 +513,9 @@ export function TastePage() {
       )}
 
       {/* Scoring Weights */}
-      <section className="u-card space-y-3 p-4">
+      <section className="space-y-3 border-t border-[var(--border)] pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-serif-display text-base font-semibold">
+          <h2 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
             <Sliders className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
             <span>{t.taste.weightsSection}</span>
           </h2>
@@ -568,8 +567,8 @@ export function TastePage() {
       </section>
 
       {/* API Usage & Budget Ledger */}
-      <section className="u-card space-y-3 p-4">
-        <h2 className="flex items-center gap-1.5 font-serif-display text-base font-semibold">
+      <section className="space-y-3 border-t border-[var(--border)] pt-5">
+        <h2 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
           <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
           <span>{t.taste.budgetSection}</span>
         </h2>
@@ -682,8 +681,8 @@ export function TastePage() {
       </section>
 
       {/* Preferences & Privacy */}
-      <section className="u-card space-y-3 p-4 text-xs">
-        <h2 className="font-serif-display text-base font-semibold">{t.taste.settingsSection}</h2>
+      <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">
+        <h2 className="text-lg font-bold tracking-tight">{t.taste.settingsSection}</h2>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">

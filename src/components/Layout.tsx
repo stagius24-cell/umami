@@ -63,11 +63,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}
       >
         <header
-          className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b px-4 py-1 backdrop-blur-md"
-          style={{
-            borderColor: 'var(--border)',
-            backgroundColor: 'color-mix(in oklab, var(--surface) 92%, transparent)',
-          }}
+          className="u-masthead sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 px-4 py-1"
         >
           <button
             type="button"
@@ -75,18 +71,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             className="flex min-h-11 min-w-0 items-center gap-2 text-left"
           >
             <span
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-serif-display text-base font-bold"
-              style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
+              className="u-seal size-8 rounded-lg text-lg"
               aria-hidden="true"
             >
               旨
             </span>
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="font-serif-display text-lg font-semibold tracking-tight">{t.brand}</span>
+            <span className="flex min-w-0 flex-col overflow-hidden leading-tight">
+              <span className="font-serif-display truncate text-xl font-bold tracking-tight">{t.brand}</span>
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             {(!isOnline || pendingSyncCount > 0) && (
               <button
                 type="button"
@@ -106,8 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setActiveTab('taste')}
-              className="inline-flex min-h-11 max-w-[116px] items-center gap-1.5 px-1 text-xs font-semibold"
-              style={{ color: 'var(--primary)' }}
+              className="inline-flex min-h-11 min-w-11 max-w-[116px] items-center gap-1.5 px-1 text-xs font-semibold"
               title={t.layout.manageProfilesTitle}
             >
               <span className="truncate">{selectedLabel}</span>
@@ -116,8 +110,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={toggleTheme}
               aria-label={effectiveTheme === 'dark' ? t.layout.switchToLight : t.layout.switchToDark}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full"
-              style={{ color: 'var(--ink-muted)' }}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full"
             >
               {effectiveTheme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -149,7 +142,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <nav
           aria-label={t.layout.primaryNav}
-          className={`${isChat ? 'shrink-0' : 'fixed bottom-0 left-1/2 -translate-x-1/2'} z-30 w-full max-w-xl border-t pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md`}
+          className={`${isChat ? 'shrink-0' : 'fixed bottom-0 left-1/2 -translate-x-1/2'} u-navigation z-30 w-full max-w-xl border-t pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md`}
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'color-mix(in oklab, var(--surface) 95%, transparent)',
@@ -171,7 +164,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5"
                     >
                       <span
-                        className="flex h-7 w-11 items-center justify-center rounded-full transition-transform active:scale-95"
+                        className="flex h-7 w-12 items-center justify-center rounded-full transition-transform active:scale-95"
                         style={{
                           backgroundColor: isActive ? 'var(--primary)' : 'var(--sage)',
                           borderColor: isActive ? 'var(--surface)' : 'var(--primary)',
@@ -181,7 +174,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span
-                        className="text-[11px] font-semibold"
+                        className="text-xs font-semibold"
                         style={{ color: isActive ? 'var(--primary)' : 'var(--ink-muted)' }}
                       >
                         {item.label}
@@ -197,7 +190,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => setActiveTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors"
+                    className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium transition-colors"
                     style={{
                       color: isActive ? 'var(--primary)' : 'var(--ink-muted)',
                       fontWeight: isActive ? 700 : 500,

@@ -74,7 +74,7 @@ export function ModalDialog({
     >
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
         <div className="min-w-0">
-          <h2 id={titleId} className="font-serif-display text-lg font-semibold leading-snug">
+          <h2 id={titleId} className="text-xl font-bold leading-snug tracking-tight">
             {title}
           </h2>
           {subtitle && (
@@ -87,8 +87,8 @@ export function ModalDialog({
           type="button"
           onClick={() => ref.current?.close()}
           aria-label="Close dialog"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors"
-          style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--elevated)', color: 'var(--ink)' }}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors"
+          style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>

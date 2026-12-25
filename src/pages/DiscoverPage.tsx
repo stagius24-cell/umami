@@ -301,7 +301,7 @@ export function DiscoverPage() {
   return (
     <div className="space-y-3">
       <header className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.discover.title}</h1>
+        <h1 className="u-title">{t.discover.title}</h1>
         <button type="button" onClick={() => setAddOpen(true)}
           className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
           <Plus className="size-4" aria-hidden="true" />
@@ -559,12 +559,12 @@ export function DiscoverPage() {
         {savedRestaurants.length === 0 ? (
           <div className="mx-auto flex max-w-xs flex-col items-center px-3 py-7 text-center">
             <Storefront />
-            <h2 className="mt-5 text-base font-semibold">{t.discover.emptyTitle}</h2>
+            <h2 className="u-display mt-5">{t.discover.emptyTitle}</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">{t.discover.emptySaved}</p>
           </div>
         ) : (
           <>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <h2 className="flex items-center gap-2 text-base font-bold">
             <Bookmark className="size-4 text-[var(--primary)]" aria-hidden="true" />
             {t.discover.savedBranches}
             <span className="text-xs text-[var(--ink-muted)]">{savedRestaurants.length}</span>
@@ -581,7 +581,7 @@ export function DiscoverPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                      <h3 className="flex items-center gap-1.5 text-base font-bold">
                         <span className="truncate">{rest.name}</span>
                         {rest.verifiedBranch && (
                           <CheckCircle2
@@ -765,7 +765,7 @@ export function DiscoverPage() {
 
 function Storefront() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 180 108" className="w-40 text-[var(--primary)]" fill="none"
+    <svg aria-hidden="true" viewBox="0 0 180 108" className="w-44 text-[var(--primary)]" fill="none"
       stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="88" cy="55" r="51" fill="var(--sage)" stroke="none" />
       <circle cx="130" cy="24" r="11" fill="var(--accent)" stroke="none" />

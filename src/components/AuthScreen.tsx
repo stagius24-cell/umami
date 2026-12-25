@@ -40,22 +40,16 @@ export function AuthScreen() {
       style={{ backgroundColor: 'var(--canvas)', color: 'var(--ink)' }}
     >
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <div
-            className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl font-serif-display text-3xl font-bold"
-            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
-            aria-hidden="true"
-          >
-            旨
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="u-seal size-12 rounded-xl text-2xl" aria-hidden="true">旨</span>
+            <h1 className="font-serif-display text-4xl font-bold text-[var(--primary)]">{t.brand}</h1>
           </div>
-          <h1 className="font-serif-display text-3xl font-semibold">{t.brand}</h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            {t.auth.subtitle}
-          </p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--ink-muted)]">{t.auth.subtitle}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="u-card-elevated space-y-4 p-5" aria-labelledby="auth-heading">
-          <h2 id="auth-heading" className="font-serif-display text-xl font-semibold">
+        <form onSubmit={handleSubmit} className="space-y-4 border-t border-[var(--border)] pt-5" aria-labelledby="auth-heading">
+          <h2 id="auth-heading" className="u-title">
             {mode === 'login' ? t.auth.signIn : t.auth.createAccount}
           </h2>
 
@@ -144,7 +138,7 @@ export function AuthScreen() {
               setMode(mode === 'login' ? 'register' : 'login');
               setError(null);
             }}
-            className="u-btn-secondary w-full"
+            className="min-h-11 w-full text-sm font-semibold text-[var(--primary)]"
           >
             {mode === 'login' ? t.auth.switchToRegister : t.auth.switchToLogin}
           </button>
