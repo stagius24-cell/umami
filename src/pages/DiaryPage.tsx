@@ -18,6 +18,7 @@ import type { FeedbackTagCode, MealRatingRecord } from '@shared/types/domain';
 import { formatCurrency } from '@shared/data/currency';
 import { useApp } from '@/context/AppContext';
 import { MealRatingModal } from '@/components/MealRatingModal';
+import { useDishPhotos } from '@/lib/useDishPhotos';
 
 const NEGATIVE_TAGS = new Set<FeedbackTagCode>([
   'too_salty',
@@ -57,6 +58,22 @@ export function DiaryPage() {
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [busyConflictId, setBusyConflictId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+
+  const dishPhotoTargets = useMemo(
+    () =>
+      diaryEntries
+        .filter((entry) => !entry.photoR2Key && Boolean(entry.dishId))
+        .map((entry) => ({
+          id: entry.dishId as string,
+          originalName: entry.nativeDishName ?? entry.dishName,
+          translatedName: entry.dishName,
+        })),
+    [diaryEntries],
+  );
+  const dishPhotos = useDishPhotos(
+    dishPhotoTargets,
+    dishPhotoTargets.length > 0 ? 'diary' : undefined,
+  );
 
   const filtered = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -435,6 +452,16 @@ export function DiaryPage() {
                   const locationText = [entry.restaurantName, entry.city, entry.countryCode, entry.profileName]
                     .filter(Boolean)
                     .join(' · ');
+                  const dishPhoto =
+                    !entry.photoR2Key && entry.dishId
+                      ? dishPhotos.get({
+                          id: entry.dishId,
+                          originalName: entry.nativeDishName ?? entry.dishName,
+                          translatedName: entry.dishName,
+                        })
+                      : undefined;
+                  const dishPhotoSrc =
+                    dishPhoto && !dishPhotos.failed.has(dishPhoto.src) ? dishPhoto.src : null;
                   return (
                     <article
                       key={entry.id}
@@ -447,6 +474,14 @@ export function DiaryPage() {
                             alt={entry.dishName}
                             className="size-12 shrink-0 rounded-xl object-cover"
                             loading="lazy"
+                          />
+                        ) : dishPhotoSrc ? (
+                          <img
+                            src={dishPhotoSrc}
+                            alt={entry.dishName}
+                            className="size-12 shrink-0 rounded-xl object-cover"
+                            loading="lazy"
+                            onError={() => dishPhotos.onFailure(dishPhotoSrc)}
                           />
                         ) : (
                           <div

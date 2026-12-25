@@ -1,5 +1,10 @@
 [
   {
+    "sha": "2ddc79a0a7503862eb64b7f0f0e0f6f823661a4a",
+    "date": "2026-12-25",
+    "summary": "Use free Cloudflare Workers AI for Ask AI and optional menu scanning"
+  },
+  {
     "sha": "58cc58d40c4583cd33b87af1fa63ec66e06b5311",
     "date": "2026-12-25",
     "summary": "Restore last active scanned menu after page refresh"
@@ -43,10 +48,5 @@
     "sha": "2bc7f876502f26897262a059723176b441289396",
     "date": "2026-12-25",
     "summary": "Use varied, personalized recommendation summaries across top dish picks"
-  },
-  {
-    "sha": "5671bf24b6bcef56393b9193cb89aa6672fd7dee",
-    "date": "2026-12-25",
-    "summary": "Downrank non-matching cuisines in Discover instead of hardcoding exclusions"
   }
 ]
