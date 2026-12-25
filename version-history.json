@@ -1,5 +1,10 @@
 [
   {
+    "sha": "c723821f3441c315f69ec7ea620c361a3ed6a6a7",
+    "date": "2026-12-25",
+    "summary": "Align dish Japanese name and tags with translated English title"
+  },
+  {
     "sha": "b1abcbfc0a6d7121d8a0b7af1b8280d4bf03a992",
     "date": "2026-12-25",
     "summary": "Move My Taste to header pill, protrude round Scan button, remove orange nav bar"
@@ -43,10 +48,5 @@
     "sha": "a394ceb007ea7ed8bac0b52e16bbf21f5fdc383e",
     "date": "2026-12-25",
     "summary": "Exclude non-dining venues and American food from Discover results"
-  },
-  {
-    "sha": "dbb0ce6cfa6805ec526808d0286d19a589eeec82",
-    "date": "2026-12-25",
-    "summary": "Disable in-app pinch and double-tap zoom"
   }
 ]

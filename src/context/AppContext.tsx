@@ -319,6 +319,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (bundle.research !== activeResearch) setBranchPhotos(new Map());
       setActiveResearch(bundle.research);
       setResearchError(null);
+      try {
+        localStorage.setItem('umami_active_menu_id', bundle.menu.id);
+      } catch {
+        // ignore storage errors
+      }
       void cacheSet(`menu:${bundle.menu.id}`, bundle.menu);
       void refreshMenus();
       void rerunRanking({ menu: bundle.menu, research: bundle.research });
@@ -649,6 +654,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     cancelActiveResearch();
     await api.auth.logout().catch(() => undefined);
+    try {
+      localStorage.removeItem('umami_active_menu_id');
+    } catch {
+      // ignore storage errors
+    }
     setUser(null);
     setProfiles([]);
     setSelectedProfileIds([]);
@@ -662,6 +672,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setRecentMenus([]);
     setSavedRestaurants([]);
   }, [cancelActiveResearch]);
+
+  const restoredMenuRef = useRef(false);
+  useEffect(() => {
+    if (!user) {
+      restoredMenuRef.current = false;
+      return;
+    }
+    if (restoredMenuRef.current || activeMenu) return;
+    restoredMenuRef.current = true;
+    try {
+      const savedId = localStorage.getItem('umami_active_menu_id');
+      if (savedId) {
+        void loadMenuById(savedId);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeMenu, loadMenuById, user]);
 
   useEffect(() => {
     applyTheme(readStoredTheme());
