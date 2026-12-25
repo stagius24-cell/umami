@@ -700,11 +700,14 @@ export function ScanPage() {
                 {item.dish.translatedName}
               </h3>
             </div>
-            <p className="text-xs [overflow-wrap:anywhere]" style={{ color: 'var(--ink-muted)' }}>
+            <p
+              className={`text-xs [overflow-wrap:anywhere] ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}
+              style={{ color: 'var(--ink-muted)' }}
+            >
               {item.dish.originalName}
             </p>
             {(item.isSignature || item.isLocalSpecialty || item.dish.userCorrected) && (
-              <div className="flex flex-wrap gap-1 pt-0.5">
+              <div className={`flex flex-wrap gap-1 pt-0.5 ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}>
                 {item.isSignature && (
                   <span
                     className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
@@ -765,7 +768,10 @@ export function ScanPage() {
 
         {/* Concise flavor/ingredient tags + compact Match score pill */}
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs" style={{ color: 'var(--ink-muted)' }}>
+          <p
+            className={`min-w-0 truncate text-xs ${rankIndex !== undefined && !isBlocked ? 'pl-[30px]' : ''}`}
+            style={{ color: 'var(--ink-muted)' }}
+          >
             {compactTags.length > 0 ? compactTags.join(' · ') : (item.dish.menuCategory ? translateMenuCategory(item.dish.menuCategory) : '')}
           </p>
           <button
