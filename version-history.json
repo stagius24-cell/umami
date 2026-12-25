@@ -1,5 +1,10 @@
 [
   {
+    "sha": "65f812f6456e2a0fd55cd2484a6fe7ee5839bff9",
+    "date": "2026-12-25",
+    "summary": "Parse OpenAI-style choices[0].message.content from Workers AI"
+  },
+  {
     "sha": "5ae4f96b63851b786d2960fa5349b0ed35c11517",
     "date": "2026-12-25",
     "summary": "Include raw Workers AI preview when 0 dishes are parsed"
@@ -43,10 +48,5 @@
     "sha": "3cc02f69b7f230d4734bbb413b06ba38998b0a90",
     "date": "2026-12-25",
     "summary": "Refine Top picks card layout and move Identify into edit modal"
-  },
-  {
-    "sha": "f774ce60e58de29f8514aefb9e4c4a6ca50880c5",
-    "date": "2026-12-25",
-    "summary": "Simplify Reservations header with icon-only add button"
   }
 ]

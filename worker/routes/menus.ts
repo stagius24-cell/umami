@@ -194,6 +194,8 @@ menuRoutes.post('/scan', async (c) => {
               detectedLanguage: freeRes.detectedLanguage,
               detectedRestaurantName: freeRes.title,
               detectedCurrency: freeRes.currency,
+              overallConfidence: 0.7,
+              notes: null,
               dishes: freeRes.dishes.map((d) => ({
                 originalName: d.originalName,
                 translatedName: d.translatedName,
