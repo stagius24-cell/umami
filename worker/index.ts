@@ -10,6 +10,7 @@ import { recommendationRoutes } from './routes/recommendations';
 import { askRoutes } from './routes/ask';
 import { diaryRoutes } from './routes/diary';
 import { settingsRoutes } from './routes/settings';
+import { reservationRoutes } from './routes/reservations';
 
 const app = new Hono<{ Bindings: WorkerEnv; Variables: AppVariables }>();
 
@@ -61,6 +62,8 @@ app.use('/api/diary/*', requireAuth);
 app.use('/api/diary', requireAuth);
 app.use('/api/settings/*', requireAuth);
 app.use('/api/settings', requireAuth);
+app.use('/api/reservations/*', requireAuth);
+app.use('/api/reservations', requireAuth);
 
 app.route('/api/profiles', profileRoutes);
 app.route('/api/menus', menuRoutes);
@@ -69,6 +72,7 @@ app.route('/api/recommendations', recommendationRoutes);
 app.route('/api/ask', askRoutes);
 app.route('/api/diary', diaryRoutes);
 app.route('/api/settings', settingsRoutes);
+app.route('/api/reservations', reservationRoutes);
 
 app.all('/api/*', (c) => c.json({ error: 'API endpoint not found' }, 404));
 

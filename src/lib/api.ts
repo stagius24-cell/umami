@@ -13,6 +13,8 @@ import type {
   RecommendationMode,
   RecommendationResponse,
   ResearchBundle,
+  Reservation,
+  ReservationStatus,
   Restaurant,
   ScoringWeights,
   UserAccount,
@@ -418,6 +420,48 @@ export const api = {
       apiRequest<{ settings: AppSettings; usage: ApiUsageSummary }>('/api/settings', {
         method: 'PUT',
         body: JSON.stringify(patch),
+      }),
+  },
+  reservations: {
+    list: () => apiRequest<{ reservations: Reservation[] }>('/api/reservations'),
+    create: (body: {
+      restaurantId?: string | null;
+      restaurantName: string;
+      nativeName?: string | null;
+      address?: string | null;
+      city?: string | null;
+      countryCode: string;
+      reservationAt: string;
+      partySize: number;
+      confirmationCode?: string | null;
+      notes?: string | null;
+    }) =>
+      apiRequest<{ reservation: Reservation; restaurant: Restaurant | null }>('/api/reservations', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: (
+      id: string,
+      patch: Partial<{
+        restaurantName: string;
+        nativeName: string | null;
+        address: string | null;
+        city: string | null;
+        countryCode: string;
+        reservationAt: string;
+        partySize: number;
+        confirmationCode: string | null;
+        notes: string | null;
+        status: ReservationStatus;
+      }>,
+    ) =>
+      apiRequest<{ reservation: Reservation }>(`/api/reservations/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    remove: (id: string) =>
+      apiRequest<{ ok: boolean }>(`/api/reservations/${id}`, {
+        method: 'DELETE',
       }),
   },
 };

@@ -8,6 +8,7 @@ export const vi: TranslationDict = {
     ask: 'Hỏi AI',
     scan: 'Quét',
     diary: 'Nhật ký',
+    reservations: 'Đặt chỗ',
     taste: 'Khẩu vị',
   },
   auth: {

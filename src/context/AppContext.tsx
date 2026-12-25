@@ -24,7 +24,7 @@ import {
   type SyncConflict,
 } from '@/lib/offlineDb';
 
-export type NavTab = 'discover' | 'ask' | 'scan' | 'diary' | 'taste';
+export type NavTab = 'discover' | 'ask' | 'scan' | 'reservations' | 'diary' | 'taste';
 
 interface AppContextValue {
   authLoading: boolean;

@@ -4,6 +4,7 @@ import { Layout } from '@/components/Layout';
 import { DiscoverPage } from '@/pages/DiscoverPage';
 import { AskAiPage } from '@/pages/AskAiPage';
 import { ScanPage } from '@/pages/ScanPage';
+import { ReservationsPage } from '@/pages/ReservationsPage';
 import { DiaryPage } from '@/pages/DiaryPage';
 import { TastePage } from '@/pages/TastePage';
 
@@ -39,6 +40,7 @@ function AppContent() {
       {activeTab === 'discover' && <DiscoverPage />}
       {activeTab === 'ask' && <AskAiPage />}
       {activeTab === 'scan' && <ScanPage />}
+      {activeTab === 'reservations' && <ReservationsPage />}
       {activeTab === 'diary' && <DiaryPage />}
       {activeTab === 'taste' && <TastePage />}
     </Layout>

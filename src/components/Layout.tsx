@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  CalendarCheck,
   Compass,
   MessageCircle,
   Moon,
@@ -71,6 +72,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { id: 'discover', label: t.nav.discover, icon: Compass },
     { id: 'ask', label: t.nav.ask, icon: MessageCircle },
     { id: 'scan', label: t.nav.scan, icon: ScanLine },
+    { id: 'reservations', label: t.nav.reservations, icon: CalendarCheck },
     { id: 'diary', label: t.nav.diary, icon: BookOpen },
     { id: 'taste', label: t.nav.taste, icon: UserRound },
   ];
@@ -177,7 +179,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             backgroundColor: 'color-mix(in oklab, var(--surface) 95%, transparent)',
           }}
         >
-          <ul className="grid grid-cols-5 items-end px-1 pt-1 pb-1">
+          <ul className="grid grid-cols-6 items-end px-1 pt-1 pb-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;

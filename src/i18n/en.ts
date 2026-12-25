@@ -6,6 +6,7 @@ export const en = {
     ask: 'Ask AI',
     scan: 'Scan',
     diary: 'Diary',
+    reservations: 'Book',
     taste: 'My Taste',
   },
   auth: {

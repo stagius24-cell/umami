@@ -424,6 +424,26 @@ export interface MealRatingRecord {
   updatedAt: string;
 }
 
+export type ReservationStatus = 'upcoming' | 'completed' | 'cancelled';
+
+export interface Reservation {
+  id: string;
+  userId: string;
+  restaurantId: string | null;
+  restaurantName: string;
+  nativeName: string | null;
+  address: string | null;
+  city: string | null;
+  countryCode: string;
+  reservationAt: string;
+  partySize: number;
+  confirmationCode: string | null;
+  notes: string | null;
+  status: ReservationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ApiUsageSummary {
   dailySettledUsd: number;
   dailyReservedUsd: number;
