@@ -32,6 +32,7 @@ import {
   type CompressionProfile,
 } from '@/lib/imageCompression';
 import { translateMenuCategory } from '@/lib/menuCategories';
+import { buildBatchRecommendationSummaries } from '@/lib/recommendationSummaries';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from '@/components/ModalDialog';
 import { WaiterCardModal } from '@/components/WaiterCardModal';
@@ -583,39 +584,15 @@ export function ScanPage() {
     </figcaption>
   );
 
-  const buildRecommendationSummary = (item: RankedDish): string => {
-    const sentences: string[] = [];
-    const desc = item.dish.translatedDescription?.trim();
-    if (desc) {
-      sentences.push(desc.endsWith('.') ? desc : `${desc}.`);
-    } else if (item.dish.cookingMethod || item.dish.flavorAttributes.length > 0) {
-      const style = [item.dish.cookingMethod, ...item.dish.flavorAttributes.slice(0, 2)]
-        .filter(Boolean)
-        .join(', ');
-      if (style) {
-        sentences.push(`Features a ${style} profile${item.dish.protein ? ` with ${item.dish.protein}` : ''}.`);
-      }
-    }
-
-    const reasonText = item.shortReason?.trim() || item.detailedReasons?.[0]?.trim();
-    if (reasonText) {
-      sentences.push(reasonText.endsWith('.') ? reasonText : `${reasonText}.`);
-    } else {
-      const highlights: string[] = [];
-      if (item.isSignature) highlights.push('house signature dish');
-      if (item.personalTasteScore >= 75) highlights.push('strong match for your taste profile');
-      if (typeof item.dishReviewScore === 'number' && item.dishReviewScore >= 75) highlights.push('well-reviewed by diners');
-      if (typeof item.dimensions.value === 'number' && item.dimensions.value >= 75) highlights.push('great value for the price');
-      if (highlights.length > 0) {
-        sentences.push(`Stands out as a ${highlights.slice(0, 2).join(' and ')}.`);
-      }
-    }
-
-    if (sentences.length === 0) {
-      sentences.push('Top-ranked option from this menu based on your preferences.');
-    }
-    return sentences.slice(0, 2).join(' ');
-  };
+  const topSummaries = useMemo(
+    () =>
+      buildBatchRecommendationSummaries(
+        recommendation?.topRecommendations ?? [],
+        selectedProfiles,
+        diaryEntries,
+      ),
+    [diaryEntries, recommendation?.topRecommendations, selectedProfiles],
+  );
 
   const renderDishCard = (item: RankedDish, rankIndex?: number) => {
     const isExpanded = expandedIds.has(item.dish.id);
@@ -765,9 +742,9 @@ export function ScanPage() {
           </div>
         ) : null}
 
-        {rankIndex !== undefined && (
+        {rankIndex !== undefined && topSummaries.get(item.dish.id) && (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            {buildRecommendationSummary(item)}
+            {topSummaries.get(item.dish.id)}
           </p>
         )}
 

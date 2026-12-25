@@ -1,5 +1,10 @@
 [
   {
+    "sha": "5671bf24b6bcef56393b9193cb89aa6672fd7dee",
+    "date": "2026-12-25",
+    "summary": "Downrank non-matching cuisines in Discover instead of hardcoding exclusions"
+  },
+  {
     "sha": "a394ceb007ea7ed8bac0b52e16bbf21f5fdc383e",
     "date": "2026-12-25",
     "summary": "Exclude non-dining venues and American food from Discover results"
@@ -43,10 +48,5 @@
     "sha": "f8ed5ce0c23c0b5042a4ad63d6dc25f7ae2e18a9",
     "date": "2026-12-25",
     "summary": "Add 1-2 sentence summary explaining each Top Recommendation"
-  },
-  {
-    "sha": "b21c177ad417b7238412dbcdb083c54f673c9038",
-    "date": "2026-12-25",
-    "summary": "Always translate menuCategory to English during Gemini menu scan"
   }
 ]
