@@ -1,20 +1,35 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   ScanLine,
   SlidersHorizontal,
   Download,
   Edit3,
+  MapPin,
   Plus,
   RefreshCw,
   Search,
   Star,
   Trash2,
+  UtensilsCrossed,
 } from 'lucide-react';
-import type { MealRatingRecord } from '@shared/types/domain';
+import type { FeedbackTagCode, MealRatingRecord } from '@shared/types/domain';
 import { formatCurrency } from '@shared/data/currency';
 import { useApp } from '@/context/AppContext';
 import { MealRatingModal } from '@/components/MealRatingModal';
+
+const NEGATIVE_TAGS = new Set<FeedbackTagCode>([
+  'too_salty',
+  'too_sweet',
+  'too_spicy',
+  'too_fatty',
+  'too_oily',
+  'too_fishy',
+  'too_bland',
+  'too_chewy',
+  'too_expensive',
+]);
 
 export function DiaryPage() {
   const {
@@ -66,6 +81,32 @@ export function DiaryPage() {
       return true;
     });
   }, [againOnly, diaryEntries, favoritesOnly, filterText, profileFilter]);
+
+  const groupedByDate = useMemo(() => {
+    const groups: Array<{ dateKey: string; label: string; entries: MealRatingRecord[] }> = [];
+    const indexByKey = new Map<string, number>();
+    for (const entry of filtered) {
+      const d = new Date(entry.eatenAt);
+      const dateKey = Number.isNaN(d.getTime())
+        ? entry.eatenAt.slice(0, 10)
+        : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = Number.isNaN(d.getTime())
+        ? dateKey
+        : d.toLocaleDateString(settings.uiLanguage, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          });
+      const existingIdx = indexByKey.get(dateKey);
+      if (existingIdx !== undefined) {
+        groups[existingIdx].entries.push(entry);
+      } else {
+        indexByKey.set(dateKey, groups.length);
+        groups.push({ dateKey, label, entries: [entry] });
+      }
+    }
+    return groups;
+  }, [filtered, settings.uiLanguage]);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -268,44 +309,103 @@ export function DiaryPage() {
       )}
 
       {hasMeals && (
-        <search>
-          <div className="relative">
-            <label htmlFor="diary-search" className="sr-only">{t.diary.filterPlaceholder}</label>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
-            <input id="diary-search" type="search" className="u-input h-12 rounded-2xl pl-9"
-              placeholder={t.diary.filterPlaceholder} value={filterText} onChange={e => setFilterText(e.target.value)} />
-          </div>
-          <div className="flex items-center gap-4 border-b border-[var(--border)] py-1 text-xs font-semibold text-[var(--ink-muted)]">
-            <button type="button" aria-controls="diary-filters" aria-expanded={panel === 'filters'}
+        <search className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor="diary-search" className="sr-only">
+                Search meals or places
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                id="diary-search"
+                type="search"
+                className="u-input h-12 rounded-2xl border border-[var(--border)] bg-[var(--surface)] pl-10 text-sm"
+                placeholder="Search meals or places"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              aria-label={t.discover.filters}
+              aria-controls="diary-filters"
+              aria-expanded={panel === 'filters'}
               onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
-              className="inline-flex min-h-11 items-center gap-2 text-[var(--primary)]">
-              <SlidersHorizontal className="size-4" aria-hidden="true" />{t.discover.filters}
-              {filterCount > 0 && <span className="rounded-full bg-[var(--sage)] px-1.5">{filterCount}</span>}
+              className="relative grid size-12 shrink-0 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition-colors hover:bg-[var(--sage)]"
+              style={{
+                color: panel === 'filters' || filterCount > 0 ? 'var(--primary)' : 'var(--ink-muted)',
+              }}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              {filterCount > 0 && (
+                <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-[var(--primary)] text-[10px] font-bold text-[var(--primary-ink)] tabular-nums">
+                  {filterCount}
+                </span>
+              )}
             </button>
-            <span role="status" className="tabular-nums">{filtered.length} / {diaryEntries.length}</span>
-            <button type="button" aria-controls="diary-export" aria-expanded={panel === 'export'}
+          </div>
+
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-1.5 text-xs">
+            <span role="status" className="font-semibold tabular-nums">
+              {filtered.length} {filtered.length === 1 ? 'meal' : 'meals'}
+            </span>
+            <button
+              type="button"
+              aria-controls="diary-export"
+              aria-expanded={panel === 'export'}
               onClick={() => setPanel(panel === 'export' ? null : 'export')}
-              className="ml-auto inline-flex min-h-11 items-center gap-2">
-              <Download className="size-4" aria-hidden="true" />{t.diary.export}
+              className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-[var(--ink-muted)] hover:text-[var(--primary)]"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              <span>{t.diary.export}</span>
             </button>
           </div>
-          <div id="diary-export" className={panel === 'export' ? 'mt-2 flex gap-2' : 'hidden'}>
-            <a href={exportUrl('json')} download="umami-food-diary.json" className="u-btn-secondary flex-1 text-xs">{t.diary.exportJson}</a>
-            <a href={exportUrl('csv')} download="umami-food-diary.csv" className="u-btn-secondary flex-1 text-xs">{t.diary.exportCsv}</a>
+
+          <div id="diary-export" className={panel === 'export' ? 'flex gap-2' : 'hidden'}>
+            <a href={exportUrl('json')} download="umami-food-diary.json" className="u-btn-secondary flex-1 text-xs">
+              {t.diary.exportJson}
+            </a>
+            <a href={exportUrl('csv')} download="umami-food-diary.csv" className="u-btn-secondary flex-1 text-xs">
+              {t.diary.exportCsv}
+            </a>
           </div>
-          <div id="diary-filters" className={panel === 'filters' ? 'mt-3 grid grid-cols-2 gap-2' : 'hidden'}>
-            <label htmlFor="diary-profile" className="sr-only">{t.diary.allProfiles}</label>
-            <select id="diary-profile" className="u-input col-span-2 min-w-0"
-              value={profileFilter} onChange={e => setProfileFilter(e.target.value)}>
+
+          <div id="diary-filters" className={panel === 'filters' ? 'grid grid-cols-2 gap-2' : 'hidden'}>
+            <label htmlFor="diary-profile" className="sr-only">
+              {t.diary.allProfiles}
+            </label>
+            <select
+              id="diary-profile"
+              className="u-input col-span-2 min-w-0"
+              value={profileFilter}
+              onChange={(e) => setProfileFilter(e.target.value)}
+            >
               <option value="all">{t.diary.allProfiles}</option>
-              {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
             </select>
-            <button type="button" onClick={() => setFavoritesOnly(v => !v)}
-              className="u-chip px-1 text-xs" aria-pressed={favoritesOnly} data-active={favoritesOnly}>
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly((v) => !v)}
+              className="u-chip px-1 text-xs"
+              aria-pressed={favoritesOnly}
+              data-active={favoritesOnly}
+            >
               {t.diary.favorites}
             </button>
-            <button type="button" onClick={() => setAgainOnly(v => !v)}
-              className="u-chip px-1 text-xs" aria-pressed={againOnly} data-active={againOnly}>
+            <button
+              type="button"
+              onClick={() => setAgainOnly((v) => !v)}
+              className="u-chip px-1 text-xs"
+              aria-pressed={againOnly}
+              data-active={againOnly}
+            >
               {t.diary.wouldOrderAgain}
             </button>
           </div>
@@ -321,68 +421,136 @@ export function DiaryPage() {
         </div>
       )}
 
-      {filtered.length > 0 && (
-        <div className="divide-y divide-[var(--border)]">
-          {filtered.map((entry) => {
-            const eatenDate = new Date(entry.eatenAt).toLocaleDateString(settings.uiLanguage, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            });
-            return (
-              <article key={entry.id} className="space-y-2 py-3 [overflow-wrap:anywhere]">
-                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink-muted)]">
-                  <time dateTime={entry.eatenAt}>{eatenDate}</time>
-                  {entry.profileName && <span className="truncate">{entry.profileName}</span>}
-                </div>
-                <div className="flex items-start gap-3">
-                  {entry.photoR2Key && (
-                    <img src={`/api/diary/photo/${entry.id}`} alt={entry.dishName}
-                      className="size-20 shrink-0 rounded-xl object-cover" loading="lazy" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h2 className="font-serif-display text-xl font-bold leading-snug">{entry.dishName}</h2>
-                    {entry.nativeDishName && entry.nativeDishName !== entry.dishName && (
-                      <p className="text-sm text-[var(--ink-muted)]">{entry.nativeDishName}</p>
-                    )}
-                    <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                      {[entry.restaurantName, entry.city, entry.countryCode].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--sage)] px-2 py-1 text-base font-bold text-[var(--primary)]">
-                    <Star className="size-3.5" fill="currentColor" aria-hidden="true" />
-                    {entry.rating}<span className="sr-only"> / 5</span>
-                  </span>
-                </div>
-                {(entry.tags.length > 0 || entry.wouldOrderAgain || entry.serviceOnlyIssue) && (
-                  <div className="flex flex-wrap gap-2 text-xs text-[var(--primary)]">
-                    {entry.tags.map(code => (
-                      <span key={code} className="rounded-md bg-[var(--sage)] px-2 py-1">{t.tags[code] ?? code}</span>
-                    ))}
-                    {entry.wouldOrderAgain && !entry.tags.includes('would_order_again') && (
-                      <span className="rounded-md bg-[var(--sage)] px-2 py-1">{t.tags.would_order_again}</span>
-                    )}
-                    {entry.serviceOnlyIssue && (
-                      <span className="rounded-md bg-[var(--warning-bg)] px-2 py-1 text-[var(--warning)]">{t.diary.serviceOnly}</span>
-                    )}
-                  </div>
-                )}
-                {entry.notes && <p className="text-sm leading-relaxed whitespace-pre-wrap">{entry.notes}</p>}
-                <footer className="flex items-center gap-2 text-xs font-semibold">
-                  {entry.price !== null && <span className="tabular-nums">{formatCurrency(entry.price, entry.currency)}</span>}
-                  <button type="button" onClick={() => openEdit(entry)}
-                    className="ml-auto inline-flex min-h-11 items-center gap-2 px-2 text-[var(--primary)]">
-                    <Edit3 className="size-3.5" aria-hidden="true" />{t.diary.edit}
-                  </button>
-                  <button type="button" disabled={busyDeleteId === entry.id} onClick={() => void handleDelete(entry)}
-                    aria-label={`${t.common.delete} · ${entry.dishName}`}
-                    className="grid size-11 shrink-0 place-items-center text-[var(--ink-muted)] hover:text-[var(--danger)]">
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </button>
-                </footer>
-              </article>
-            );
-          })}
+      {groupedByDate.length > 0 && (
+        <div className="space-y-4">
+          {groupedByDate.map((group) => (
+            <section key={group.dateKey} aria-label={group.label} className="space-y-2.5">
+              <h2 className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                <Calendar className="size-3.5" aria-hidden="true" />
+                <time dateTime={group.dateKey}>{group.label}</time>
+              </h2>
+
+              <div className="space-y-2.5">
+                {group.entries.map((entry) => {
+                  const locationText = [entry.restaurantName, entry.city, entry.countryCode, entry.profileName]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <article
+                      key={entry.id}
+                      className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 [overflow-wrap:anywhere]"
+                    >
+                      <div className="flex items-start gap-3">
+                        {entry.photoR2Key ? (
+                          <img
+                            src={`/api/diary/photo/${entry.id}`}
+                            alt={entry.dishName}
+                            className="size-12 shrink-0 rounded-xl object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div
+                            className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--primary)]"
+                            aria-hidden="true"
+                          >
+                            <UtensilsCrossed className="size-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <h3 className="font-serif-display text-lg font-bold leading-snug">{entry.dishName}</h3>
+                          {entry.nativeDishName && entry.nativeDishName !== entry.dishName && (
+                            <p className="text-xs text-[var(--ink-muted)]">{entry.nativeDishName}</p>
+                          )}
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--sage)] px-2 py-1 text-sm font-bold tabular-nums text-[var(--primary)]">
+                          <Star className="size-3.5" fill="currentColor" aria-hidden="true" />
+                          {entry.rating}
+                          <span className="sr-only"> / 5</span>
+                        </span>
+                      </div>
+
+                      {(locationText || entry.price !== null) && (
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="flex min-w-0 items-center gap-1 text-[var(--ink-muted)]">
+                            {locationText && (
+                              <>
+                                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{locationText}</span>
+                              </>
+                            )}
+                          </span>
+                          {entry.price !== null && (
+                            <span className="shrink-0 font-bold tabular-nums">
+                              {formatCurrency(entry.price, entry.currency)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {(entry.tags.length > 0 || entry.wouldOrderAgain || entry.serviceOnlyIssue) && (
+                        <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+                          {entry.tags.map((code) => {
+                            const isNeg = NEGATIVE_TAGS.has(code);
+                            return (
+                              <span
+                                key={code}
+                                className="rounded-md px-2 py-1"
+                                style={{
+                                  backgroundColor: isNeg ? 'var(--warning-bg)' : 'var(--sage)',
+                                  color: isNeg ? 'var(--warning)' : 'var(--primary)',
+                                }}
+                              >
+                                {t.tags[code] ?? code}
+                              </span>
+                            );
+                          })}
+                          {entry.wouldOrderAgain && !entry.tags.includes('would_order_again') && (
+                            <span className="rounded-md bg-[var(--sage)] px-2 py-1 text-[var(--primary)]">
+                              {t.tags.would_order_again}
+                            </span>
+                          )}
+                          {entry.serviceOnlyIssue && (
+                            <span
+                              className="rounded-md px-2 py-1"
+                              style={{ backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+                            >
+                              {t.diary.serviceOnly}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {entry.notes && (
+                        <p className="text-xs leading-relaxed text-[var(--ink-muted)] whitespace-pre-wrap">
+                          {entry.notes}
+                        </p>
+                      )}
+
+                      <footer className="flex items-center justify-end gap-1 border-t border-[var(--border)] pt-2 text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(entry)}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-[var(--primary)] hover:bg-[var(--sage)]"
+                        >
+                          <Edit3 className="size-3.5" aria-hidden="true" />
+                          <span>{t.diary.edit}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyDeleteId === entry.id}
+                          onClick={() => void handleDelete(entry)}
+                          aria-label={`${t.common.delete} · ${entry.dishName}`}
+                          className="grid size-10 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </button>
+                      </footer>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
