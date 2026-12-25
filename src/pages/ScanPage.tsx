@@ -108,11 +108,19 @@ export function ScanPage() {
 
   const [photoDish, setPhotoDish] = useState<Dish | null>(null);
   const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [autoMatched, setAutoMatched] = useState<Record<string, { photoName: string; confidence: number }>>({});
+  const [dismissedAuto, setDismissedAuto] = useState<Record<string, boolean>>({});
+  const [matchingPhotos, setMatchingPhotos] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
   const [menuHint, setMenuHint] = useState<{ id: string; name: string } | null>(null);
   const photoRequest = useRef(0);
   const photoScope = activeMenu?.id + ':' + activeRestaurant?.googlePlaceId;
   useEffect(() => {
     setChosen({});
+    setAutoMatched({});
+    setDismissedAuto({});
+    setMatchingPhotos(false);
+    setMatchError(null);
     setPhotoDish(null);
     setPlacePhotos([]);
     setPhotosError(null);
@@ -189,6 +197,62 @@ export function ScanPage() {
       if (request === photoRequest.current) setPhotosError(err instanceof Error ? err.message : 'Could not load restaurant photos.');
     } finally {
       if (request === photoRequest.current) setPhotosLoading(false);
+    }
+  };
+
+  const handleAutoMatchPhotos = async () => {
+    if (!activeRestaurant?.googlePlaceId || !activeMenu || !settings.enableRestaurantResearch || matchingPhotos) return;
+    const seen = new Set<string>();
+    const candidateDishes: Dish[] = [];
+    for (const item of recommendation?.topRecommendations ?? []) {
+      if (!seen.has(item.dish.id)) {
+        seen.add(item.dish.id);
+        candidateDishes.push(item.dish);
+      }
+    }
+    for (const item of recommendation?.rankedDishes ?? []) {
+      if (candidateDishes.length >= 10) break;
+      if (item.restrictionStatus === 'blocked' || seen.has(item.dish.id)) continue;
+      seen.add(item.dish.id);
+      candidateDishes.push(item.dish);
+    }
+    if (candidateDishes.length === 0) return;
+
+    const request = ++photoRequest.current;
+    setMatchingPhotos(true);
+    setMatchError(null);
+    try {
+      const res = await api.restaurants.matchPhotos(activeRestaurant.id, {
+        dishes: candidateDishes.slice(0, 10).map((d) => ({
+          id: d.id,
+          originalName: d.originalName,
+          translatedName: d.translatedName,
+          menuCategory: d.menuCategory,
+          protein: d.protein,
+          cookingMethod: d.cookingMethod,
+        })),
+        photoNames: placePhotos.length > 0 ? placePhotos.slice(0, 6).map((p) => p.name) : undefined,
+      });
+      if (request !== photoRequest.current) return;
+      if (res.photos.length > 0) setPlacePhotos(res.photos);
+      const nextMatches: Record<string, { photoName: string; confidence: number }> = {};
+      const nextDismissed: Record<string, boolean> = { ...dismissedAuto };
+      for (const m of res.matches) {
+        nextMatches[m.dishId] = { photoName: m.photoName, confidence: m.confidence };
+        delete nextDismissed[m.dishId];
+      }
+      setAutoMatched(nextMatches);
+      setDismissedAuto(nextDismissed);
+      showToast(
+        res.matches.length > 0
+          ? `${t.scan.matchedPhotosToast} ${res.matches.length}`
+          : t.scan.noMatchedPhotosToast,
+      );
+    } catch (err) {
+      if (request !== photoRequest.current) return;
+      setMatchError(err instanceof Error ? err.message : 'Could not match branch photos to dishes.');
+    } finally {
+      if (request === photoRequest.current) setMatchingPhotos(false);
     }
   };
 
@@ -517,15 +581,16 @@ export function ScanPage() {
     diaryPhotoByDish.get(`name:${dish.translatedName.trim().toLowerCase()}`);
   const lookupDishes = (recommendation?.topRecommendations ?? [])
     .filter(({ dish }) => dish.menuScanId === activeMenu?.id && !diaryPhoto(dish) &&
-      !menuPhotos.has(dish.id) && !branchMatch(dish))
+      !menuPhotos.has(dish.id) && !branchMatch(dish) &&
+      !(autoMatched[dish.id] && !dismissedAuto[dish.id]))
     .map(({ dish }) => dish);
   const online = useDishPhotos(lookupDishes, searchPhotos ? activeMenu?.id : undefined);
 
   const canPick = activeRestaurant?.verifiedBranch && activeRestaurant.googlePlaceId &&
     activeMenu?.restaurantId === activeRestaurant.id && !activeMenu.isDevFixture;
-  const credit = (photo: typeof placePhotos[number]) => (
+  const credit = (photo: typeof placePhotos[number], labelText = 'Google Maps') => (
     <figcaption className="text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">
-      Google Maps
+      {labelText}
       {photo.authorAttributions.map((author, index) => (
         <span key={index}> · {author.uri
           ? <a className="underline" href={author.uri} target="_blank" rel="noreferrer">{author.displayName}</a>
@@ -539,7 +604,11 @@ export function ScanPage() {
     const isBlocked = item.restrictionStatus === 'blocked';
     const isWarning = item.restrictionStatus === 'warning';
     const userPhotoMealId = diaryPhoto(item.dish);
-    const selected = canPick && placePhotos.find(photo => photo.name === chosen[item.dish.id]);
+    const manualSelected = canPick && placePhotos.find(photo => photo.name === chosen[item.dish.id]);
+    const autoEntry = canPick && !dismissedAuto[item.dish.id] ? autoMatched[item.dish.id] : undefined;
+    const autoSelected = autoEntry && placePhotos.find(photo => photo.name === autoEntry.photoName);
+    const selected = manualSelected || autoSelected || null;
+    const isAutoSelected = !manualSelected && Boolean(autoSelected);
     const branch = branchMatch(item.dish);
     const restaurantPhoto = branch && !online.failed.has(branch.src) ? branch : null;
     const menuPhoto = selected || restaurantPhoto ? undefined : menuPhotos.get(item.dish.id);
@@ -562,8 +631,8 @@ export function ScanPage() {
       >
         {selected && !userPhotoMealId && (
           <figure className="flex items-center gap-3">
-            <img src={selected.proxyUrl} alt={item.dish.translatedName} className="size-20 rounded-lg object-cover" />
-            {credit(selected)}
+            <img src={selected.proxyUrl} alt={item.dish.translatedName} className="size-20 shrink-0 rounded-lg object-cover" />
+            {credit(selected, isAutoSelected ? t.scan.autoMatchedPhoto : 'Google Maps')}
           </figure>
         )}
         {example && (
@@ -1024,6 +1093,17 @@ export function ScanPage() {
                     <span>{photosLoading ? t.scan.loadingPhotos : t.scan.restaurantPhotosBtn}</span>
                   </button>
                 )}
+                {canPick && settings.enableRestaurantResearch && (
+                  <button
+                    type="button"
+                    onClick={() => void handleAutoMatchPhotos()}
+                    disabled={matchingPhotos}
+                    className="u-btn-secondary text-xs"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{matchingPhotos ? t.scan.matchingPhotos : t.scan.matchDishPhotos}</span>
+                  </button>
+                )}
                 {buildDirectionLinks(activeRestaurant).map((link) => (
                   <a
                     key={link.provider}
@@ -1043,6 +1123,16 @@ export function ScanPage() {
                   </a>
                 ))}
               </div>
+            )}
+
+            {matchError && (
+              <p
+                role="alert"
+                className="rounded-lg border px-2.5 py-2 text-xs"
+                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+              >
+                {matchError}
+              </p>
             )}
 
             {showPhotos && activeRestaurant?.googlePlaceId && (
@@ -1379,25 +1469,62 @@ export function ScanPage() {
         {photoDish && activeRestaurant && (
           <div className="space-y-3 text-sm">
             <p>{t.scan.pickPhoto}</p>
+            {settings.enableRestaurantResearch && (
+              <button
+                type="button"
+                className="u-btn-secondary w-full text-xs"
+                disabled={matchingPhotos}
+                onClick={() => void handleAutoMatchPhotos()}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{matchingPhotos ? t.scan.matchingPhotos : t.scan.matchDishPhotos}</span>
+              </button>
+            )}
+            {matchError && (
+              <p
+                role="alert"
+                className="rounded-lg border px-2.5 py-2 text-xs"
+                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+              >
+                {matchError}
+              </p>
+            )}
             {photosLoading ? t.scan.loadingPhotos : photosError || (!placePhotos.length && t.scan.noPhotosFound)}
             <div className="grid grid-cols-2 gap-3">
-              {placePhotos.map(photo => (
-                <figure key={photo.name}>
-                  <button type="button" className="w-full" aria-pressed={chosen[photoDish.id] === photo.name}
-                    onClick={() => {
-                      setChosen({ ...chosen, [photoDish.id]: photo.name });
-                      setPhotoDish(null);
-                    }}>
-                    <img src={photo.proxyUrl} alt={activeRestaurant.name} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
-                  </button>
-                  {credit(photo)}
-                </figure>
-              ))}
+              {placePhotos.map(photo => {
+                const isAuto = !dismissedAuto[photoDish.id] && autoMatched[photoDish.id]?.photoName === photo.name;
+                const isSelected = chosen[photoDish.id] === photo.name || (!chosen[photoDish.id] && isAuto);
+                return (
+                  <figure key={photo.name} className="space-y-1">
+                    <button type="button" className="relative block w-full overflow-hidden rounded-lg border-2"
+                      style={{ borderColor: isSelected ? 'var(--primary)' : 'transparent' }}
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setChosen({ ...chosen, [photoDish.id]: photo.name });
+                        setPhotoDish(null);
+                      }}>
+                      <img src={photo.proxyUrl} alt={activeRestaurant.name} loading="lazy" className="aspect-square w-full object-cover" />
+                      {isAuto && (
+                        <span
+                          className="absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                          style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
+                        >
+                          {t.scan.autoMatchedBadge}
+                        </span>
+                      )}
+                    </button>
+                    {credit(photo)}
+                  </figure>
+                );
+              })}
             </div>
-            {chosen[photoDish.id] && <button type="button" className="u-btn-secondary" onClick={() => {
-              setChosen({ ...chosen, [photoDish.id]: '' });
-              setPhotoDish(null);
-            }}>{t.scan.clearPhoto}</button>}
+            {(chosen[photoDish.id] || (autoMatched[photoDish.id] && !dismissedAuto[photoDish.id])) && (
+              <button type="button" className="u-btn-secondary" onClick={() => {
+                if (chosen[photoDish.id]) setChosen({ ...chosen, [photoDish.id]: '' });
+                if (autoMatched[photoDish.id]) setDismissedAuto({ ...dismissedAuto, [photoDish.id]: true });
+                setPhotoDish(null);
+              }}>{t.scan.clearPhoto}</button>
+            )}
             <a className="flex min-h-11 items-center gap-2 underline" target="_blank" rel="noreferrer"
               href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent([photoDish.originalName, activeRestaurant.name, activeRestaurant.formattedAddress].filter(Boolean).join(' '))}`}>
               {t.scan.imageSearch}<ExternalLink className="size-4" />

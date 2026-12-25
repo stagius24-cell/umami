@@ -325,6 +325,40 @@ export const api = {
         ephemeral: boolean;
         reason?: string;
       }>(`/api/restaurants/${restaurantId}/photos`),
+    matchPhotos: (
+      restaurantId: string,
+      body: {
+        dishes: Array<{
+          id: string;
+          originalName: string;
+          translatedName: string;
+          menuCategory?: string | null;
+          protein?: string | null;
+          cookingMethod?: string | null;
+        }>;
+        photoNames?: string[];
+      },
+    ) =>
+      apiRequest<{
+        photos: Array<{
+          name: string;
+          widthPx: number | null;
+          heightPx: number | null;
+          authorAttributions: Array<{ displayName: string; uri: string | null }>;
+          proxyUrl: string;
+        }>;
+        matches: Array<{
+          dishId: string;
+          photoName: string;
+          confidence: number;
+          reason: string;
+        }>;
+        ephemeral: boolean;
+        reason?: string;
+      }>(`/api/restaurants/${restaurantId}/match-photos`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
   },
   recommendations: {
     rank: (body: {

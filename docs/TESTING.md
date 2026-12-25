@@ -1,6 +1,7 @@
 # Testing Plan — Umami (v3)
 
 ## 1. Unit Tests (`pnpm test:unit`, `tests/unit/*.test.ts`)
+- **`dishPhotos.test.ts`** verifies Commons filtering, exact branch title gating, `selectValidatedPlacePhotoMatches` (`≥ 0.80` 1-to-1 selection), and `isValidPlacePhotoForPlace` branch-reference validation.
 - **`menuPhotos.test.ts`** checks normalized photo bounds and preserves dishes when optional coordinates are invalid.
 - **`evidence.test.ts`**:
   - Configurable quality weights (`1.0` review, `0.9` publication, `0.7` blog, `0.3` vague, `0.0` official).
@@ -57,6 +58,7 @@
 - Cross-origin CSRF guard (`403 csrf_origin_mismatch`), malformed base64 (`400`), cross-tenant `restaurantId` rejection (`404`), CSV formula neutralization.
 - Manual learned-taste overrides persist across `POST /api/profiles/:id/rebuild-taste`.
 - South Korea (`KR`) Naver Map URL parsing without Places calls, Place-ID-less save & dedup, and Place-ID-less grounded research path.
+- `POST /api/restaurants/:id/match-photos` auth (`401`), ownership (`404`), disabled research (`403`), Place-ID-less branch (`200 no_google_place_id`), cross-branch spoofed `photoNames` (`400`), and missing keys (`503 provider_not_configured`).
 
 ## 3. Playwright Mobile E2E Tests (`pnpm test:e2e`, `tests/e2e/mobile-ux.spec.ts`)
 - Configured in `playwright.config.ts` (`390×844` mobile Chromium, auto-resolves system Chrome or `/opt/ms-playwright`, `webServer` runs `pnpm db:migrate:local` + Vite/Miniflare on `http://127.0.0.1:4173`; zero API keys needed).

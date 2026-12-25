@@ -1,4 +1,4 @@
-import { branchPhotos } from '../services/dishPhotos';
+import { branchPhotos, matchBranchPlacesPhotos } from '../services/dishPhotos';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { WorkerEnv, AppVariables } from '../env';
@@ -11,11 +11,13 @@ import {
 import {
   fetchPlacePhotoMedia,
   getPlacePhotos,
+  isValidPlacePhotoForPlace,
   parseRestaurantMapUrl,
   searchNearbyPlaces,
   searchTextPlaces,
   type PlaceCandidate,
 } from '../services/places';
+import { matchPlacePhotosRequestSchema } from '../../shared/placePhotoMatching';
 import {
   scoreDiscoveryCandidate,
   sortDiscoveryCandidates,
@@ -399,6 +401,67 @@ restaurantRoutes.get('/:id/photos', async (c) => {
       return c.json({ error: err.message, code: err.code }, 429);
     }
     return c.json({ error: 'Could not fetch restaurant photos' }, 502);
+  }
+});
+
+restaurantRoutes.post('/:id/match-photos', async (c) => {
+  const user = c.get('user');
+  const restaurantId = c.req.param('id');
+  const rRow = await c.env.DB.prepare('SELECT * FROM restaurants WHERE id = ? AND user_id = ?')
+    .bind(restaurantId, user.id)
+    .first<Record<string, unknown>>();
+  if (!rRow) return c.json({ error: 'Restaurant not found' }, 404);
+
+  const settings = await getUserSettings(c.env.DB, user.id, c.env);
+  if (!settings.enableRestaurantResearch) {
+    return c.json(
+      {
+        error: 'Restaurant web research is disabled in My Taste > Settings.',
+        code: 'research_disabled',
+      },
+      403,
+    );
+  }
+
+  const parsed = matchPlacePhotosRequestSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid photo matching request', issues: parsed.error.issues }, 400);
+  }
+
+  const restaurant = mapRestaurantRow(rRow);
+  if (!restaurant.googlePlaceId) {
+    return c.json({ photos: [], matches: [], ephemeral: true, reason: 'no_google_place_id' });
+  }
+
+  if (parsed.data.photoNames) {
+    for (const name of parsed.data.photoNames) {
+      if (!isValidPlacePhotoForPlace(name, restaurant.googlePlaceId)) {
+        return c.json({ error: 'Invalid or mismatched Places photo reference for this branch' }, 400);
+      }
+    }
+  }
+
+  const allowed = await checkRateLimit(c, 'match_dish_photos', user.id, 6, 60);
+  if (!allowed) return c.json({ error: 'Too many photo matching requests. Please wait a minute.' }, 429);
+
+  try {
+    const result = await matchBranchPlacesPhotos(
+      c.env,
+      user.id,
+      restaurant,
+      parsed.data.dishes,
+      parsed.data.photoNames,
+    );
+    return c.json({ ...result, ephemeral: true });
+  } catch (err) {
+    if (err instanceof ProviderNotConfiguredError) {
+      return c.json({ error: err.message, code: err.code }, 503);
+    }
+    if (err instanceof BudgetExceededError) {
+      return c.json({ error: err.message, code: err.code }, 429);
+    }
+    console.error(JSON.stringify({ message: 'match dish photos failed', err: err instanceof Error ? err.message : String(err) }));
+    return c.json({ error: 'Could not match branch photos to dishes.' }, 502);
   }
 });
 

@@ -573,6 +573,15 @@ export interface PlacePhotoMeta {
 
 const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,2048}$/;
 
+export function isValidPlacePhotoName(photoName: string): boolean {
+  return PLACES_PHOTO_NAME_RE.test(photoName);
+}
+
+export function isValidPlacePhotoForPlace(photoName: string, googlePlaceId: string): boolean {
+  if (!googlePlaceId || !PLACES_PHOTO_NAME_RE.test(photoName)) return false;
+  return photoName.startsWith(`places/${googlePlaceId}/photos/`);
+}
+
 /**
  * Fetches ephemeral restaurant-level photo metadata from Places API (New) v1.
  * Never persisted in D1 or R2; caller must display author attributions.

@@ -1,5 +1,10 @@
 [
   {
+    "sha": "2ab28e51726f37ae54b296c433fcc86db8fa06cc",
+    "date": "2026-12-25",
+    "summary": "Let diners open a menu search directly in Google Maps"
+  },
+  {
     "sha": "4505ce8971595696b11e223f28ed10daaa143348",
     "date": "2026-12-25",
     "summary": "Compact dish cards and find branch photos using menu clues and GPS"
@@ -43,10 +48,5 @@
     "sha": "8b45794bde875df12f15567b6f25eac22d04d129",
     "date": "2026-12-25",
     "summary": "Show ten recent changes in settings and tap any row to open GitHub"
-  },
-  {
-    "sha": "5c13e5ac1567bdbf0dc3a9c9f96ca440f941caf2",
-    "date": "2026-12-25",
-    "summary": "Add automatic version history to settings"
   }
 ]

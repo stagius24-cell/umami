@@ -898,3 +898,89 @@ describe('menu model routing', () => {
     expect(retained.model).toBe('lite');
   });
 });
+
+it('guards POST /api/restaurants/:id/match-photos across auth, ownership, settings, KR Place-ID-less, spoofed photoNames, and unconfigured keys', async () => {
+  const owner = await registerAndGetCookie('match-owner@example.com', 'MatchOwner');
+  const other = await registerAndGetCookie('match-other@example.com', 'MatchOther');
+  const headers = { Cookie: owner.cookie, 'Content-Type': 'application/json' };
+  const sampleDish = { id: 'dish-1', originalName: '塩ラーメン', translatedName: 'Shio Ramen' };
+
+  const krRes = await SELF.fetch('https://example.com/api/restaurants', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      googlePlaceId: null,
+      externalMapProvider: 'naver_map',
+      name: 'Seoul Kalguksu',
+      countryCode: 'KR',
+      verifiedBranch: true,
+    }),
+  });
+  expect(krRes.status).toBe(201);
+  const krId = ((await krRes.json()) as { restaurant: { id: string } }).restaurant.id;
+
+  const gpId = 'ChIJN1t_tDeuEmsRUsoyG83frY4';
+  const gpRes = await SELF.fetch('https://example.com/api/restaurants', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      googlePlaceId: gpId,
+      externalMapProvider: 'google_maps',
+      name: 'Tokyo Ramen Shop',
+      countryCode: 'JP',
+      verifiedBranch: true,
+    }),
+  });
+  expect(gpRes.status).toBe(201);
+  const restId = ((await gpRes.json()) as { restaurant: { id: string } }).restaurant.id;
+  const matchUrl = `https://example.com/api/restaurants/${restId}/match-photos`;
+
+  // Unauthenticated -> 401
+  expect((await SELF.fetch(matchUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dishes: [sampleDish] }) })).status).toBe(401);
+
+  // Foreign user -> 404
+  expect((await SELF.fetch(matchUrl, { method: 'POST', headers: { Cookie: other.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ dishes: [sampleDish] }) })).status).toBe(404);
+
+  // Place-ID-less KR branch -> 200 no_google_place_id
+  const krMatch = await SELF.fetch(`https://example.com/api/restaurants/${krId}/match-photos`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ dishes: [sampleDish] }),
+  });
+  expect(krMatch.status).toBe(200);
+  expect(((await krMatch.json()) as { reason?: string }).reason).toBe('no_google_place_id');
+
+  // Spoofed/mismatched photoNames belonging to another Google Place -> 400
+  const spoofRes = await SELF.fetch(matchUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      dishes: [sampleDish],
+      photoNames: ['places/OtherBranch999/photos/AbCdEf12345'],
+    }),
+  });
+  expect(spoofRes.status).toBe(400);
+
+  // Missing API keys -> 503 provider_not_configured
+  const unconfiguredRes = await SELF.fetch(matchUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ dishes: [sampleDish] }),
+  });
+  expect(unconfiguredRes.status).toBe(503);
+  expect(((await unconfiguredRes.json()) as { code: string }).code).toBe('provider_not_configured');
+
+  // Research disabled -> 403 research_disabled
+  await SELF.fetch('https://example.com/api/settings', {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ enableRestaurantResearch: false }),
+  });
+  const disabledRes = await SELF.fetch(matchUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ dishes: [sampleDish] }),
+  });
+  expect(disabledRes.status).toBe(403);
+  expect(((await disabledRes.json()) as { code: string }).code).toBe('research_disabled');
+});

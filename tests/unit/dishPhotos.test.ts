@@ -1,4 +1,6 @@
 import { branchTitleMatches } from '@worker/services/dishPhotos';
+import { isValidPlacePhotoForPlace } from '@worker/services/places';
+import { selectValidatedPlacePhotoMatches } from '@shared/placePhotoMatching';
 import { expect, it } from 'vitest';
 import { photoTerm, readPhoto } from '@shared/commonsPhotos';
 
@@ -34,4 +36,35 @@ it('requires the exact branch and dish before any vision request', () => {
   expect(matches('Kalguksu at Noodle House')).toBe(false);
   expect(matches('Kalguksu at Noodle House Gangnam')).toBe(false);
   expect(matches('Mandu at Noodle House Seoul Station')).toBe(false);
+});
+
+it('keeps only high-confidence 1-to-1 Google Places dish photo matches', () => {
+  const validIds = new Set(['d1', 'd2', 'd3']);
+  const selected = selectValidatedPlacePhotoMatches(
+    [
+      { dishId: 'd1', photoIndex: 0, confidence: 0.79, reason: 'below threshold' },
+      { dishId: 'd2', photoIndex: 1, confidence: 0.85, reason: 'clear ramen bowl' },
+      { dishId: 'd3', photoIndex: 1, confidence: 0.94, reason: 'higher confidence duplicate photo' },
+      { dishId: 'd3', photoIndex: 2, confidence: 0.88, reason: 'duplicate dish' },
+      { dishId: 'd2', photoIndex: 2, confidence: 0.84, reason: 'gyoza plate' },
+      { dishId: 'unknown', photoIndex: 3, confidence: 0.99, reason: 'invalid dish' },
+      { dishId: 'd1', photoIndex: 5, confidence: 0.99, reason: 'out of range photo' },
+    ],
+    validIds,
+    4,
+  );
+
+  expect(selected).toEqual([
+    { dishId: 'd3', photoIndex: 1, confidence: 0.94, reason: 'higher confidence duplicate photo' },
+    { dishId: 'd2', photoIndex: 2, confidence: 0.84, reason: 'gyoza plate' },
+  ]);
+  expect(selectValidatedPlacePhotoMatches([], validIds, 4)).toEqual([]);
+  expect(selectValidatedPlacePhotoMatches([{ dishId: 'd1', photoIndex: 0, confidence: 0.95, reason: 'ok' }], validIds, 0)).toEqual([]);
+});
+
+it('rejects Places photo references belonging to a different branch', () => {
+  const placeId = 'ChIJN1t_tDeuEmsRUsoyG83frY4';
+  expect(isValidPlacePhotoForPlace(`places/${placeId}/photos/AbCdEf1234`, placeId)).toBe(true);
+  expect(isValidPlacePhotoForPlace('places/OtherPlaceId999/photos/AbCdEf1234', placeId)).toBe(false);
+  expect(isValidPlacePhotoForPlace(`places/${placeId}/photos/../evil`, placeId)).toBe(false);
 });
