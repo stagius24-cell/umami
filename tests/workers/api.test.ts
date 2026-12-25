@@ -855,3 +855,11 @@ it('rejects truncated scans without saving partial dishes and preserves Japanese
   expect(() => parseMenuOutput('{"dishes":[]}')).toThrow(IncompleteMenuError);
   expect(parseMenuOutput(output).dishes[0]).toMatchObject(dish);
 });
+
+it('keeps the Japanese dish when a half-portion discount is returned as a negative price', () => {
+  const menu = parseMenuOutput(JSON.stringify({ dishes: [
+    { originalName: '塩そば', translatedName: 'Salt ramen', price: 750 },
+    { originalName: '半麺', translatedName: 'Half noodles', price: -100 },
+  ] }));
+  expect(menu.dishes.map(d => d.price)).toEqual([750, null]);
+});

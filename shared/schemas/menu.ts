@@ -81,10 +81,12 @@ export const extractedMenuJsonSchema = {
     detectedLanguage: { type: 'string' },
     detectedCurrency: { type: 'string' },
     menuTitle: { type: ['string', 'null'] },
-    overallConfidence: { type: 'number' },
+    overallConfidence: { type: 'number', minimum: 0, maximum: 1 },
     notes: { type: ['string', 'null'] },
     dishes: {
       type: 'array',
+      minItems: 1,
+      maxItems: 150,
       items: {
         type: 'object',
         properties: {
@@ -92,7 +94,7 @@ export const extractedMenuJsonSchema = {
           translatedName: { type: 'string' },
           originalDescription: { type: ['string', 'null'] },
           translatedDescription: { type: ['string', 'null'] },
-          price: { type: ['number', 'null'] },
+          price: { type: ['number', 'null'], minimum: 0, maximum: 10000000 },
           currency: { type: 'string' },
           menuCategory: { type: ['string', 'null'] },
           portionInfo: { type: ['string', 'null'] },
@@ -104,7 +106,7 @@ export const extractedMenuJsonSchema = {
           textureAttributes: { type: 'array', items: { type: 'string' } },
           possibleAllergens: { type: 'array', items: { type: 'string' } },
           dietaryCompatibility: { type: 'array', items: { type: 'string' } },
-          extractionConfidence: { type: 'number' },
+          extractionConfidence: { type: 'number', minimum: 0, maximum: 1 },
           imageRegion: {
             type: ['array', 'null'],
             items: { type: 'integer', minimum: 0, maximum: 1000 },
