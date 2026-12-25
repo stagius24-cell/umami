@@ -108,16 +108,17 @@ export async function extractMenuWithWorkersAi(
   }
 
   const prompt = [
-    `Extract every dish from this restaurant menu image and translate into ${targetLanguage === 'vi' ? 'Vietnamese' : 'English'}.`,
-    'Always translate menuCategory into concise English (e.g., "Set Meals", "Ramen", "Drinks").',
-    'Return ONLY valid JSON with shape:',
-    '{"title":"string","detectedLanguage":"ja|ko|en|other","currency":"JPY|KRW|USD|VND","dishes":[{"originalName":"string","translatedName":"string","price":number|null,"currency":"string","menuCategory":"string|null","confirmedIngredients":["string"],"protein":"string|null","cookingMethod":"string|null","flavorAttributes":["string"],"textureAttributes":["string"],"possibleAllergens":["string"],"extractionConfidence":0.7}]}',
+    `Read this restaurant menu photo and list every dish you can see, translated into ${targetLanguage === 'vi' ? 'Vietnamese' : 'English'}.`,
+    'Always translate menuCategory into concise English (e.g., "Soups", "Rice", "Noodles", "Meat", "Drinks").',
+    'Output ONLY a single JSON object (no markdown, no explanation):',
+    '{"title":"Menu","detectedLanguage":"ja|ko|en|other","currency":"JPY|KRW|USD|VND","dishes":[{"originalName":"...","translatedName":"...","price":null,"currency":"KRW","menuCategory":"..."}]}',
   ].join(' ');
 
   const res = await ai.run(VISION_MODEL, {
     image: Array.from(bytes),
     prompt,
     max_tokens: 1800,
+    temperature: 0.1,
   });
 
   const rawText = typeof res?.description === 'string'
@@ -126,23 +127,36 @@ export async function extractMenuWithWorkersAi(
       ? res.response
       : '';
 
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  const stripped = rawText.replace(/```(?:json)?/gi, '').trim();
+  const objMatch = stripped.match(/\{[\s\S]*\}/);
+  const arrMatch = !objMatch ? stripped.match(/\[[\s\S]*\]/) : null;
   let parsed: Record<string, unknown> = {};
-  if (jsonMatch) {
+  if (objMatch) {
     try {
-      parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      parsed = JSON.parse(objMatch[0]) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+  } else if (arrMatch) {
+    try {
+      const arr = JSON.parse(arrMatch[0]);
+      if (Array.isArray(arr)) parsed = { dishes: arr };
     } catch {
       parsed = {};
     }
   }
 
-  const rawDishes = Array.isArray(parsed.dishes) ? parsed.dishes : [];
+  const rawDishes = Array.isArray(parsed.dishes)
+    ? parsed.dishes
+    : Array.isArray(parsed.items)
+      ? parsed.items
+      : [];
   const defaultCurrency = typeof parsed.currency === 'string' ? parsed.currency : 'JPY';
   const dishes: WorkersAiExtractedDish[] = rawDishes
     .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object'))
     .map((d) => ({
-      originalName: String(d.originalName ?? d.translatedName ?? 'Dish'),
-      translatedName: String(d.translatedName ?? d.originalName ?? 'Dish'),
+      originalName: String(d.originalName ?? d.name ?? d.translatedName ?? 'Dish'),
+      translatedName: String(d.translatedName ?? d.englishName ?? d.originalName ?? d.name ?? 'Dish'),
       originalDescription: d.originalDescription ? String(d.originalDescription) : null,
       translatedDescription: d.translatedDescription ? String(d.translatedDescription) : null,
       price: typeof d.price === 'number' && Number.isFinite(d.price) ? d.price : null,
@@ -157,6 +171,10 @@ export async function extractMenuWithWorkersAi(
       possibleAllergens: Array.isArray(d.possibleAllergens) ? d.possibleAllergens.map(String) : [],
       extractionConfidence: typeof d.extractionConfidence === 'number' ? d.extractionConfidence : 0.7,
     }));
+
+  if (dishes.length === 0) {
+    console.warn('Workers AI raw output preview (0 dishes parsed):', rawText.slice(0, 300));
+  }
 
   return {
     title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'Scanned Menu',

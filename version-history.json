@@ -1,5 +1,10 @@
 [
   {
+    "sha": "4fbadcec17ae5d7e211ff418cb3cc486736890e5",
+    "date": "2026-12-25",
+    "summary": "Strip data URL prefix before base64 decoding in Workers AI"
+  },
+  {
     "sha": "bf55027ab47083ac76d7dd6cd8c0ce8b60afca65",
     "date": "2026-12-25",
     "summary": "Filter untranslated CJK/Korean terms from English dish summaries"
@@ -43,10 +48,5 @@
     "sha": "2d77446f30f9745e36f14635bacb701840fbb2a0",
     "date": "2026-12-25",
     "summary": "Show scanned menu dish photos in Food Diary"
-  },
-  {
-    "sha": "2ddc79a0a7503862eb64b7f0f0e0f6f823661a4a",
-    "date": "2026-12-25",
-    "summary": "Use free Cloudflare Workers AI for Ask AI and optional menu scanning"
   }
 ]
