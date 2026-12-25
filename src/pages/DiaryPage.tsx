@@ -173,7 +173,7 @@ export function DiaryPage() {
           className="space-y-2.5 rounded-xl border p-3.5 text-xs"
           style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)', color: 'var(--danger)' }}
         >
-          <h2 className="flex items-center gap-1.5 font-semibold">
+          <h2 className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>{t.diary.conflictTitle}</span>
           </h2>
@@ -257,7 +257,7 @@ export function DiaryPage() {
           <DiaryIllustration />
           <h2 className="mt-6 u-display">{t.diary.emptyTitle}</h2>
           <p className="mt-2 max-w-64 text-sm leading-relaxed text-[var(--ink-muted)]">{t.diary.empty}</p>
-          <button type="button" onClick={openNew} className="u-btn-primary mt-6 min-w-44 rounded-full">
+          <button type="button" onClick={openNew} className="u-btn-primary mt-6 min-w-44">
             <Plus className="size-4" aria-hidden="true" />{t.diary.addMeal}
           </button>
           <button type="button" onClick={() => setActiveTab('scan')}
@@ -278,14 +278,14 @@ export function DiaryPage() {
           <div className="flex items-center gap-4 border-b border-[var(--border)] py-1 text-xs font-semibold text-[var(--ink-muted)]">
             <button type="button" aria-controls="diary-filters" aria-expanded={panel === 'filters'}
               onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
-              className="inline-flex min-h-11 items-center gap-1.5 text-[var(--primary)]">
+              className="inline-flex min-h-11 items-center gap-2 text-[var(--primary)]">
               <SlidersHorizontal className="size-4" aria-hidden="true" />{t.discover.filters}
               {filterCount > 0 && <span className="rounded-full bg-[var(--sage)] px-1.5">{filterCount}</span>}
             </button>
             <span role="status" className="tabular-nums">{filtered.length} / {diaryEntries.length}</span>
             <button type="button" aria-controls="diary-export" aria-expanded={panel === 'export'}
               onClick={() => setPanel(panel === 'export' ? null : 'export')}
-              className="ml-auto inline-flex min-h-11 items-center gap-1.5">
+              className="ml-auto inline-flex min-h-11 items-center gap-2">
               <Download className="size-4" aria-hidden="true" />{t.diary.export}
             </button>
           </div>
@@ -355,7 +355,7 @@ export function DiaryPage() {
                   </span>
                 </div>
                 {(entry.tags.length > 0 || entry.wouldOrderAgain || entry.serviceOnlyIssue) && (
-                  <div className="flex flex-wrap gap-1.5 text-xs text-[var(--primary)]">
+                  <div className="flex flex-wrap gap-2 text-xs text-[var(--primary)]">
                     {entry.tags.map(code => (
                       <span key={code} className="rounded-md bg-[var(--sage)] px-2 py-1">{t.tags[code] ?? code}</span>
                     ))}
@@ -371,7 +371,7 @@ export function DiaryPage() {
                 <footer className="flex items-center gap-2 text-xs font-semibold">
                   {entry.price !== null && <span className="tabular-nums">{formatCurrency(entry.price, entry.currency)}</span>}
                   <button type="button" onClick={() => openEdit(entry)}
-                    className="ml-auto inline-flex min-h-11 items-center gap-1.5 px-2 text-[var(--primary)]">
+                    className="ml-auto inline-flex min-h-11 items-center gap-2 px-2 text-[var(--primary)]">
                     <Edit3 className="size-3.5" aria-hidden="true" />{t.diary.edit}
                   </button>
                   <button type="button" disabled={busyDeleteId === entry.id} onClick={() => void handleDelete(entry)}

@@ -552,7 +552,7 @@ export function ScanPage() {
             </figure>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {rankIndex !== undefined && !isBlocked && (
                 <span
                   className="inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums"
@@ -623,7 +623,7 @@ export function ScanPage() {
             </span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
             <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} aria-hidden="true" />
             <span>{t.scan.noDetectedConflict}</span>
           </div>
@@ -631,30 +631,30 @@ export function ScanPage() {
 
         {/* Distinct v3 Score Strip */}
         <div
-          className="grid grid-cols-4 items-end gap-1.5 border-y py-2 text-center tabular-nums"
+          className="grid grid-cols-[1fr_1fr_1fr_1.45fr] items-end gap-1 border-y py-2 text-center tabular-nums"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
         >
           <div>
-            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
               {t.scan.scoreOverall}
             </div>
-            <div className="text-lg font-bold leading-5 text-[var(--primary)]">{item.overallScore ?? t.scan.unavailable}</div>
+            <div className="text-lg font-semibold leading-5 text-[var(--primary)]">{item.overallScore ?? t.scan.unavailable}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
               {t.scan.scoreTaste}
             </div>
             <div className="text-sm font-semibold">{item.personalTasteScore}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
               {t.scan.scoreReviews}
             </div>
             <div className="text-sm font-semibold">{item.dishReviewScore ?? t.scan.unavailable}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
-              Conf.
+            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {t.scan.scoreConfidence}
             </div>
             <div className="text-sm font-semibold capitalize">{item.evidenceConfidenceLevel}</div>
           </div>
@@ -760,7 +760,7 @@ export function ScanPage() {
           <h1 id="scan-heading" className="u-title">{t.scan.title}</h1>
           <div className="flex items-center gap-3 text-xs font-semibold text-[var(--primary)]">
             {recentMenus.length > 0 && !pages.length && (
-              <label className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg focus-within:outline-2">
+              <label className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg focus-within:outline-2">
                 <History className="size-4" aria-hidden="true" />
                 <span className={activeMenu ? 'sr-only' : ''}>{t.scan.recentScans}</span>
                 <select id="recent-scans-select" aria-label={t.scan.recentScans} value={activeMenu?.id ?? ''}
@@ -803,13 +803,13 @@ export function ScanPage() {
 
             {pages.length < 4 && (
               <div className="mx-auto grid max-w-sm grid-cols-2 gap-2.5">
-                <label className="u-btn-primary cursor-pointer rounded-full px-1 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--primary)]">
+                <label className="u-btn-primary cursor-pointer px-1 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--primary)]">
                   <Camera className="size-4" aria-hidden="true" />
                   {t.scan.cameraCta}
                   <input type="file" accept="image/*" capture="environment" className="sr-only"
                     disabled={busy} onChange={handleFiles} />
                 </label>
-                <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--sage)] text-sm font-semibold text-[var(--primary)] focus-within:outline-2">
+                <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[var(--sage)] text-sm font-semibold text-[var(--primary)] focus-within:outline-2">
                   <ImagePlus className="size-4" aria-hidden="true" />
                   {t.scan.uploadCta}
                   <input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={handleFiles} />
@@ -887,7 +887,7 @@ export function ScanPage() {
                 <div className="flex items-center justify-center gap-3 text-sm font-semibold text-[var(--primary)]">
                   {(['jp_izakaya', 'kr_seoul'] as const).map(preset => (
                     <button key={preset} type="button" onClick={() => void handleLoadFixture(preset)}
-                      disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 px-1">
+                      disabled={busy} className="inline-flex min-h-11 items-center gap-2 px-1">
                       <FlaskConical className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                       {fixtureLoading === preset ? t.common.loading : preset === 'jp_izakaya' ? t.scan.fixtureCta : t.scan.fixtureKrCta}
                     </button>
@@ -918,7 +918,7 @@ export function ScanPage() {
           <section className="u-card space-y-2.5 p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                <p className="flex items-center gap-2 text-xs font-semibold">
                   <MapPin className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true" />
                   <span className="truncate">{activeRestaurant ? activeRestaurant.name : t.scan.confirmBranch}</span>
                 </p>
@@ -1075,7 +1075,7 @@ export function ScanPage() {
           {/* Profile / Family Switcher */}
           {profiles.length > 1 && (
             <div className="space-y-1.5">
-              <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+              <p className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Dining profiles (select multiple for Family Match)</span>
               </p>
@@ -1180,7 +1180,7 @@ export function ScanPage() {
                           <div className="min-w-0">
                             <p className="font-semibold">
                               <span
-                                className="mr-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                className="mr-1.5 inline-block rounded px-1.5 py-0.5 text-xs font-medium"
                                 style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
                               >
                                 {t.planner.courses[item.course]}
@@ -1329,7 +1329,7 @@ export function ScanPage() {
         subtitle="Confirm exact branch so reviews from other branches are never mixed."
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-2">
             {(['search', 'url', 'photo', 'manual'] as const).map((tabId) => (
               <button
                 key={tabId}

@@ -340,7 +340,7 @@ test('3. Family Meal Planner, independent allergy isolation, dark mode & adaptiv
     await expect(memberDialog).not.toBeVisible();
 
     await expect(page.getByRole('heading', { name: 'Minji', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Edit / Onboard' }).click();
+    await page.getByRole('button', { name: 'Edit tastes' }).click();
     const onboardDialog = page.getByRole('dialog');
     await onboardDialog.getByRole('button', { name: 'Quick Editor (No AI)' }).click();
     await onboardDialog.getByRole('button', { name: 'Shellfish', exact: true }).click();

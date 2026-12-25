@@ -163,15 +163,15 @@ li {
 @layer components {
   .u-title {
     font-size: clamp(1.5rem, 7vw, 1.875rem);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.15;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.02em;
   }
 
   .u-display {
     font-family: var(--font-serif);
     font-size: clamp(1.375rem, 6.7vw, 1.875rem);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.25;
     letter-spacing: -0.025em;
     color: var(--primary);
@@ -182,7 +182,7 @@ li {
     place-items: center;
     flex-shrink: 0;
     font-family: var(--font-serif);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1;
     background: var(--umami-terracotta-light);
     color: var(--umami-surface-light);
@@ -196,12 +196,12 @@ li {
 
 
   .u-navigation button[aria-current="page"] svg {
-    stroke-width: 2.5;
+    stroke-width: 2;
   }
 
   .u-navigation button[aria-current="page"] {
     position: relative;
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .u-navigation button[aria-current="page"]::before {
@@ -235,7 +235,7 @@ li {
     color: var(--ink);
     background-color: var(--elevated);
     border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    border-radius: 10px;
   }
 
   .u-input::placeholder {
@@ -256,7 +256,7 @@ li {
     padding: 0.625rem 1rem;
     font-weight: 600;
     font-size: 0.9375rem;
-    border-radius: 12px;
+    border-radius: 10px;
     background-color: var(--primary);
     color: var(--primary-ink);
     border: 1px solid transparent;
@@ -286,7 +286,7 @@ li {
     padding: 0.55rem 0.9rem;
     font-weight: 600;
     font-size: 0.875rem;
-    border-radius: 12px;
+    border-radius: 10px;
     background-color: var(--elevated);
     color: var(--ink);
     border: 1px solid var(--border-strong);
@@ -307,10 +307,10 @@ li {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.5rem;
     min-height: 44px;
-    padding: 0.4rem 0.85rem;
-    border-radius: 9999px;
+    padding: 8px 12px;
+    border-radius: 10px;
     font-size: 0.8125rem;
     font-weight: 600;
     border: 1px solid var(--border-strong);

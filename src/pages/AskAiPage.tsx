@@ -136,14 +136,14 @@ export function AskAiPage() {
           <h1 className="shrink-0 u-title">{t.ask.title}</h1>
           <button type="button" aria-expanded={contextOpen} aria-controls="ask-context"
             onClick={() => setContextOpen(!contextOpen)}
-            className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--primary)]">
+            className="inline-flex min-h-11 min-w-0 items-center gap-2 text-xs font-semibold text-[var(--primary)]">
             <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
             <span className="truncate">{t.ask.contextLabel}</span>
             <ChevronDown className={`size-4 shrink-0 ${contextOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
         </header>
         {location && !contextOpen && (
-          <p className="flex items-center gap-1.5 pb-2 text-xs text-[var(--ink-muted)]">
+          <p className="flex items-center gap-2 pb-2 text-xs text-[var(--ink-muted)]">
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{location}</span>
           </p>
@@ -197,7 +197,7 @@ export function AskAiPage() {
               )}
             </div>
           ))}
-          {sending && <p className="text-sm text-[var(--ink-muted)] motion-safe:animate-pulse">{t.ask.thinking}</p>}
+          {sending && <p className="text-sm text-[var(--ink-muted)]">{t.ask.thinking}</p>}
         </section>
 
         <section aria-label={t.ask.prompts} className="mx-auto max-w-md py-2">
@@ -234,7 +234,7 @@ export function AskAiPage() {
       </div>
 
       <form onSubmit={handleSubmit}
-        className="my-2 flex shrink-0 items-end gap-1 rounded-[24px] border border-[var(--border-strong)] bg-[var(--elevated)] p-1 focus-within:ring-2 focus-within:ring-[var(--primary)]">
+        className="my-2 flex shrink-0 items-end gap-1 rounded-2xl border border-[var(--border-strong)] bg-[var(--elevated)] p-1 focus-within:ring-2 focus-within:ring-[var(--primary)]">
         <label htmlFor="ask-input" className="sr-only">{t.ask.placeholder}</label>
         <textarea
           ref={input}
@@ -266,7 +266,7 @@ export function AskAiPage() {
           type="submit"
           disabled={sending || !question.trim() || !selectedProfileIds.length}
           aria-label={t.ask.send}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--primary)] text-[var(--primary-ink)] disabled:bg-[var(--sage)] disabled:text-[var(--primary)]"
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-ink)] disabled:bg-[var(--sage)] disabled:text-[var(--primary)]"
         >
           <ArrowUp className="size-5" aria-hidden="true" />
         </button>

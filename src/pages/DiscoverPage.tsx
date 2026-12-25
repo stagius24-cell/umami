@@ -320,7 +320,7 @@ export function DiscoverPage() {
               onChange={(e) => setQuery(e.target.value)} />
             <button type="submit" disabled={searching} aria-label={searching ? t.common.loading : t.discover.searchBtn}
               className="absolute right-0.5 top-0.5 grid size-11 place-items-center">
-              <span className="grid size-9 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-ink)]">
+              <span className="grid size-9 place-items-center rounded-[10px] bg-[var(--primary)] text-[var(--primary-ink)]">
                 {searching ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowRight className="size-5" />}
               </span>
             </button>
@@ -341,14 +341,14 @@ export function DiscoverPage() {
               </select>
             </label>
             <button type="button" onClick={handleUseGps} disabled={locating}
-              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2"
               style={{ color: coords ? 'var(--primary)' : 'var(--ink-muted)' }}>
               <LocateFixed className="size-4" aria-hidden="true" />
               {locating ? t.discover.locating : coords ? t.discover.gpsActive : t.discover.useGps}
             </button>
             <button type="button" aria-expanded={filtersOpen} aria-controls="discover-filters"
               onClick={() => setFiltersOpen(v => !v)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 pl-2"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 pl-2"
               style={{ color: filtersOpen || filterCount ? 'var(--primary)' : 'var(--ink-muted)' }}>
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               {t.discover.filters}
@@ -476,7 +476,7 @@ export function DiscoverPage() {
                     className="shrink-0 rounded-lg border px-2 py-1 text-right tabular-nums"
                     style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--sage)' }}
                   >
-                    <div className="text-[10px] font-semibold uppercase" style={{ color: 'var(--ink-muted)' }}>
+                    <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
                       {t.discover.fitLabel}
                     </div>
                     <div className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
@@ -581,7 +581,7 @@ export function DiscoverPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="flex items-center gap-1.5 text-base font-bold">
+                      <h3 className="flex items-center gap-2 text-base font-bold">
                         <span className="truncate">{rest.name}</span>
                         {rest.verifiedBranch && (
                           <CheckCircle2

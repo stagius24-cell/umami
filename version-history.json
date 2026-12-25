@@ -1,5 +1,10 @@
 [
   {
+    "sha": "8b45794bde875df12f15567b6f25eac22d04d129",
+    "date": "2026-12-25",
+    "summary": "Show ten recent changes in settings and tap any row to open GitHub"
+  },
+  {
     "sha": "5c13e5ac1567bdbf0dc3a9c9f96ca440f941caf2",
     "date": "2026-12-25",
     "summary": "Add automatic version history to settings"
@@ -43,10 +48,5 @@
     "sha": "62418037d1536c150689cf5afd9a21281baae433",
     "date": "2026-12-25",
     "summary": "Crop printed dish photos locally from Gemini menu regions"
-  },
-  {
-    "sha": "61cd08a45c0f184854aae469f63253ccd4e1f583",
-    "date": "2026-12-25",
-    "summary": "docs: add HANDOFF.md continuation guide for Codex"
   }
 ]

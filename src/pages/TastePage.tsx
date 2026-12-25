@@ -247,6 +247,17 @@ export function TastePage() {
     }
   };
 
+  const choices = focusedProfile?.explicit;
+  const preferences = choices ? [
+    [t.taste.cuisines, choices.favoriteCuisines.join(', ')],
+    [t.taste.proteins, choices.preferredProteins.join(', ')],
+    [t.taste.methods, choices.preferredCookingMethods.join(', ')],
+    [t.taste.flavors, choices.flavorPreferences.join(', ')],
+    [t.taste.textures, choices.texturePreferences.join(', ')],
+    [t.taste.budget, choices.budgetMin !== null || choices.budgetMax !== null
+      ? `${choices.budgetMin ?? 0}–${choices.budgetMax ?? '∞'} ${choices.budgetCurrency}` : ''],
+  ].filter(([, value]) => value) : [];
+
   const weightSum =
     weightDraft.taste + weightDraft.reviews + weightDraft.popularity + weightDraft.value;
 
@@ -266,7 +277,7 @@ export function TastePage() {
             {user?.email}
           </p>
         </div>
-        <button type="button" onClick={() => setAddMemberOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--primary)]">
+        <button type="button" onClick={() => setAddMemberOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xs font-semibold text-[var(--primary)]">
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           <span>{t.taste.addMember}</span>
         </button>
@@ -325,13 +336,13 @@ export function TastePage() {
 
             <div className="grid grid-cols-3 gap-1 text-center">
               <div className="min-w-0">
-                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{focusedProfile.totalMealsRated}</div>
+                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.totalMealsRated}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.mealsRated}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">
+                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">
                   {Math.round(focusedProfile.tasteConfidence * 100)}%
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -339,7 +350,7 @@ export function TastePage() {
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{focusedProfile.learned.length}</div>
+                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.learned.length}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.learnedCount}
                 </div>
@@ -349,7 +360,7 @@ export function TastePage() {
             <div className="space-y-1">
               <div className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--muted)' }}>
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-full"
                   style={{
                     width: `${Math.min(100, Math.round(focusedProfile.tasteConfidence * 100))}%`,
                     backgroundColor: 'var(--primary)',
@@ -364,50 +375,30 @@ export function TastePage() {
 
           {/* Explicit Preferences */}
           <section className="space-y-3 text-sm">
-            <h2 className="text-lg font-bold tracking-tight">{t.taste.explicitSection}</h2>
+            <h2 className="text-lg font-semibold">{t.taste.explicitSection}</h2>
             <p style={{ color: 'var(--ink-muted)' }}>
-              Explicit rules always override learned signals. Strict allergies override all scores.
+              {t.taste.priority}
             </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div>
-                <span className="font-semibold">Cuisines: </span>
-                <span>{focusedProfile.explicit.favoriteCuisines.join(', ') || 'None set'}</span>
-              </div>
-              <div>
-                <span className="font-semibold">Proteins: </span>
-                <span>{focusedProfile.explicit.preferredProteins.join(', ') || 'None set'}</span>
-              </div>
-              <div>
-                <span className="font-semibold">Methods: </span>
-                <span>{focusedProfile.explicit.preferredCookingMethods.join(', ') || 'None set'}</span>
-              </div>
-              <div>
-                <span className="font-semibold">Flavors: </span>
-                <span>{focusedProfile.explicit.flavorPreferences.join(', ') || 'None set'}</span>
-              </div>
-              <div>
-                <span className="font-semibold">Textures: </span>
-                <span>{focusedProfile.explicit.texturePreferences.join(', ') || 'None set'}</span>
-              </div>
-              <div>
-                <span className="font-semibold">Budget: </span>
-                <span className="tabular-nums">
-                  {focusedProfile.explicit.budgetMin !== null || focusedProfile.explicit.budgetMax !== null
-                    ? `${focusedProfile.explicit.budgetMin ?? 0}–${focusedProfile.explicit.budgetMax ?? '∞'} ${focusedProfile.explicit.budgetCurrency}`
-                    : 'Not set'}
-                </span>
-              </div>
-            </div>
+            {preferences.length ? (
+              <dl className="divide-y divide-[var(--border)]">
+                {preferences.map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[2fr_3fr] gap-3 py-2 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--ink-muted)]">{label}</dt>
+                    <dd className="text-right font-medium tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : <p className="text-sm">{t.taste.emptyChoices}</p>}
             {(focusedProfile.explicit.allergies.length > 0 ||
               focusedProfile.explicit.strictlyAvoided.length > 0 ||
               focusedProfile.explicit.dietaryRestrictions.length > 0) && (
               <div
-                className="flex flex-wrap gap-1.5 rounded-lg border p-2.5"
+                className="flex flex-wrap gap-2 rounded-lg border p-2.5"
                 style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)' }}
               >
                 <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--danger)' }}>
                   <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                  Strict exclusions:
+                  {t.taste.exclusions}:
                 </span>
                 {[
                   ...focusedProfile.explicit.allergies,
@@ -429,8 +420,8 @@ export function TastePage() {
           {/* Learned Taste Signals (v3.0) */}
           <section className="space-y-3 border-t border-[var(--border)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold tracking-tight">{t.taste.learnedSection}</h2>
-              <div className="flex gap-1.5">
+              <h2 className="text-lg font-semibold">{t.taste.learnedSection}</h2>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={busy}
@@ -517,7 +508,7 @@ export function TastePage() {
       {/* Scoring Weights */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
             <Sliders className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
             <span>{t.taste.weightsSection}</span>
           </h2>
@@ -570,7 +561,7 @@ export function TastePage() {
 
       {/* API Usage & Budget Ledger */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5">
-        <h2 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
           <span>{t.taste.budgetSection}</span>
         </h2>
@@ -654,7 +645,7 @@ export function TastePage() {
         </form>
 
         {providers && (
-          <div className="flex flex-wrap gap-1.5 border-t pt-2.5 text-[11px]" style={{ borderColor: 'var(--border)' }}>
+          <div className="flex flex-wrap gap-2 border-t pt-2.5 text-[11px]" style={{ borderColor: 'var(--border)' }}>
             <span
               className="rounded-full border px-2 py-0.5 font-medium"
               style={{
@@ -684,7 +675,7 @@ export function TastePage() {
 
       {/* Preferences & Privacy */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">
-        <h2 className="text-lg font-bold tracking-tight">{t.taste.settingsSection}</h2>
+        <h2 className="text-lg font-semibold">{t.taste.settingsSection}</h2>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
