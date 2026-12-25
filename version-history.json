@@ -1,5 +1,10 @@
 [
   {
+    "sha": "1e3020c90098b6a432c1c39efd8eb677ae613ba5",
+    "date": "2026-12-25",
+    "summary": "Fall back to Gemini if Workers AI menu scan fails"
+  },
+  {
     "sha": "3cc02f69b7f230d4734bbb413b06ba38998b0a90",
     "date": "2026-12-25",
     "summary": "Refine Top picks card layout and move Identify into edit modal"
@@ -43,10 +48,5 @@
     "sha": "f1f402a574f938da6dee7d469be9fddf833060d1",
     "date": "2026-12-25",
     "summary": "Replace native browser confirm with themed Remove saved place dialog"
-  },
-  {
-    "sha": "de7dbc03273e1a5471f2668eaf00608b50bb871d",
-    "date": "2026-12-25",
-    "summary": "Fix US research queries, simplify citations, and redesign Saved Places with Plan visit"
   }
 ]

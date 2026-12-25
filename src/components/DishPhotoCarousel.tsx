@@ -152,10 +152,20 @@ export function DishPhotoCarousel({
           ))}
         </div>
 
-        {/* Small Example photo / source badge */}
-        <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
-          {current.label}
-        </span>
+        {/* Credits link inside the photo (replaces Example photo badge) */}
+        {hasAnyCredit && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setCreditsOpen(true);
+            }}
+            className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs hover:bg-black/80"
+          >
+            <Info className="size-3 shrink-0" aria-hidden="true" />
+            <span className="underline">Credits</span>
+          </button>
+        )}
 
         {/* Image counter (hidden when only 1 image exists) */}
         {hasMultiple && (
@@ -182,32 +192,16 @@ export function DishPhotoCarousel({
         )}
       </div>
 
-      {/* Compact Credits | Identify strip */}
-      {(hasAnyCredit || onIdentify) && (
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-0.5 pb-1.5 text-xs">
-          {hasAnyCredit ? (
-            <button
-              type="button"
-              onClick={() => setCreditsOpen(true)}
-              className="inline-flex min-h-9 items-center gap-1.5 text-[var(--ink-muted)] hover:text-[var(--primary)]"
-            >
-              <Info className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="underline">Credits</span>
-            </button>
-          ) : (
-            <span />
-          )}
-
-          {onIdentify && identifyLabel && (
-            <button
-              type="button"
-              onClick={onIdentify}
-              className="inline-flex min-h-9 items-center gap-1.5 border-l border-[var(--border)] pl-3 font-medium text-[var(--ink-muted)] hover:text-[var(--primary)]"
-            >
-              <ImagePlus className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>{identifyLabel}</span>
-            </button>
-          )}
+      {onIdentify && identifyLabel && (
+        <div className="flex items-center justify-end px-0.5 text-xs">
+          <button
+            type="button"
+            onClick={onIdentify}
+            className="inline-flex min-h-9 items-center gap-1.5 font-medium text-[var(--ink-muted)] hover:text-[var(--primary)]"
+          >
+            <ImagePlus className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{identifyLabel}</span>
+          </button>
         </div>
       )}
 
