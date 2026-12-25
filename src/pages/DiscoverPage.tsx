@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ArrowRight,
@@ -62,22 +62,52 @@ export function DiscoverPage() {
     showToast,
   } = useApp();
 
-  const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<DiscoveryMode>('best_for_me');
+  const DISCOVER_CACHE_KEY = 'umami_discover_session_v1';
+  const readCachedDiscover = () => {
+    try {
+      const raw = sessionStorage.getItem(DISCOVER_CACHE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        query?: string;
+        mode?: DiscoveryMode;
+        walkFilter?: WalkFilter;
+        coords?: { lat: number; lng: number } | null;
+        results?: DiscoveryPlace[];
+        hasSearched?: boolean;
+      };
+    } catch {
+      return null;
+    }
+  };
+  const [cached] = useState(readCachedDiscover);
+
+  const [query, setQuery] = useState(cached?.query ?? '');
+  const [mode, setMode] = useState<DiscoveryMode>(cached?.mode ?? 'best_for_me');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openNow, setOpenNow] = useState(false);
   const [familyFriendly, setFamilyFriendly] = useState(false);
   const [priceLevel, setPriceLevel] = useState('');
   const [radius, setRadius] = useState(1500);
-  const [walkFilter, setWalkFilter] = useState<WalkFilter>('all');
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [walkFilter, setWalkFilter] = useState<WalkFilter>(cached?.walkFilter ?? 'all');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(cached?.coords ?? null);
   const [locating, setLocating] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<DiscoveryPlace[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [results, setResults] = useState<DiscoveryPlace[]>(cached?.results ?? []);
+  const [hasSearched, setHasSearched] = useState(cached?.hasSearched ?? false);
   const [error, setError] = useState<string | null>(null);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [detailPlace, setDetailPlace] = useState<DiscoveryPlace | null>(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        DISCOVER_CACHE_KEY,
+        JSON.stringify({ query, mode, walkFilter, coords, results, hasSearched }),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [query, mode, walkFilter, coords, results, hasSearched]);
 
   // Quick-add branch modal (Naver Map, KakaoMap, Google Maps URL, or manual — no Place ID needed)
   const [addOpen, setAddOpen] = useState(false);

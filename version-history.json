@@ -1,5 +1,10 @@
 [
   {
+    "sha": "c859f3f855544eab86abc1596f117d6e855ecbc8",
+    "date": "2026-12-25",
+    "summary": "Redesign Discover page with compact cards and restaurant detail modal"
+  },
+  {
     "sha": "73835e2d3222e7c9388c6d31f8fc51aac7c677d2",
     "date": "2026-12-25",
     "summary": "Add Reservations tab with D1 storage and personalized dish research"
@@ -43,10 +48,5 @@
     "sha": "b5847d7bd287f0d801043ac44cff7593d9a2f828",
     "date": "2026-12-25",
     "summary": "Replace map text links with Google, Naver, and KakaoMap icon buttons"
-  },
-  {
-    "sha": "bfc8510bd1417f68d3bf959ae7ebe50f9abdb489",
-    "date": "2026-12-25",
-    "summary": "Default menu scan image quality to high detail"
   }
 ]
