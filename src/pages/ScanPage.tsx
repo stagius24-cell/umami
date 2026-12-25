@@ -733,9 +733,9 @@ export function ScanPage() {
           </div>
 
           <div className="shrink-0 text-right tabular-nums">
-            <div className="text-base font-bold">{item.localPriceFormatted}</div>
+            <div className="text-lg font-bold">{item.localPriceFormatted}</div>
             {item.convertedPrice && (
-              <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
                 ≈ {item.convertedPrice.formatted}
               </div>
             )}

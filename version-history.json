@@ -1,5 +1,10 @@
 [
   {
+    "sha": "34173bb36d76921440cddc8e646bda864ffedc43",
+    "date": "2026-12-25",
+    "summary": "Only show dietary restriction banner when there is an actual conflict"
+  },
+  {
     "sha": "f8ed5ce0c23c0b5042a4ad63d6dc25f7ae2e18a9",
     "date": "2026-12-25",
     "summary": "Add 1-2 sentence summary explaining each Top Recommendation"
@@ -43,10 +48,5 @@
     "sha": "fc9ae4c36b48884a4d141f5d7b7c5cd34dfa3fd4",
     "date": "2026-12-25",
     "summary": "Modernize Saved places layout and resize Use this branch button"
-  },
-  {
-    "sha": "052999e6172bd299f5ccb337e1900b204f1d5d0f",
-    "date": "2026-12-25",
-    "summary": "Remove Try a sample menu section from Scan page"
   }
 ]
