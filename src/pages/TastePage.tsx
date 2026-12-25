@@ -279,38 +279,40 @@ export function TastePage() {
       </header>
 
       {/* Profile switcher */}
-      <section aria-label="Household profiles" className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {profiles.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setFocusedProfileId(p.id)}
-            className="u-chip shrink-0"
-            data-active={focusedProfile?.id === p.id}
-          >
-            <span
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: focusedProfile?.id === p.id ? 'var(--primary-ink)' : p.avatarColor }}
-              aria-hidden="true"
-            />
-            <span>{p.name}</span>
-            <span className="text-[11px] opacity-80">({p.role})</span>
-          </button>
-        ))}
-      </section>
+      {profiles.length > 1 && (
+        <section aria-label="Household profiles" className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {profiles.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setFocusedProfileId(p.id)}
+              className="u-chip shrink-0"
+              data-active={focusedProfile?.id === p.id}
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: focusedProfile?.id === p.id ? 'var(--primary-ink)' : p.avatarColor }}
+                aria-hidden="true"
+              />
+              <span>{p.name}</span>
+              <span className="text-[11px] opacity-80">({p.role})</span>
+            </button>
+          ))}
+        </section>
+      )}
 
       {focusedProfile && (
         <>
           {/* Summary stats */}
-          <section className="space-y-4 rounded-2xl bg-[var(--sage)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="u-display [overflow-wrap:anywhere]">{focusedProfile.name}</h2>
+          <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--sage)] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="u-display truncate [overflow-wrap:anywhere]">{focusedProfile.name}</h2>
                 <p className="text-xs capitalize" style={{ color: 'var(--ink-muted)' }}>
                   {focusedProfile.role} profile
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <button type="button" onClick={() => setOnboardingOpen(true)} className="u-btn-primary text-xs">
                   {t.taste.editPreferences}
                 </button>
@@ -329,42 +331,37 @@ export function TastePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 text-center">
-              <div className="min-w-0">
-                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.totalMealsRated}</div>
+            <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-y border-[var(--border)] py-2.5 text-center">
+              <div className="min-w-0 px-1">
+                <div className="text-xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.totalMealsRated}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.mealsRated}
                 </div>
               </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">
+              <div className="min-w-0 px-1">
+                <div className="text-xl font-semibold text-[var(--primary)] tabular-nums">
                   {Math.round(focusedProfile.tasteConfidence * 100)}%
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.tasteConfidence}
                 </div>
               </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.learned.length}</div>
+              <div className="min-w-0 px-1">
+                <div className="text-xl font-semibold text-[var(--primary)] tabular-nums">{focusedProfile.learned.length}</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {t.taste.learnedCount}
                 </div>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--muted)' }}>
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${Math.min(100, Math.round(focusedProfile.tasteConfidence * 100))}%`,
-                    backgroundColor: 'var(--primary)',
-                  }}
-                />
-              </div>
-              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                {t.taste.coverageHint}
-              </p>
+            <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--muted)' }}>
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, Math.round(focusedProfile.tasteConfidence * 100))}%`,
+                  backgroundColor: 'var(--primary)',
+                }}
+              />
             </div>
           </section>
 
