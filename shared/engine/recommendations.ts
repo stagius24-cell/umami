@@ -504,16 +504,17 @@ export function isMenuAddon(dish: Dish): boolean {
   const name = normalizeToken(dish.translatedName);
   const section = normalizeToken(dish.menuCategory ?? '');
 
-  if (/^(替え?玉|替え?麺|おかわり)|사리추가$|리필$/.test(original)) return true;
+  if (/^(替え?玉|替え?麺|おかわり)|사리(추가)?$|리필$/.test(original)) return true;
+  if (/^(공기밥|밥추가)$|^(ライス|半ライス|小ライス|白ご飯?)$/.test(original)) return true;
   const baseName = name.replace(/\bwith\b.*/, '').trim();
-  if (/\b(refills?|kaedama|nikumashi|portion upgrade|extra (?:ramen |soba |udon )?noodles?)\b/.test(baseName)) return true;
+  if (/\b(refills?|kaedama|nikumashi|portion upgrade|extra (?:ramen |soba |udon )?noodles?|gonggi ?bap|gong gi ba[bp]|ud[ou]ng? ?sari|noodle add[- ]?on|plain rice|steamed rice|white rice|bowl of rice|rice bowl \(side\))\b/.test(baseName)) return true;
 
   // A full bowl may include extra toppings.
   if (/ラーメン|らーめん|そば|蕎麦|うどん|つけ麺|つけめん|丼|라면|국수/.test(original) &&
-      !/追加$|替え?玉|トッピング$/.test(original)) return false;
+      !/追加$|替え?玉|トッピング$|사리$/.test(original)) return false;
 
-  return /\b(toppings?|add ons?|extras?|refills?|supplements?|modifiers?)\b|トッピング|追加具材|替え?玉|토핑|사리 추가|món thêm|gọi thêm/.test(section)
-    || /^(大盛り?|半麺|麺増量)|増し$|追加$|替え?玉|トッピング$/.test(original)
+  return /\b(toppings?|add ons?|extras?|refills?|supplements?|modifiers?)\b|トッピング|追加具材|替え?玉|토핑|사리|món thêm|gọi thêm/.test(section)
+    || /^(大盛り?|半麺|麺増量)|増し$|追加$|替え?玉|トッピング$|사리$/.test(original)
     || /\b(toppings?|add ons?|extra (?:meat|pork|rice|egg|broth|chashu))\b|^thêm /.test(baseName);
 }
 

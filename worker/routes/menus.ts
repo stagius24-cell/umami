@@ -317,6 +317,12 @@ menuRoutes.post('/scan', async (c) => {
   ];
 
   let defaultCuisine = 'japanese';
+  const langLower = (extraction.data.detectedLanguage ?? '').toLowerCase();
+  const currUpper = (extraction.data.detectedCurrency ?? '').toUpperCase();
+  const allDishText = extraction.data.dishes.map((d) => `${d.originalName} ${d.translatedName}`).join(' ');
+  const hasHangul = /[\uac00-\ud7af]/.test(allDishText);
+  const hasKana = /[\u3040-\u30ff]/.test(allDishText);
+
   if (restaurantId) {
     const rMeta = await c.env.DB.prepare('SELECT primary_cuisine, country_code FROM restaurants WHERE id = ? AND user_id = ?')
       .bind(restaurantId, user.id)
@@ -325,12 +331,14 @@ menuRoutes.post('/scan', async (c) => {
     else if (rMeta?.country_code === 'KR') defaultCuisine = 'korean';
     else if (rMeta?.country_code === 'VN') defaultCuisine = 'vietnamese';
     else if (rMeta?.country_code === 'TH') defaultCuisine = 'thai';
-  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('ko')) {
+  } else if (langLower.startsWith('ko') || currUpper === 'KRW' || hasHangul) {
     defaultCuisine = 'korean';
-  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('vi')) {
+  } else if (langLower.startsWith('vi') || currUpper === 'VND') {
     defaultCuisine = 'vietnamese';
-  } else if (extraction.data.detectedLanguage?.toLowerCase().startsWith('th')) {
+  } else if (langLower.startsWith('th') || currUpper === 'THB') {
     defaultCuisine = 'thai';
+  } else if (langLower.startsWith('ja') || currUpper === 'JPY' || hasKana) {
+    defaultCuisine = 'japanese';
   }
 
   // Return coordinates only with the original upload. Cache keys ignore page order.

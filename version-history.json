@@ -1,5 +1,10 @@
 [
   {
+    "sha": "d65fe7b344806946d98f66808e9b4d3765f4baf8",
+    "date": "2026-12-25",
+    "summary": "Extract and parse prices accurately in Workers AI menu scan"
+  },
+  {
     "sha": "d70f6774e238f2147603d11883dba4334e60e2f8",
     "date": "2026-12-25",
     "summary": "Auto-run recommendation ranking when activeMenu and profiles finish loading"
@@ -43,10 +48,5 @@
     "sha": "093582fd47dd1bc72ad58ce5a37280420ba7da7d",
     "date": "2026-12-25",
     "summary": "Remove rank number and match pill on Top picks for full-width description"
-  },
-  {
-    "sha": "75984e7a7255a9ddaba770408b9b50e8483ea12a",
-    "date": "2026-12-25",
-    "summary": "Inline rank badge, move Credits into photo, and show dish summary"
   }
 ]
