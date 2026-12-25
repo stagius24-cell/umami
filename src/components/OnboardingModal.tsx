@@ -28,10 +28,12 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<ExplicitPreferences>(profile.explicit);
 
   useEffect(() => {
     if (open) {
+      setTyped({});
       setDraft(profile.explicit);
       setDescription(profile.explicit.rawOnboardingText ?? '');
       setAiError(null);
@@ -61,6 +63,7 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
         description: description.trim(),
         targetLanguage: settings.uiLanguage,
       });
+      setTyped({});
       setDraft({ ...res.preferences, profileId: profile.id });
       setAiSummary(res.summary || 'Parsed! Review and adjust below before saving.');
       setTab('manual');
@@ -96,6 +99,7 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
 
   return (
     <ModalDialog
+      maxWidthClass="taste-editor"
       open={open}
       onClose={onClose}
       title={`${t.modals.onboardingTitle} — ${profile.name}`}
@@ -180,13 +184,16 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
             <label htmlFor="pref-cuisines" className="block text-xs font-semibold">
               Favorite cuisines (comma-separated)
             </label>
-            <input
+            <textarea
               id="pref-cuisines"
-              type="text"
+              rows={2}
               className="u-input"
               placeholder="Japanese, Izakaya, Vietnamese, Ramen"
-              value={listToText(draft.favoriteCuisines)}
-              onChange={(e) => setDraft({ ...draft, favoriteCuisines: textToList(e.target.value) })}
+              value={typed.favoriteCuisines ?? listToText(draft.favoriteCuisines)}
+              onChange={(e) => {
+                setTyped({ ...typed, favoriteCuisines: e.target.value });
+                setDraft({ ...draft, favoriteCuisines: textToList(e.target.value) });
+              }}
             />
           </div>
 
@@ -195,26 +202,32 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
               <label htmlFor="pref-proteins" className="block text-xs font-semibold">
                 Preferred proteins
               </label>
-              <input
+              <textarea
                 id="pref-proteins"
-                type="text"
+                rows={2}
                 className="u-input"
                 placeholder="fish, chicken, tofu"
-                value={listToText(draft.preferredProteins)}
-                onChange={(e) => setDraft({ ...draft, preferredProteins: textToList(e.target.value) })}
+                value={typed.preferredProteins ?? listToText(draft.preferredProteins)}
+              onChange={(e) => {
+                setTyped({ ...typed, preferredProteins: e.target.value });
+                setDraft({ ...draft, preferredProteins: textToList(e.target.value) });
+              }}
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="pref-methods" className="block text-xs font-semibold">
                 Preferred cooking methods
               </label>
-              <input
+              <textarea
                 id="pref-methods"
-                type="text"
+                rows={2}
                 className="u-input"
                 placeholder="grilled, steamed, raw"
-                value={listToText(draft.preferredCookingMethods)}
-                onChange={(e) => setDraft({ ...draft, preferredCookingMethods: textToList(e.target.value) })}
+                value={typed.preferredCookingMethods ?? listToText(draft.preferredCookingMethods)}
+              onChange={(e) => {
+                setTyped({ ...typed, preferredCookingMethods: e.target.value });
+                setDraft({ ...draft, preferredCookingMethods: textToList(e.target.value) });
+              }}
               />
             </div>
           </div>
@@ -224,56 +237,76 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
               <label htmlFor="pref-flavors" className="block text-xs font-semibold">
                 Preferred flavors
               </label>
-              <input
+              <textarea
                 id="pref-flavors"
-                type="text"
+                rows={2}
                 className="u-input"
                 placeholder="savory, umami, spicy, smoky"
-                value={listToText(draft.flavorPreferences)}
-                onChange={(e) => setDraft({ ...draft, flavorPreferences: textToList(e.target.value) })}
+                value={typed.flavorPreferences ?? listToText(draft.flavorPreferences)}
+              onChange={(e) => {
+                setTyped({ ...typed, flavorPreferences: e.target.value });
+                setDraft({ ...draft, flavorPreferences: textToList(e.target.value) });
+              }}
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="pref-textures" className="block text-xs font-semibold">
                 Preferred textures
               </label>
-              <input
+              <textarea
                 id="pref-textures"
-                type="text"
+                rows={2}
                 className="u-input"
                 placeholder="crispy, flaky, tender"
-                value={listToText(draft.texturePreferences)}
-                onChange={(e) => setDraft({ ...draft, texturePreferences: textToList(e.target.value) })}
+                value={typed.texturePreferences ?? listToText(draft.texturePreferences)}
+              onChange={(e) => {
+                setTyped({ ...typed, texturePreferences: e.target.value });
+                setDraft({ ...draft, texturePreferences: textToList(e.target.value) });
+              }}
               />
             </div>
           </div>
 
-          <fieldset className="space-y-2.5 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-            <legend className="px-1 text-xs font-semibold">Sensory Tolerances (0–5)</legend>
+          <fieldset className="min-w-0 space-y-2 border-y py-3" style={{ borderColor: 'var(--border)' }}>
+            <legend className="pr-2 text-sm font-semibold">{t.modals.toleranceTitle}</legend>
             {(
               [
-                ['spiceTolerance', 'Spice'],
-                ['sweetnessTolerance', 'Sweetness'],
-                ['saltinessTolerance', 'Saltiness'],
-                ['richnessTolerance', 'Richness / Fatty'],
-                ['adventurousness', 'Adventurousness'],
+                ['spiceTolerance', t.modals.spiceTolerance],
+                ['sweetnessTolerance', t.modals.sweetnessTolerance],
+                ['saltinessTolerance', t.modals.saltinessTolerance],
+                ['richnessTolerance', t.modals.richnessTolerance],
+                ['adventurousness', t.modals.adventurousness],
               ] as const
             ).map(([field, label]) => (
-              <div key={field} className="flex items-center gap-3">
-                <label htmlFor={`slider-${field}`} className="w-32 text-xs font-medium">
-                  {label}
-                </label>
-                <input
-                  id={`slider-${field}`}
-                  type="range"
-                  min={0}
-                  max={5}
-                  step={1}
-                  value={draft[field]}
-                  onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })}
-                  className="flex-1"
-                />
-                <span className="w-6 text-right text-xs font-semibold tabular-nums">{draft[field]}</span>
+              <div key={field}>
+                <div className="flex items-center justify-between gap-2 text-sm font-medium">
+                  <label htmlFor={`slider-${field}`}>{label}</label>
+                  <span className="shrink-0 font-semibold tabular-nums text-[var(--primary)]">
+                    {draft[field] === 0 ? t.modals.savedZero : `${draft[field]} / 5`}
+                  </span>
+                </div>
+                <div className="relative h-11">
+                  <div aria-hidden="true" className="absolute inset-x-3 top-1/2 flex h-1 -translate-y-1/2 items-center justify-between bg-[var(--border-strong)]">
+                    <span className="absolute h-full bg-[var(--primary)]" style={{ width: `${Math.max(0, draft[field] - 1) * 25}%` }} />
+                    {[1, 2, 3, 4, 5].map(point => (
+                      <span key={point} className="relative w-0">
+                        <span className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${point <= draft[field] ? 'bg-[var(--primary)]' : 'bg-[var(--border-strong)]'}`} />
+                      </span>
+                    ))}
+                  </div>
+                  <input
+                    id={`slider-${field}`}
+                    type="range"
+                    min={1}
+                    max={5}
+                    step={1}
+                    value={Math.max(1, draft[field])}
+                    aria-valuetext={draft[field] === 0 ? t.modals.savedZero : undefined}
+                    onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })}
+                    onClick={draft[field] === 0 ? e => setDraft({ ...draft, [field]: Number(e.currentTarget.value) }) : undefined}
+                    className="taste-range"
+                  />
+                </div>
               </div>
             ))}
           </fieldset>
@@ -317,17 +350,20 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
             <label htmlFor="pref-disliked" className="block text-xs font-semibold">
               Disliked ingredients (soft penalty)
             </label>
-            <input
+            <textarea
               id="pref-disliked"
-              type="text"
+              rows={2}
               className="u-input"
               placeholder="cilantro, liver"
-              value={listToText(draft.dislikedIngredients)}
-              onChange={(e) => setDraft({ ...draft, dislikedIngredients: textToList(e.target.value) })}
+              value={typed.dislikedIngredients ?? listToText(draft.dislikedIngredients)}
+              onChange={(e) => {
+                setTyped({ ...typed, dislikedIngredients: e.target.value });
+                setDraft({ ...draft, dislikedIngredients: textToList(e.target.value) });
+              }}
             />
           </div>
 
-          <fieldset className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--danger)' }}>
+          <fieldset className="min-w-0 space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--danger)' }}>
             <legend className="px-1 text-xs font-semibold" style={{ color: 'var(--danger)' }}>
               Allergies & Strict Exclusions (override all scores)
             </legend>
@@ -351,13 +387,16 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
               <label htmlFor="pref-strict" className="block text-xs font-medium">
                 Additional strictly avoided ingredients
               </label>
-              <input
+              <textarea
                 id="pref-strict"
-                type="text"
+                rows={2}
                 className="u-input"
                 placeholder="e.g. raw egg, bonito flakes"
-                value={listToText(draft.strictlyAvoided)}
-                onChange={(e) => setDraft({ ...draft, strictlyAvoided: textToList(e.target.value) })}
+                value={typed.strictlyAvoided ?? listToText(draft.strictlyAvoided)}
+              onChange={(e) => {
+                setTyped({ ...typed, strictlyAvoided: e.target.value });
+                setDraft({ ...draft, strictlyAvoided: textToList(e.target.value) });
+              }}
               />
             </div>
             <div className="flex flex-wrap gap-1.5 pt-1">

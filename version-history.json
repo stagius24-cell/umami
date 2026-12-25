@@ -1,5 +1,10 @@
 [
   {
+    "sha": "a68fdf4c9784d54972c1a69ce3003b59b58d5368",
+    "date": "2026-12-25",
+    "summary": "Simplify taste preferences and make dish scores and controls easier to read"
+  },
+  {
     "sha": "8b45794bde875df12f15567b6f25eac22d04d129",
     "date": "2026-12-25",
     "summary": "Show ten recent changes in settings and tap any row to open GitHub"
@@ -43,10 +48,5 @@
     "sha": "a51ac7289557eab18e308a888fec24c7a5b55dcc",
     "date": "2026-12-25",
     "summary": "Show credited example photos for matching Korean and Japanese menu dishes"
-  },
-  {
-    "sha": "62418037d1536c150689cf5afd9a21281baae433",
-    "date": "2026-12-25",
-    "summary": "Crop printed dish photos locally from Gemini menu regions"
   }
 ]

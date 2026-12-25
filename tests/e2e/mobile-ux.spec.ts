@@ -343,6 +343,15 @@ test('3. Family Meal Planner, independent allergy isolation, dark mode & adaptiv
     await page.getByRole('button', { name: 'Edit tastes' }).click();
     const onboardDialog = page.getByRole('dialog');
     await onboardDialog.getByRole('button', { name: 'Quick Editor (No AI)' }).click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const sliders = onboardDialog.getByRole('slider');
+    await expect(sliders).toHaveCount(5);
+    await sliders.first().press('Home');
+    await expect(sliders.first()).toHaveValue('1');
+    await sliders.first().press('End');
+    await expect(sliders.first()).toHaveValue('5');
+    expect(await onboardDialog.locator('.overflow-y-auto').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
     await onboardDialog.getByRole('button', { name: 'Shellfish', exact: true }).click();
     await onboardDialog.getByRole('button', { name: 'Save Preferences' }).click();
     await expect(onboardDialog).not.toBeVisible();
