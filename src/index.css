@@ -127,6 +127,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
 }
 
 /* Subtle washi paper surface grain without heavy gradients */
