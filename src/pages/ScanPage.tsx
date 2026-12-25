@@ -1,7 +1,7 @@
 import { useDishPhotos } from '@/lib/useDishPhotos';
 import { dishPhoto } from '@/lib/dishPhotos';
 import { cropMenuPhotos } from '@/lib/menuPhotos';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -15,7 +15,6 @@ import {
   History,
   ImagePlus,
   Plus,
-  Languages,
   MapPin,
   Search,
   Sparkles,
@@ -107,6 +106,21 @@ export function ScanPage() {
     }>
   >([]);
 
+  const [photoDish, setPhotoDish] = useState<Dish | null>(null);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [menuHint, setMenuHint] = useState<{ id: string; name: string } | null>(null);
+  const photoRequest = useRef(0);
+  const photoScope = activeMenu?.id + ':' + activeRestaurant?.googlePlaceId;
+  useEffect(() => {
+    setChosen({});
+    setPhotoDish(null);
+    setPlacePhotos([]);
+    setPhotosError(null);
+    setPhotosLoading(false);
+    setShowPhotos(false);
+    return () => { photoRequest.current++; };
+  }, [photoScope]);
+
   // Modals
   const [waiterDish, setWaiterDish] = useState<Dish | null>(null);
   const [editingDish, setEditingDish] = useState<Dish | null>(null);
@@ -155,23 +169,26 @@ export function ScanPage() {
     return map;
   }, [diaryEntries]);
 
-  const handleTogglePhotos = async () => {
+  const handleTogglePhotos = async (dish?: Dish) => {
     if (!activeRestaurant?.googlePlaceId) return;
-    if (showPhotos) {
+    if (dish) setPhotoDish(dish);
+    else if (showPhotos) {
       setShowPhotos(false);
       return;
     }
-    setShowPhotos(true);
+    if (!dish) setShowPhotos(true);
+    if (photosLoading) return;
     if (placePhotos.length > 0 && !photosError) return;
+    const request = ++photoRequest.current;
     setPhotosLoading(true);
     setPhotosError(null);
     try {
       const res = await api.restaurants.getPhotos(activeRestaurant.id);
-      setPlacePhotos(res.photos);
+      if (request === photoRequest.current) setPlacePhotos(res.photos);
     } catch (err) {
-      setPhotosError(err instanceof Error ? err.message : 'Could not load restaurant photos.');
+      if (request === photoRequest.current) setPhotosError(err instanceof Error ? err.message : 'Could not load restaurant photos.');
     } finally {
-      setPhotosLoading(false);
+      if (request === photoRequest.current) setPhotosLoading(false);
     }
   };
 
@@ -218,6 +235,7 @@ export function ScanPage() {
         highAccuracy: quality === 'dense',
       });
       const photos = await cropMenuPhotos(pages, bundle.menu.dishes);
+      setMenuHint({ id: bundle.menu.id, name: bundle.detectedRestaurantName?.trim() || '' });
       setActiveMenuBundle({ ...bundle, photos });
       setPages([]);
       setNewScan(false);
@@ -279,8 +297,18 @@ export function ScanPage() {
     setActiveMenuBundle({ menu: nextMenu, photos: menuPhotos, restaurant: activeRestaurant, research: activeResearch });
   };
 
+  const openBranchSearch = (dish?: Dish) => {
+    const printed = menuHint && menuHint.id === activeMenu?.id ? menuHint.name : '';
+    setBranchQuery(printed || dish?.originalName || recommendation?.topRecommendations[0]?.dish.originalName || '');
+    setBranchResults([]);
+    setBranchNotice(null);
+    setBranchTab('search');
+    setBranchModalOpen(true);
+  };
+
   const handleBranchSearch = async (useGps = false) => {
     setBranchNotice(null);
+    setBranchResults([]);
     setBranchBusy(true);
     try {
       if (useGps) {
@@ -288,6 +316,8 @@ export function ScanPage() {
           navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 }),
         );
         const { results } = await api.restaurants.search({
+          q: branchQuery.trim() || undefined,
+          radius: 500,
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
@@ -491,23 +521,37 @@ export function ScanPage() {
     .map(({ dish }) => dish);
   const online = useDishPhotos(lookupDishes, searchPhotos ? activeMenu?.id : undefined);
 
+  const canPick = activeRestaurant?.verifiedBranch && activeRestaurant.googlePlaceId &&
+    activeMenu?.restaurantId === activeRestaurant.id && !activeMenu.isDevFixture;
+  const credit = (photo: typeof placePhotos[number]) => (
+    <figcaption className="text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">
+      Google Maps
+      {photo.authorAttributions.map((author, index) => (
+        <span key={index}> · {author.uri
+          ? <a className="underline" href={author.uri} target="_blank" rel="noreferrer">{author.displayName}</a>
+          : author.displayName}</span>
+      ))}
+    </figcaption>
+  );
+
   const renderDishCard = (item: RankedDish, rankIndex?: number) => {
     const isExpanded = expandedIds.has(item.dish.id);
     const isBlocked = item.restrictionStatus === 'blocked';
     const isWarning = item.restrictionStatus === 'warning';
     const userPhotoMealId = diaryPhoto(item.dish);
+    const selected = canPick && placePhotos.find(photo => photo.name === chosen[item.dish.id]);
     const branch = branchMatch(item.dish);
     const restaurantPhoto = branch && !online.failed.has(branch.src) ? branch : null;
-    const menuPhoto = restaurantPhoto ? undefined : menuPhotos.get(item.dish.id);
+    const menuPhoto = selected || restaurantPhoto ? undefined : menuPhotos.get(item.dish.id);
     const web = searchPhotos ? online.get(item.dish) : null;
     const candidate = restaurantPhoto ?? (web && !online.failed.has(web.src) ? web : dishPhoto(item.dish.originalName));
-    const example = userPhotoMealId || menuPhoto || !candidate || online.failed.has(candidate.src) ? null : candidate;
+    const example = selected || userPhotoMealId || menuPhoto || !candidate || online.failed.has(candidate.src) ? null : candidate;
     const label = restaurantPhoto ? t.scan.restaurantPhoto : t.scan.examplePhoto;
 
     return (
       <article
         key={item.dish.id}
-        className="u-card-elevated space-y-3 p-4"
+        className="u-card-elevated space-y-2 p-3"
         style={
           isBlocked
             ? { borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)' }
@@ -516,8 +560,14 @@ export function ScanPage() {
               : undefined
         }
       >
+        {selected && !userPhotoMealId && (
+          <figure className="flex items-center gap-3">
+            <img src={selected.proxyUrl} alt={item.dish.translatedName} className="size-20 rounded-lg object-cover" />
+            {credit(selected)}
+          </figure>
+        )}
         {example && (
-          <figure className="-mx-4 -mt-4">
+          <figure className="flex items-center gap-3">
             <img
               key={example.src}
               src={example.src}
@@ -525,9 +575,9 @@ export function ScanPage() {
               onError={() => online.onFailure(example.src)}
               alt={`${label} · ${item.dish.translatedName}`}
               loading="lazy"
-              className="aspect-[2/1] w-full rounded-t-2xl object-cover"
+              className="size-20 shrink-0 rounded-lg object-cover"
             />
-            <figcaption className="flex flex-wrap items-center gap-x-2 px-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
               <span>{label}</span>
               <a className="inline-flex min-h-11 max-w-full items-center break-all underline" href={example.source} target="_blank" rel="noreferrer">
                 © {example.author}
@@ -538,7 +588,7 @@ export function ScanPage() {
             </figcaption>
           </figure>
         )}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           {(userPhotoMealId || menuPhoto) && (
             <figure className="shrink-0 space-y-0.5 text-center">
               <img
@@ -553,16 +603,21 @@ export function ScanPage() {
               </figcaption>
             </figure>
           )}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-[1_0_7rem]">
+            <div className="flex flex-wrap items-center gap-1">
               {rankIndex !== undefined && !isBlocked && (
                 <span
-                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums"
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-semibold tabular-nums"
                   style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
                 >
                   {rankIndex + 1}
                 </span>
               )}
+              <h3 className="min-w-0 flex-1 font-serif-display text-lg font-semibold leading-tight [overflow-wrap:anywhere]">
+                {item.dish.translatedName}
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-1">
               {item.isSignature && (
                 <span
                   className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -585,10 +640,7 @@ export function ScanPage() {
                 </span>
               )}
             </div>
-            <h3 className="mt-1 font-serif-display text-xl font-bold leading-snug">
-              {item.dish.translatedName}
-            </h3>
-            <p className="text-sm" style={{ color: 'var(--ink-muted)' }}>
+            <p className="text-xs [overflow-wrap:anywhere]" style={{ color: 'var(--ink-muted)' }}>
               {item.dish.originalName}
             </p>
           </div>
@@ -631,70 +683,68 @@ export function ScanPage() {
           </div>
         )}
 
-        {/* Distinct v3 Score Strip */}
-        <div
-          className="grid grid-cols-[1fr_1fr_1fr_1.45fr] items-end gap-1 border-y py-2 text-center tabular-nums"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <div>
-            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {t.scan.scoreOverall}
-            </div>
-            <div className="text-lg font-semibold leading-5 text-[var(--primary)]">{item.overallScore ?? t.scan.unavailable}</div>
-          </div>
-          <div>
-            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {t.scan.scoreTaste}
-            </div>
-            <div className="text-sm font-semibold">{item.personalTasteScore}</div>
-          </div>
-          <div>
-            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {t.scan.scoreReviews}
-            </div>
-            <div className="text-sm font-semibold">{item.dishReviewScore ?? t.scan.unavailable}</div>
-          </div>
-          <div>
-            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {t.scan.scoreConfidence}
-            </div>
-            <div className="text-sm font-semibold capitalize">{item.evidenceConfidenceLevel}</div>
-          </div>
-        </div>
-
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-          {item.shortReason}
-        </p>
-
-        {/* Action row (all >= 44px touch targets) */}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary flex-1 whitespace-nowrap px-3 text-xs">
-            <Languages className="h-4 w-4" aria-hidden="true" />
-            <span>{t.scan.waiterBtn}</span>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary min-w-0 flex-1 px-2 text-xs">
+            {t.scan.waiterBtn}
           </button>
-          <button type="button" onClick={() => setRatingDish(item.dish)} className="u-btn-secondary text-xs">
-            <Star className="h-4 w-4" aria-hidden="true" />
-            <span>{t.scan.rateBtn}</span>
+          <button type="button" onClick={() => setRatingDish(item.dish)} className="u-btn-secondary gap-1 px-2 text-xs">
+            <Star className="size-4" aria-hidden="true" />{t.scan.rateBtn}
           </button>
-          <button type="button" onClick={() => setEditingDish(item.dish)} className="u-btn-secondary text-xs">
-            <Edit3 className="h-4 w-4" aria-hidden="true" />
-            <span>{t.scan.editBtn}</span>
+          <button type="button" aria-label={t.scan.editBtn} title={t.scan.editBtn} onClick={() => setEditingDish(item.dish)} className="u-btn-secondary size-11 shrink-0 p-0">
+            <Edit3 className="size-4" aria-hidden="true" />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => toggleExpand(item.dish.id)}
-          aria-expanded={isExpanded}
-          className="flex min-h-11 w-full items-center justify-between border-t pt-2 text-xs font-medium"
-          style={{ borderColor: 'var(--border)', color: 'var(--primary)' }}
-        >
-          <span>{t.scan.whyBtn}</span>
-          {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] text-xs font-semibold text-[var(--primary)]">
+          <button type="button" onClick={() => toggleExpand(item.dish.id)} aria-expanded={isExpanded}
+            aria-label={t.scan.whyBtn} className="inline-flex min-h-11 items-center gap-1">
+            {t.scan.scoreOverall} {item.overallScore ?? t.scan.unavailable}
+            {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          </button>
+          {!userPhotoMealId && !activeMenu?.isDevFixture && (
+            <button type="button" className="inline-flex min-h-11 items-center gap-1"
+              onClick={() => canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish)}>
+              <ImagePlus className="size-4" aria-hidden="true" />
+              {canPick ? t.scan.branchImages : t.modals.identifyBranch}
+            </button>
+          )}
+        </div>
         {isExpanded && (
           <div className="space-y-2.5 text-xs">
+            {/* Distinct v3 Score Strip */}
+            <div
+              className="grid grid-cols-[1fr_1fr_1fr_1.45fr] items-end gap-1 border-y py-2 text-center tabular-nums"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+            >
+              <div>
+                <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  {t.scan.scoreOverall}
+                </div>
+                <div className="text-lg font-semibold leading-5 text-[var(--primary)]">{item.overallScore ?? t.scan.unavailable}</div>
+              </div>
+              <div>
+                <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  {t.scan.scoreTaste}
+                </div>
+                <div className="text-sm font-semibold">{item.personalTasteScore}</div>
+              </div>
+              <div>
+                <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  {t.scan.scoreReviews}
+                </div>
+                <div className="text-sm font-semibold">{item.dishReviewScore ?? t.scan.unavailable}</div>
+              </div>
+              <div>
+                <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  {t.scan.scoreConfidence}
+                </div>
+                <div className="text-sm font-semibold capitalize">{item.evidenceConfidenceLevel}</div>
+              </div>
+            </div>
+
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              {item.shortReason}
+            </p>
+
             {item.dish.translatedDescription && (
               <p className="leading-relaxed">{item.dish.translatedDescription}</p>
             )}
@@ -930,7 +980,7 @@ export function ScanPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setBranchModalOpen(true)}
+                onClick={() => openBranchSearch()}
                 className="u-btn-secondary px-3 text-xs"
               >
                 {activeRestaurant ? t.modals.changeBranch : t.modals.identifyBranch}
@@ -1324,6 +1374,38 @@ export function ScanPage() {
         restaurant={activeRestaurant}
       />
 
+      <ModalDialog open={Boolean(photoDish && canPick)} onClose={() => setPhotoDish(null)}
+        title={photoDish?.translatedName ?? ''} subtitle={activeRestaurant?.name}>
+        {photoDish && activeRestaurant && (
+          <div className="space-y-3 text-sm">
+            <p>{t.scan.pickPhoto}</p>
+            {photosLoading ? t.scan.loadingPhotos : photosError || (!placePhotos.length && t.scan.noPhotosFound)}
+            <div className="grid grid-cols-2 gap-3">
+              {placePhotos.map(photo => (
+                <figure key={photo.name}>
+                  <button type="button" className="w-full" aria-pressed={chosen[photoDish.id] === photo.name}
+                    onClick={() => {
+                      setChosen({ ...chosen, [photoDish.id]: photo.name });
+                      setPhotoDish(null);
+                    }}>
+                    <img src={photo.proxyUrl} alt={activeRestaurant.name} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                  </button>
+                  {credit(photo)}
+                </figure>
+              ))}
+            </div>
+            {chosen[photoDish.id] && <button type="button" className="u-btn-secondary" onClick={() => {
+              setChosen({ ...chosen, [photoDish.id]: '' });
+              setPhotoDish(null);
+            }}>{t.scan.clearPhoto}</button>}
+            <a className="flex min-h-11 items-center gap-2 underline" target="_blank" rel="noreferrer"
+              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent([photoDish.originalName, activeRestaurant.name, activeRestaurant.formattedAddress].filter(Boolean).join(' '))}`}>
+              {t.scan.imageSearch}<ExternalLink className="size-4" />
+            </a>
+          </div>
+        )}
+      </ModalDialog>
+
       <ModalDialog
         open={branchModalOpen}
         onClose={() => setBranchModalOpen(false)}
@@ -1356,11 +1438,13 @@ export function ScanPage() {
 
           {branchTab === 'search' && (
             <div className="space-y-3">
+              <p className="text-xs text-[var(--ink-muted)]">{t.scan.hintHelp}</p>
               <div className="flex gap-2">
                 <input
                   type="search"
-                  className="u-input"
-                  placeholder="Restaurant name + ward/city…"
+                  className="u-input min-w-0"
+                  aria-label={t.scan.branchHint}
+                  placeholder={t.scan.branchHint}
                   value={branchQuery}
                   onChange={(e) => setBranchQuery(e.target.value)}
                 />
@@ -1380,7 +1464,7 @@ export function ScanPage() {
                 className="u-btn-secondary w-full text-xs"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
-                <span>Find Nearby Using GPS</span>
+                <span>{t.scan.gpsSearch}</span>
               </button>
             </div>
           )}

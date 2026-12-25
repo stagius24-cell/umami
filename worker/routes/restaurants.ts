@@ -349,12 +349,12 @@ restaurantRoutes.get('/photo-media', async (c) => {
   if (!allowed) return c.json({ error: 'Too many photo requests. Please wait a minute.' }, 429);
 
   const photoName = c.req.query('name') ?? '';
-  if (!/^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,240}$/.test(photoName)) {
+  if (!/^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,2048}$/.test(photoName)) {
     return c.json({ error: 'Invalid Places photo reference' }, 400);
   }
 
   try {
-    const { body, contentType } = await fetchPlacePhotoMedia(c.env, photoName, 640);
+    const { body, contentType } = await fetchPlacePhotoMedia(c.env, user.id, photoName, 640);
     return new Response(body, {
       status: 200,
       headers: {
@@ -367,6 +367,7 @@ restaurantRoutes.get('/photo-media', async (c) => {
     if (err instanceof ProviderNotConfiguredError) {
       return c.json({ error: err.message, code: err.code }, 503);
     }
+    if (err instanceof BudgetExceededError) return c.json({ error: err.message, code: err.code }, 429);
     return c.json({ error: 'Could not load restaurant photo' }, 502);
   }
 });

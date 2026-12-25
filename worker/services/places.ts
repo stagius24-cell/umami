@@ -562,7 +562,7 @@ export interface PlacePhotoMeta {
   proxyUrl: string;
 }
 
-const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,240}$/;
+const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,2048}$/;
 
 /**
  * Fetches ephemeral restaurant-level photo metadata from Places API (New) v1.
@@ -642,6 +642,7 @@ export async function getPlacePhotos(
  */
 export async function fetchPlacePhotoMedia(
   env: WorkerEnv,
+  userId: string,
   photoName: string,
   maxWidthPx = 640,
 ): Promise<{ body: ReadableStream | ArrayBuffer; contentType: string }> {
@@ -651,11 +652,28 @@ export async function fetchPlacePhotoMedia(
   }
   const safeWidth = Math.min(1200, Math.max(200, Math.round(maxWidthPx)));
   const url = `${PLACES_BASE}/${photoName}/media?maxWidthPx=${safeWidth}`;
+  const cost = 0.007; // Google Places photo media, USD per request
+  const budget = await reserveBudget(env, {
+    userId, provider: 'google_places', endpoint: 'places:photoMedia', reservedCostUsd: cost,
+  });
+  if (!budget.allowed) throw new BudgetExceededError(budget.reason);
+  const started = Date.now();
   const res = await fetch(url, {
     method: 'GET',
     signal: AbortSignal.timeout(10_000),
     headers: { 'X-Goog-Api-Key': apiKey },
+  }).catch(async (error: unknown) => {
+    await markReservationUncertain(env.DB, budget.reservation, Date.now() - started);
+    throw error;
   });
+  const latencyMs = Date.now() - started;
+  if (res.status >= 500) {
+    await markReservationUncertain(env.DB, budget.reservation, latencyMs);
+  } else {
+    await settleBudgetReservation(env.DB, budget.reservation, {
+      latencyMs, status: res.ok ? 'settled' : 'error', actualCostUsd: res.ok ? cost : 0,
+    });
+  }
   if (!res.ok) {
     throw new Error(`Google Places photo media failed (${res.status})`);
   }
