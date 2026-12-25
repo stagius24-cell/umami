@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
+  ScanLine,
+  SlidersHorizontal,
   Download,
   Edit3,
   Plus,
@@ -18,6 +19,8 @@ import { MealRatingModal } from '@/components/MealRatingModal';
 export function DiaryPage() {
   const {
     t,
+    settings,
+    setActiveTab,
     profiles,
     diaryEntries,
     pendingSyncCount,
@@ -29,6 +32,7 @@ export function DiaryPage() {
     showToast,
   } = useApp();
 
+  const [panel, setPanel] = useState<'filters' | 'export' | null>(null);
   const [filterText, setFilterText] = useState('');
   const [profileFilter, setProfileFilter] = useState('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -121,29 +125,26 @@ export function DiaryPage() {
     return `/api/diary/export?${qs.toString()}`;
   };
 
+  const hasMeals = diaryEntries.length > 0;
+  const filterCount = [profileFilter !== 'all', favoritesOnly, againOnly].filter(Boolean).length;
+  const clearFilters = () => {
+    setFilterText('');
+    setProfileFilter('all');
+    setFavoritesOnly(false);
+    setAgainOnly(false);
+    setPanel(null);
+  };
+
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.diary.title}</h1>
-          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-            {filtered.length} / {diaryEntries.length} ({t.diary.localFilteringNote})
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a href={exportUrl('json')} download="umami-food-diary.json" className="u-btn-secondary px-3 text-xs">
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.diary.exportJson}</span>
-          </a>
-          <a href={exportUrl('csv')} download="umami-food-diary.csv" className="u-btn-secondary px-3 text-xs">
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.diary.exportCsv}</span>
-          </a>
-          <button type="button" onClick={openNew} className="u-btn-primary text-xs">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t.diary.addMeal}</span>
+    <div className="space-y-3">
+      <header className="flex min-h-11 items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t.diary.title}</h1>
+        {hasMeals && (
+          <button type="button" onClick={openNew}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+            <Plus className="size-4" aria-hidden="true" />{t.diary.addMeal}
           </button>
-        </div>
+        )}
       </header>
 
       {pendingSyncCount > 0 && (
@@ -251,192 +252,134 @@ export function DiaryPage() {
         </section>
       )}
 
-      <search>
-        <div className="u-card space-y-2.5 p-3">
+      {!hasMeals && (
+        <section className="mx-auto flex max-w-xs flex-col items-center px-3 pt-[clamp(1.5rem,10dvh,6rem)] text-center [@media(max-height:650px)]:pt-3">
+          <DiaryIllustration />
+          <h2 className="mt-6 font-serif-display text-[22px] font-semibold tracking-tight">{t.diary.emptyTitle}</h2>
+          <p className="mt-2 max-w-64 text-sm leading-relaxed text-[var(--ink-muted)]">{t.diary.empty}</p>
+          <button type="button" onClick={openNew} className="u-btn-primary mt-6 min-w-44 rounded-full">
+            <Plus className="size-4" aria-hidden="true" />{t.diary.addMeal}
+          </button>
+          <button type="button" onClick={() => setActiveTab('scan')}
+            className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)]">
+            <ScanLine className="size-4" aria-hidden="true" />{t.ask.openScan}
+          </button>
+        </section>
+      )}
+
+      {hasMeals && (
+        <search>
           <div className="relative">
-            <label htmlFor="diary-search" className="sr-only">
-              Filter food diary
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
-              style={{ color: 'var(--ink-muted)' }}
-              aria-hidden="true"
-            />
-            <input
-              id="diary-search"
-              type="search"
-              className="u-input pl-9"
-              placeholder={t.diary.filterPlaceholder}
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-            />
+            <label htmlFor="diary-search" className="sr-only">{t.diary.filterPlaceholder}</label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
+            <input id="diary-search" type="search" className="u-input h-12 rounded-2xl pl-9"
+              placeholder={t.diary.filterPlaceholder} value={filterText} onChange={e => setFilterText(e.target.value)} />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="diary-profile" className="sr-only">
-              Filter by profile
-            </label>
-            <select
-              id="diary-profile"
-              className="u-input min-h-11 w-auto py-1.5 text-xs font-medium"
-              value={profileFilter}
-              onChange={(e) => setProfileFilter(e.target.value)}
-            >
+          <div className="flex items-center gap-4 border-b border-[var(--border)] py-1 text-xs font-semibold text-[var(--ink-muted)]">
+            <button type="button" aria-controls="diary-filters" aria-expanded={panel === 'filters'}
+              onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
+              className="inline-flex min-h-11 items-center gap-1.5 text-[var(--primary)]">
+              <SlidersHorizontal className="size-4" aria-hidden="true" />{t.discover.filters}
+              {filterCount > 0 && <span className="rounded-full bg-[var(--sage)] px-1.5">{filterCount}</span>}
+            </button>
+            <span role="status" className="tabular-nums">{filtered.length} / {diaryEntries.length}</span>
+            <button type="button" aria-controls="diary-export" aria-expanded={panel === 'export'}
+              onClick={() => setPanel(panel === 'export' ? null : 'export')}
+              className="ml-auto inline-flex min-h-11 items-center gap-1.5">
+              <Download className="size-4" aria-hidden="true" />{t.diary.export}
+            </button>
+          </div>
+          <div id="diary-export" className={panel === 'export' ? 'mt-2 flex gap-2' : 'hidden'}>
+            <a href={exportUrl('json')} download="umami-food-diary.json" className="u-btn-secondary flex-1 text-xs">{t.diary.exportJson}</a>
+            <a href={exportUrl('csv')} download="umami-food-diary.csv" className="u-btn-secondary flex-1 text-xs">{t.diary.exportCsv}</a>
+          </div>
+          <div id="diary-filters" className={panel === 'filters' ? 'mt-3 grid grid-cols-2 gap-2' : 'hidden'}>
+            <label htmlFor="diary-profile" className="sr-only">{t.diary.allProfiles}</label>
+            <select id="diary-profile" className="u-input col-span-2 min-w-0"
+              value={profileFilter} onChange={e => setProfileFilter(e.target.value)}>
               <option value="all">{t.diary.allProfiles}</option>
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-
-            <button
-              type="button"
-              onClick={() => setFavoritesOnly((v) => !v)}
-              className="u-chip min-h-11"
-              data-active={favoritesOnly}
-            >
+            <button type="button" onClick={() => setFavoritesOnly(v => !v)}
+              className="u-chip px-1 text-xs" aria-pressed={favoritesOnly} data-active={favoritesOnly}>
               {t.diary.favorites}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setAgainOnly((v) => !v)}
-              className="u-chip min-h-11"
-              data-active={againOnly}
-            >
+            <button type="button" onClick={() => setAgainOnly(v => !v)}
+              className="u-chip px-1 text-xs" aria-pressed={againOnly} data-active={againOnly}>
               {t.diary.wouldOrderAgain}
             </button>
           </div>
-        </div>
-      </search>
+        </search>
+      )}
 
-      {filtered.length === 0 ? (
-        <div className="u-card flex flex-col items-center gap-2 px-4 py-10 text-center">
-          <BookOpen className="h-7 w-7" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <p className="max-w-xs text-sm" style={{ color: 'var(--ink-muted)' }}>
-            {t.diary.empty}
-          </p>
+      {hasMeals && !filtered.length && (
+        <div className="py-8 text-center text-sm">
+          <p>{t.diary.noMatches}</p>
+          <button type="button" onClick={clearFilters} className="min-h-11 font-semibold text-[var(--primary)]">
+            {t.diary.clear}
+          </button>
         </div>
-      ) : (
-        <div className="space-y-3">
+      )}
+
+      {filtered.length > 0 && (
+        <div className="divide-y divide-[var(--border)]">
           {filtered.map((entry) => {
-            const eatenDate = new Date(entry.eatenAt).toLocaleDateString(undefined, {
+            const eatenDate = new Date(entry.eatenAt).toLocaleDateString(settings.uiLanguage, {
               year: 'numeric',
               month: 'short',
               day: 'numeric',
             });
             return (
-              <article key={entry.id} className="u-card-elevated overflow-hidden">
-                <div className="flex gap-3 p-3.5">
-                  {entry.photoR2Key && (
-                    <img
-                      src={`/api/diary/photo/${entry.id}`}
-                      alt={entry.dishName}
-                      className="h-20 w-20 shrink-0 rounded-lg border object-cover"
-                      style={{ borderColor: 'var(--border)' }}
-                      loading="lazy"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="font-serif-display text-base font-semibold leading-snug">
-                          {entry.dishName}
-                        </h2>
-                        {entry.nativeDishName && (
-                          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                            {entry.nativeDishName}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <Star className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
-                        <span>{entry.rating}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      {entry.restaurantName && <span>{entry.restaurantName}</span>}
-                      {(entry.city || entry.countryCode) && (
-                        <span>{[entry.city, entry.countryCode].filter(Boolean).join(', ')}</span>
-                      )}
-                      <span>{eatenDate}</span>
-                      {entry.price !== null && (
-                        <span className="tabular-nums font-medium" style={{ color: 'var(--ink)' }}>
-                          {formatCurrency(entry.price, entry.currency)}
-                        </span>
-                      )}
-                      {entry.profileName && (
-                        <span className="rounded-full border px-1.5 py-0.2 text-[11px]" style={{ borderColor: 'var(--border)' }}>
-                          {entry.profileName}
-                        </span>
-                      )}
-                    </div>
-
-                    {entry.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {entry.tags.map((code) => (
-                          <span
-                            key={code}
-                            className="rounded-full border px-2 py-0.5 text-[11px]"
-                            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
-                          >
-                            {t.tags[code] ?? code}
-                          </span>
-                        ))}
-                        {entry.wouldOrderAgain && !entry.tags.includes('would_order_again') && (
-                          <span
-                            className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                            style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
-                          >
-                            Would order again
-                          </span>
-                        )}
-                        {entry.serviceOnlyIssue && (
-                          <span
-                            className="rounded-full border px-2 py-0.5 text-[11px]"
-                            style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-                          >
-                            Service-only (taste unchanged)
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {entry.notes && (
-                      <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                        {entry.notes}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-                        Rev {entry.serverRevision} · {entry.algorithmVersion}
-                      </span>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(entry)}
-                          className="u-btn-secondary px-3 text-xs"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyDeleteId === entry.id}
-                          onClick={() => void handleDelete(entry)}
-                          className="u-btn-secondary px-3 text-xs"
-                          style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t.common.delete}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+              <article key={entry.id} className="space-y-2 py-3 [overflow-wrap:anywhere]">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink-muted)]">
+                  <time dateTime={entry.eatenAt}>{eatenDate}</time>
+                  {entry.profileName && <span className="truncate">{entry.profileName}</span>}
                 </div>
+                <div className="flex items-start gap-3">
+                  {entry.photoR2Key && (
+                    <img src={`/api/diary/photo/${entry.id}`} alt={entry.dishName}
+                      className="size-16 shrink-0 rounded-xl object-cover" loading="lazy" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h2 className="text-base font-semibold leading-snug">{entry.dishName}</h2>
+                    {entry.nativeDishName && entry.nativeDishName !== entry.dishName && (
+                      <p className="text-sm text-[var(--ink-muted)]">{entry.nativeDishName}</p>
+                    )}
+                    <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                      {[entry.restaurantName, entry.city, entry.countryCode].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2 py-1 text-sm font-semibold text-[var(--accent)]">
+                    <Star className="size-3.5" fill="currentColor" aria-hidden="true" />
+                    {entry.rating}<span className="sr-only"> / 5</span>
+                  </span>
+                </div>
+                {(entry.tags.length > 0 || entry.wouldOrderAgain || entry.serviceOnlyIssue) && (
+                  <div className="flex flex-wrap gap-1.5 text-xs text-[var(--primary)]">
+                    {entry.tags.map(code => (
+                      <span key={code} className="rounded-md bg-[var(--sage)] px-2 py-1">{t.tags[code] ?? code}</span>
+                    ))}
+                    {entry.wouldOrderAgain && !entry.tags.includes('would_order_again') && (
+                      <span className="rounded-md bg-[var(--sage)] px-2 py-1">{t.tags.would_order_again}</span>
+                    )}
+                    {entry.serviceOnlyIssue && (
+                      <span className="rounded-md bg-[var(--warning-bg)] px-2 py-1 text-[var(--warning)]">{t.diary.serviceOnly}</span>
+                    )}
+                  </div>
+                )}
+                {entry.notes && <p className="text-sm leading-relaxed whitespace-pre-wrap">{entry.notes}</p>}
+                <footer className="flex items-center gap-2 text-xs font-semibold">
+                  {entry.price !== null && <span className="tabular-nums">{formatCurrency(entry.price, entry.currency)}</span>}
+                  <button type="button" onClick={() => openEdit(entry)}
+                    className="ml-auto inline-flex min-h-11 items-center gap-1.5 px-2 text-[var(--primary)]">
+                    <Edit3 className="size-3.5" aria-hidden="true" />{t.diary.edit}
+                  </button>
+                  <button type="button" disabled={busyDeleteId === entry.id} onClick={() => void handleDelete(entry)}
+                    aria-label={`${t.common.delete} · ${entry.dishName}`}
+                    className="grid size-11 shrink-0 place-items-center text-[var(--ink-muted)] hover:text-[var(--danger)]">
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                </footer>
               </article>
             );
           })}
@@ -452,5 +395,31 @@ export function DiaryPage() {
         editingEntry={editingEntry}
       />
     </div>
+  );
+}
+
+function DiaryIllustration() {
+  return (
+    <svg viewBox="0 0 180 134" className="w-44 text-[var(--primary)] [@media(max-height:650px)]:w-32" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="89" cy="68" r="62" stroke="none" fill="var(--sage)" />
+      <g transform="rotate(-9 86 67)">
+        <rect x="48" y="20" width="80" height="99" rx="9" fill="currentColor" />
+        <rect x="48" y="16" width="80" height="99" rx="9" fill="var(--surface)" />
+        <path d="M111 16v24l-6-5-6 5V16" fill="var(--accent)" stroke="var(--accent)" />
+        {[32, 46, 60, 74, 88, 102].map(y => (
+          <path key={y} d={`M42 ${y}h12`} strokeWidth="3.5" />
+        ))}
+        <circle cx="90" cy="67" r="21" fill="var(--sage)" />
+        <path d="M78 63c-1-7 11-13 16-7 4 5 12 5 8 15-2 6-8 9-14 6-5-2-13-2-10-14Z" fill="var(--surface)" />
+        <circle cx="90" cy="66" r="5" fill="var(--accent)" stroke="none" />
+        <path d="M68 96h44m-44 7h28" />
+      </g>
+      <g transform="rotate(23 142 80)">
+        <path d="M138 52h9v54l-4.5 11-4.5-11Z" fill="var(--surface)" />
+        <path d="M138 60h9v44h-9Z" fill="currentColor" />
+      </g>
+      <path d="M27 58q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Zm113-42q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Z" fill="var(--accent)" stroke="var(--accent)" />
+    </svg>
   );
 }

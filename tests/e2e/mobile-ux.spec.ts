@@ -160,6 +160,21 @@ test('1. mobile shell, landmarks, dynamic titles, touch targets, IME guard & 320
 
       await page.setViewportSize({ width: 320, height: 568 });
       await assertNoHorizontalOverflow(page, `${tab.label} @320px`);
+      if (tab.label === 'Diary') {
+        await expect(page.getByRole('search')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Log Meal' })).toBeInViewport();
+        const scanMenu = page.getByRole('button', { name: 'Scan a menu' });
+        const navBounds = await page.locator('nav').boundingBox();
+        const scanBounds = await scanMenu.boundingBox();
+        expect(scanBounds!.y + scanBounds!.height).toBeLessThanOrEqual(navBounds!.y);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await maybeShot(page, 'diary-empty.png');
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.getByRole('button', { name: 'Log Meal' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
     }
 
     // IME-safe Enter submit guard on Ask AI (Japanese / Korean / Vietnamese keyboards)
@@ -350,6 +365,18 @@ test('3. Family Meal Planner, independent allergy isolation, dark mode & adaptiv
     // Verify entry appears in Food Diary
     await clickBottomTab(page, 'Diary');
     await expect(page.getByText(/Jeju Black Pork|제주 흑돼지 삼겹살 구이/).first()).toBeVisible();
+
+    await maybeShot(page, 'diary-meal.png');
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('button', { name: /Favorites/ }).click();
+    await expect(page.getByText('No meals match your filters.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.locator('article')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Export' }).click();
+    await expect(page.getByRole('link', { name: 'CSV' })).toHaveAttribute('href', /format=csv/);
+    await expect(page.getByRole('link', { name: 'JSON' })).toHaveAttribute('href', /format=json/);
+    await assertMinTouchTargets(page, 'Diary with meal');
+    await assertNoHorizontalOverflow(page, 'Diary with meal');
 
     // Switch back to parent profile on My Taste and verify learned negative fatty/rich signal
     await clickBottomTab(page, 'My Taste');
