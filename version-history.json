@@ -1,5 +1,10 @@
 [
   {
+    "sha": "9fa94dba582bee4f96b5b474d7c2a7de1e95be1d",
+    "date": "2026-12-25",
+    "summary": "Translate Japanese and Korean menu category chips to English"
+  },
+  {
     "sha": "be95bc57562195e0a4d946f5db91c62470f75ffa",
     "date": "2026-12-25",
     "summary": "Display Match score as a visual power bar on dish cards"
@@ -43,10 +48,5 @@
     "sha": "7de38120da8912f1313b83fb9d581ae636f3a322",
     "date": "2026-12-25",
     "summary": "Streamline My Taste profile card and hide single-profile switcher pill"
-  },
-  {
-    "sha": "ce63b7f329f7549e7118d880f6fe1b001b2eaf89",
-    "date": "2026-12-25",
-    "summary": "Make From your ratings learned preferences a collapsible panel"
   }
 ]
