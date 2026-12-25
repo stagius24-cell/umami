@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+const coordinate = z.number().int().min(0).max(1000);
+export const imageRegionSchema = z.tuple([coordinate, coordinate, coordinate, coordinate])
+  .refine(([top, left, bottom, right]) => top < bottom && left < right);
+
 export const extractedDishSchema = z.object({
   originalName: z.string().trim().min(1).max(200),
   translatedName: z.string().trim().min(1).max(200),
@@ -18,7 +22,9 @@ export const extractedDishSchema = z.object({
   possibleAllergens: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   dietaryCompatibility: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
   extractionConfidence: z.number().min(0).max(1).default(0.5),
-  sourceImageRef: z.string().max(120).nullable().default(null),
+  sourceImageRef: z.string().max(120).nullable().catch(null),
+  // Invalid optional photo metadata must never discard a readable dish.
+  imageRegion: imageRegionSchema.nullable().catch(null),
 });
 
 export const extractedMenuResultSchema = z.object({
@@ -99,6 +105,12 @@ export const extractedMenuJsonSchema = {
           possibleAllergens: { type: 'array', items: { type: 'string' } },
           dietaryCompatibility: { type: 'array', items: { type: 'string' } },
           extractionConfidence: { type: 'number' },
+          imageRegion: {
+            type: ['array', 'null'],
+            items: { type: 'integer', minimum: 0, maximum: 1000 },
+            minItems: 4,
+            maxItems: 4,
+          },
           sourceImageRef: { type: ['string', 'null'] },
         },
         required: [

@@ -68,8 +68,10 @@ interface AppContextValue {
   setSelectedProfileIds: (ids: string[]) => void;
   toggleProfileSelection: (id: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  menuPhotos: ReadonlyMap<string, string>;
   setActiveMenuBundle: (bundle: {
     menu: MenuScanRecord;
+    photos?: ReadonlyMap<string, string>;
     restaurant: Restaurant | null;
     research: ResearchBundle | null;
   }) => void;
@@ -121,6 +123,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [recentMenus, setRecentMenus] = useState<MenuListItem[]>([]);
   const [savedRestaurants, setSavedRestaurants] = useState<Restaurant[]>([]);
+  const [menuPhotos, setMenuPhotos] = useState<ReadonlyMap<string, string>>(new Map());
   const [activeMenu, setActiveMenu] = useState<MenuScanRecord | null>(null);
   const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(null);
   // Ephemeral request-memory research — never persisted to IndexedDB/D1!
@@ -304,8 +307,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setActiveMenuBundle = useCallback(
-    (bundle: { menu: MenuScanRecord; restaurant: Restaurant | null; research: ResearchBundle | null }) => {
+    (bundle: { menu: MenuScanRecord; photos?: ReadonlyMap<string, string>; restaurant: Restaurant | null; research: ResearchBundle | null }) => {
       cancelActiveResearch();
+      setMenuPhotos(bundle.photos ?? new Map());
       setActiveMenu(bundle.menu);
       setActiveRestaurant(bundle.restaurant);
       setActiveResearch(bundle.research);
@@ -325,6 +329,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         const cached = await cacheGet<MenuScanRecord>(`menu:${menuId}`);
         if (cached) {
+          setMenuPhotos(new Map());
           setActiveMenu(cached);
           setActiveResearch(null);
           showToast('Loaded cached menu offline.');
@@ -633,6 +638,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setProfiles([]);
     setSelectedProfileIds([]);
+    setMenuPhotos(new Map());
     setActiveMenu(null);
     setActiveRestaurant(null);
     setActiveResearch(null);
@@ -728,6 +734,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSelectedProfileIds,
         toggleProfileSelection,
         updateSettings,
+        menuPhotos,
         setActiveMenuBundle,
         loadMenuById,
         linkRestaurantToActiveMenu,

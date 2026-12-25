@@ -258,8 +258,13 @@ menuRoutes.post('/scan', async (c) => {
     defaultCuisine = 'thai';
   }
 
+  // Return coordinates only with the original upload. Cache keys ignore page order.
+  const regions = new Map<string, [number, number, number, number]>();
   for (const dish of extraction.data.dishes) {
     const dishId = crypto.randomUUID();
+    if (dish.imageRegion && validatedImages.some((_, i) => dish.sourceImageRef === `page-${i + 1}`)) {
+      regions.set(dishId, dish.imageRegion);
+    }
     const canonical = resolveCanonicalDish(dish.originalName, dish.translatedName);
     const norm = normalizeDishAttributes(
       {
@@ -333,6 +338,10 @@ menuRoutes.post('/scan', async (c) => {
 
   await c.env.DB.batch(stmts);
   const loaded = await loadMenuWithDishes(c.env.DB, user.id, menuScanId);
+  for (const dish of loaded?.menu.dishes ?? []) {
+    const region = regions.get(dish.id);
+    if (region) dish.imageRegion = region;
+  }
   return c.json(
     {
       ...loaded,

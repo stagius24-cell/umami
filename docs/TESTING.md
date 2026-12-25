@@ -1,6 +1,7 @@
 # Testing Plan — Umami (v3)
 
 ## 1. Unit Tests (`pnpm test:unit`, `tests/unit/*.test.ts`)
+- **`menuPhotos.test.ts`** checks normalized photo bounds and preserves dishes when optional coordinates are invalid.
 - **`evidence.test.ts`**:
   - Configurable quality weights (`1.0` review, `0.9` publication, `0.7` blog, `0.3` vague, `0.0` official).
   - Official signature claims excluded from customer sentiment.
@@ -60,13 +61,16 @@
 ## 3. Playwright Mobile E2E Tests (`pnpm test:e2e`, `tests/e2e/mobile-ux.spec.ts`)
 - Configured in `playwright.config.ts` (`390×844` mobile Chromium, auto-resolves system Chrome or `/opt/ms-playwright`, `webServer` runs `pnpm db:migrate:local` + Vite/Miniflare on `http://127.0.0.1:4173`; zero API keys needed).
 - Optional screenshot export when `E2E_SCREENSHOT_DIR` is set (excluded from Git).
-- Covers 4 end-to-end journeys with automatic account cleanup (`DELETE /api/auth/account`) and zero console/page errors:
+- Covers 5 end-to-end journeys with automatic account cleanup (`DELETE /api/auth/account`) and zero console/page errors:
   1. **Shell, Landmarks, Dynamic Titles, Touch Targets, IME Guard & 320px/390px Overflow**: skip link, single `<h1>` per view, `nav[aria-label="Primary"]`, dynamic `<title>`, zero horizontal overflow at `390×844` and `320×568`, programmatic `≥ 44px` interactive control height check, and JP/KR/VI IME-safe Enter submit guard on **Ask AI**.
   2. **South Korea (`kr_seoul`) Dev Fixture & Korean Waiter Card**: `DEV FIXTURE` badge, `₩` prices, **Open in Naver Map** + **Open in KakaoMap** links (no Google Maps link), Tailwind v4 `pl-9` search input padding check, `한국어` default waiter modal, quantity increment, and `Escape` dismiss.
   3. **Family Meal Planner, Independent Allergy Isolation, Dark Mode & Taste Learning**: adds child profile (`Minji`, `shellfish` allergy via `Quick Editor (No AI)`), selects both profiles + `Family Match`, verifies per-person picks, à la carte table plan, non-set-menu notice, and `해물파전` exclusion; toggles Dark Mode; rates `제주 흑돼지 삼겹살 구이` `2★` + `Too fatty`, verifies Diary entry and learned negative signal in **My Taste**.
   4. **Discover Place-ID-less Korean Branch & Vietnamese UI**: parses `https://map.naver.com/p/entry/place/1234567890` without Google Place ID, saves branch with Naver/Kakao links, switches UI to `vi` (`<html lang="vi">`, `nav[aria-label="Chính"]`), checks search input padding, and verifies zero overflow at `390×844` and `320×568`.
 
+  5. **Menu photo** uses a labeled fixture with two synthetic pages to verify the second-page crop, thumbnail color, matching dish and 320px layout.
+
 ## 4. California Pre-Trip Field-Testing Checklist (Once API Keys Are Added)
+- [ ] Scan a new multi-page menu with printed photos. Check photo alignment, text-only dishes, ambiguous shared platters and diary photo priority.
 - [ ] Real vertical, handwritten, dimly lit, and 4-page printed Japanese menus (verify adaptive 1280px vs 2048px legibility).
 - [ ] Korean restaurant test in California / Seoul (Hangul menu scan, manual/Naver Map branch link, Naver/Kakao direction buttons, Korean Show to Waiter card).
 - [ ] Ambiguous chain/branch names (verify exact branch prompt, never mixed reviews).

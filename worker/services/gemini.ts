@@ -196,7 +196,7 @@ export async function extractMenuFromImages(
 
   const runExtraction = async (model: string) => {
     // Conservative multimodal input token estimate: ~1,600 tokens per menu page + prompt overhead
-    const estInputTokens = images.length * 1600 + 600;
+    const estInputTokens = images.length * 1600 + 750;
     const maxCost = estimateMaxGeminiReservationUsd(model, estInputTokens, maxOutputTokens);
     const reservationRes = await reserveBudget(env, {
       userId,
@@ -224,6 +224,7 @@ export async function extractMenuFromImages(
           '- Separate confirmedIngredients (explicitly stated or plainly depicted on the menu) from inferredIngredients (common unstated preparation components such as soy sauce, dashi, mirin, wheat noodles).',
           '- Flag possibleAllergens conservatively when appropriate (shellfish, fish, peanut, tree_nut, soy, wheat_gluten, egg, dairy, sesame, buckwheat, pork, beef, alcohol).',
           '- Populate sourceImageRef with the matching page label (e.g. "page-1", "page-2").',
+          '- Only for a clearly matching food photo on that page, return imageRegion tightly around the photo as [top, left, bottom, right] integers normalized from 0 to 1000 relative to the entire page (origin top left). Exclude text, prices and adjacent dishes. Omit for shared, ambiguous or absent photos.',
           '- Set extractionConfidence (0.0 to 1.0) honestly per dish and overallConfidence for the menu.',
           '- Detect restaurant name if visibly printed on the menu.',
         ].join('\n'),

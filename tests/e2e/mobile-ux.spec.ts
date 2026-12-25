@@ -397,3 +397,53 @@ test('4. Discover Place-ID-less Korean branch (Naver Map URL) + Vietnamese UI to
     await deleteCurrentAccount(page);
   }
 });
+
+test('5. Labeled dev fixture crops a matching photo from the second uploaded page', async ({ page, context }) => {
+  try {
+    await registerFreshUser(page, context, 241);
+    const origin = new URL(page.url()).origin;
+    const response = await page.request.post('/api/menus/dev-fixture', {
+      headers: { Origin: origin },
+      data: { preset: 'kr_seoul', targetLanguage: 'en' },
+    });
+    expect(response.ok()).toBeTruthy();
+    const fixture = await response.json();
+    expect(fixture.menu.isDevFixture).toBe(true);
+    fixture.menu.pageCount = 2;
+    Object.assign(fixture.menu.dishes[0], { sourceImageRef: 'page-2', imageRegion: [0, 500, 500, 1000] });
+    await page.route('**/api/menus/scan', route => route.fulfill({ json: fixture }));
+
+    const images = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 400;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = 'red';
+      ctx.fillRect(0, 0, 800, 400);
+      const first = canvas.toDataURL();
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(400, 0, 400, 200);
+      return [first, canvas.toDataURL()];
+    });
+    await page.locator('input[type=file][multiple]').setInputFiles(images.map((url, i) => ({
+      name: `page-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64'),
+    })));
+    await expect(page.getByAltText('Menu page 2')).toBeVisible();
+    await page.getByRole('button', { name: 'Analyze Menu' }).click();
+    await expect(page.getByText('DEV FIXTURE').first()).toBeVisible();
+    const photo = page.locator('figure').filter({ hasText: 'Menu photo' }).locator('img').first();
+    await expect(photo).toHaveAttribute('alt', fixture.menu.dishes[0].translatedName);
+    await photo.scrollIntoViewIfNeeded();
+    const blue = await photo.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.drawImage(img, 0, 0, 1, 1);
+      return ctx.getImageData(0, 0, 1, 1).data[2];
+    });
+    expect(blue).toBeGreaterThan(240);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await assertNoHorizontalOverflow(page, 'Menu photo @320px');
+  } finally {
+    await deleteCurrentAccount(page);
+  }
+});

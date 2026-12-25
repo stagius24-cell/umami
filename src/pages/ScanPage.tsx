@@ -1,3 +1,4 @@
+import { cropMenuPhotos } from '@/lib/menuPhotos';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -68,6 +69,7 @@ export function ScanPage() {
     setRankingMode,
     recommendation,
     rankingLoading,
+    menuPhotos,
     setActiveMenuBundle,
     loadMenuById,
     linkRestaurantToActiveMenu,
@@ -209,7 +211,8 @@ export function ScanPage() {
         restaurantId: activeRestaurant?.id ?? null,
         highAccuracy: quality === 'dense',
       });
-      setActiveMenuBundle(bundle);
+      const photos = await cropMenuPhotos(pages, bundle.menu.dishes);
+      setActiveMenuBundle({ ...bundle, photos });
       setPages([]);
       if (bundle.cacheHit) {
         showToast(t.toasts.matchedCachedScan);
@@ -265,7 +268,7 @@ export function ScanPage() {
       ...activeMenu,
       dishes: activeMenu.dishes.map((d) => (d.id === updated.id ? updated : d)),
     };
-    setActiveMenuBundle({ menu: nextMenu, restaurant: activeRestaurant, research: activeResearch });
+    setActiveMenuBundle({ menu: nextMenu, photos: menuPhotos, restaurant: activeRestaurant, research: activeResearch });
   };
 
   const handleBranchSearch = async (useGps = false) => {
@@ -470,6 +473,7 @@ export function ScanPage() {
     const isExpanded = expandedIds.has(item.dish.id);
     const isBlocked = item.restrictionStatus === 'blocked';
     const isWarning = item.restrictionStatus === 'warning';
+    const menuPhoto = menuPhotos.get(item.dish.id);
     const userPhotoMealId =
       diaryPhotoByDish.get(item.dish.id) ??
       diaryPhotoByDish.get(`orig:${item.dish.originalName.trim().toLowerCase()}`) ??
@@ -489,17 +493,17 @@ export function ScanPage() {
         }
       >
         <div className="flex items-start justify-between gap-3">
-          {userPhotoMealId && (
+          {(userPhotoMealId || menuPhoto) && (
             <figure className="shrink-0 space-y-0.5 text-center">
               <img
-                src={`/api/diary/photo/${userPhotoMealId}`}
+                src={userPhotoMealId ? `/api/diary/photo/${userPhotoMealId}` : menuPhoto}
                 alt={item.dish.translatedName}
                 loading="lazy"
                 className="h-16 w-16 rounded-lg border object-cover"
                 style={{ borderColor: 'var(--border)' }}
               />
               <figcaption className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                {t.scan.yourPhoto}
+                {userPhotoMealId ? t.scan.yourPhoto : t.scan.menuPhoto}
               </figcaption>
             </figure>
           )}

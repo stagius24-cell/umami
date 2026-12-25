@@ -176,6 +176,8 @@ export interface Dish {
   canonicalDishKey: string | null;
   aliases: string[];
   sourceImageRef: string | null;
+  /** Fresh scans only. [top, left, bottom, right] in thousandths of the source page. */
+  imageRegion?: [number, number, number, number];
   originalName: string;
   translatedName: string;
   originalDescription: string | null;
