@@ -1,5 +1,10 @@
 [
   {
+    "sha": "df08a50343da7bffb999358a477b935b0e570dc8",
+    "date": "2026-12-25",
+    "summary": "Simplify preferences layout and default the app to English"
+  },
+  {
     "sha": "49ed00e5ceead50ee841574bc115a262d242f805",
     "date": "2026-12-25",
     "summary": "Remove Gemini Neon and cap escalation at Gemini Helium"
@@ -43,10 +48,5 @@
     "sha": "a043a638fe64c529106fcaf197c9bca047ce6ee5",
     "date": "2026-12-25",
     "summary": "Allow longer menu scans and explain incomplete results without blaming photo quality"
-  },
-  {
-    "sha": "273373836c1d33e942e7624da61a89b1f0a9f532",
-    "date": "2026-12-25",
-    "summary": "Give taste profiles a full phone screen with wrapping fields and five-stop sliders"
   }
 ]

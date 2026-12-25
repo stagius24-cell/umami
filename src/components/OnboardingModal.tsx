@@ -5,11 +5,13 @@ import { CANONICAL_ALLERGENS, DIETARY_RULES } from '@shared/data/allergens';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from './ModalDialog';
+import { TasteQuiz } from './TasteQuiz';
 
 interface OnboardingModalProps {
   open: boolean;
   onClose: () => void;
   profile: ProfileWithPreferences;
+  initialTab?: 'quiz' | 'manual' | 'ai';
 }
 
 const listToText = (arr: string[]) => arr.join(', ');
@@ -19,9 +21,9 @@ const textToList = (txt: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps) {
+export function OnboardingModal({ open, onClose, profile, initialTab = 'quiz' }: OnboardingModalProps) {
   const { t, settings, refreshProfiles, showToast, activeMenu, rerunRanking } = useApp();
-  const [tab, setTab] = useState<'ai' | 'manual'>('ai');
+  const [tab, setTab] = useState<'quiz' | 'manual' | 'ai'>(initialTab);
   const [description, setDescription] = useState(profile.explicit.rawOnboardingText ?? '');
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -33,13 +35,14 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
 
   useEffect(() => {
     if (open) {
+      setTab(initialTab);
       setTyped({});
       setDraft(profile.explicit);
       setDescription(profile.explicit.rawOnboardingText ?? '');
       setAiError(null);
       setAiSummary(null);
     }
-  }, [open, profile]);
+  }, [open, profile, initialTab]);
 
   const toggleItem = (key: 'allergies' | 'dietaryRestrictions', value: string) => {
     setDraft((prev) => {
@@ -78,14 +81,16 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveDraft = async () => {
     setSaving(true);
     try {
       await api.profiles.savePreferences(profile.id, {
         ...draft,
         rawOnboardingText: description.trim() || draft.rawOnboardingText,
       });
+      try {
+        localStorage.setItem(`umami_taste_quiz_dismissed_${profile.id}`, '1');
+      } catch { /* ignore storage errors */ }
       await refreshProfiles();
       if (activeMenu) await rerunRanking({ menu: activeMenu });
       showToast(`Saved taste profile for ${profile.name}.`);
@@ -97,17 +102,29 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
     }
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveDraft();
+  };
+
+  const handleSkipQuiz = () => {
+    try {
+      localStorage.setItem(`umami_taste_quiz_dismissed_${profile.id}`, '1');
+    } catch { /* ignore storage errors */ }
+    onClose();
+  };
+
   return (
     <ModalDialog
       maxWidthClass="taste-editor"
       open={open}
-      onClose={onClose}
+      onClose={handleSkipQuiz}
       title={`${t.modals.onboardingTitle} — ${profile.name}`}
-      subtitle={t.modals.onboardingSubtitle}
+      subtitle={tab === 'quiz' ? 'Under 1 minute · Zero AI calls · Edit anytime.' : t.modals.onboardingSubtitle}
       footer={
         tab === 'manual' ? (
           <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={onClose} className="u-btn-secondary">
+            <button type="button" onClick={handleSkipQuiz} className="u-btn-secondary">
               {t.common.cancel}
             </button>
             <button type="submit" form="prefs-editor-form" disabled={saving} className="u-btn-primary">
@@ -117,27 +134,43 @@ export function OnboardingModal({ open, onClose, profile }: OnboardingModalProps
         ) : undefined
       }
     >
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      <div className="mb-4 grid grid-cols-3 gap-1.5">
         <button
           type="button"
-          onClick={() => setTab('ai')}
-          className="u-chip justify-center"
-          data-active={tab === 'ai'}
+          onClick={() => setTab('quiz')}
+          className="u-chip justify-center px-2 text-xs"
+          data-active={tab === 'quiz'}
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Describe Naturally</span>
+          <span>Taste Quiz</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('manual')}
-          className="u-chip justify-center"
+          className="u-chip justify-center px-2 text-xs"
           data-active={tab === 'manual'}
         >
-          <span>Quick Editor (No AI)</span>
+          <span>Quick Editor</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('ai')}
+          className="u-chip justify-center px-2 text-xs"
+          data-active={tab === 'ai'}
+        >
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Describe</span>
         </button>
       </div>
 
-      {tab === 'ai' ? (
+      {tab === 'quiz' ? (
+        <TasteQuiz
+          draft={draft}
+          onChange={setDraft}
+          onFinish={() => void saveDraft()}
+          onSkip={handleSkipQuiz}
+          saving={saving}
+        />
+      ) : tab === 'ai' ? (
         <div className="space-y-3">
           <label htmlFor="nl-taste-desc" className="block text-sm font-medium">
             Tell Umami how you like to eat

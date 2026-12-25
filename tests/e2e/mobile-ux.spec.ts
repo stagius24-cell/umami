@@ -51,6 +51,12 @@ async function registerFreshUser(
 
   await expect(page.locator('nav[aria-label="Primary"]')).toBeVisible();
   await expect(page.locator('main#main-content')).toBeVisible();
+
+  const skipBtn = page.getByRole('button', { name: 'Skip for now' });
+  await skipBtn.waitFor({ state: 'visible', timeout: 5000 });
+  await expect(page.getByRole('progressbar', { name: 'Taste quiz progress' })).toBeVisible();
+  await skipBtn.click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
 }
 
 async function deleteCurrentAccount(page: Page): Promise<void> {
@@ -342,7 +348,7 @@ test('3. Family Meal Planner, independent allergy isolation, dark mode & adaptiv
     await expect(page.getByRole('heading', { name: 'Minji', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit tastes' }).click();
     const onboardDialog = page.getByRole('dialog');
-    await onboardDialog.getByRole('button', { name: 'Quick Editor (No AI)' }).click();
+    await onboardDialog.getByRole('button', { name: 'Quick Editor' }).click();
     await page.setViewportSize({ width: 320, height: 568 });
     const sliders = onboardDialog.getByRole('slider');
     await expect(sliders).toHaveCount(5);

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Compass,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp, type NavTab } from '@/context/AppContext';
 import { resolveEffectiveTheme } from '@/lib/theme';
+import { OnboardingModal } from './OnboardingModal';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const {
@@ -26,6 +27,34 @@ export function Layout({ children }: { children: React.ReactNode }) {
     updateSettings,
     toast,
   } = useApp();
+
+  const [firstTimeQuizOpen, setFirstTimeQuizOpen] = useState(false);
+  const primaryProfile = profiles.find((p) => p.isDefault) ?? profiles[0] ?? null;
+
+  useEffect(() => {
+    if (!primaryProfile) return;
+    const key = `umami_taste_quiz_dismissed_${primaryProfile.id}`;
+    try {
+      if (localStorage.getItem(key)) return;
+    } catch {
+      return;
+    }
+    const exp = primaryProfile.explicit;
+    const isEmpty =
+      primaryProfile.totalMealsRated === 0 &&
+      !exp.rawOnboardingText &&
+      exp.favoriteCuisines.length === 0 &&
+      exp.preferredProteins.length === 0 &&
+      exp.preferredCookingMethods.length === 0 &&
+      exp.flavorPreferences.length === 0 &&
+      exp.texturePreferences.length === 0 &&
+      exp.dislikedIngredients.length === 0 &&
+      exp.allergies.length === 0 &&
+      exp.dietaryRestrictions.length === 0;
+    if (isEmpty) {
+      setFirstTimeQuizOpen(true);
+    }
+  }, [primaryProfile]);
 
   const effectiveTheme = resolveEffectiveTheme(settings.theme);
   const toggleTheme = () => {
@@ -205,6 +234,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       </div>
+      {primaryProfile && firstTimeQuizOpen && (
+        <OnboardingModal
+          open={firstTimeQuizOpen}
+          onClose={() => setFirstTimeQuizOpen(false)}
+          profile={primaryProfile}
+          initialTab="quiz"
+        />
+      )}
     </div>
   );
 }
