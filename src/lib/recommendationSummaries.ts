@@ -27,8 +27,8 @@ function isEnglishText(value: string): boolean {
 
 const DISH_NAME_DESCRIPTIONS: Array<[RegExp, string]> = [
   // Korean soups, stews & hot dishes
-  [/된장\s*찌개|doen\s*jang|d[ie]n\s*jang\s*(?:jjigae|pige|chige|jigae)/i, 'Savory Korean stew made with fermented soybean paste, typically served bubbling hot with tofu and vegetables.'],
-  [/김치\s*찌개|kim\s*chi\s*(?:jjigae|stew|jigae|chige)/i, 'Bold, tangy Korean stew simmered with aged kimchi in a spicy, savory broth.'],
+  [/된장\s*찌개|doen\s*jang|d[ie]n\s*jang/i, 'Savory Korean stew made with fermented soybean paste, typically served bubbling hot with tofu and vegetables.'],
+  [/김치\s*찌개|kim\s*chi\s*(?:jjigae|jigae?|chige|stew)/i, 'Bold, tangy Korean stew simmered with aged kimchi in a spicy, savory broth.'],
   [/순두부|sun\s*du\s*bu|soon\s*du\s*bu|soft tofu stew/i, 'Silky, spicy soft-tofu stew typically served piping hot in a stone pot.'],
   [/부대\s*찌개|bu\s*dae\s*jjigae|army stew/i, 'Hearty Korean hot pot combining kimchi, broth, and savory meats with a rich, spicy finish.'],
   [/갈비\s*탕|gal\s*bi\s*tang|short rib soup/i, 'Clear, deeply savory beef short rib soup traditionally simmered low and slow until tender.'],
@@ -80,10 +80,26 @@ const DISH_NAME_DESCRIPTIONS: Array<[RegExp, string]> = [
   [/チャーハン|炒飯|chahan/i, 'High-heat wok-fried rice with lightly toasted grains and savory seasoning.'],
 ];
 
+const DISH_MODIFIERS: Array<[RegExp, string]> = [
+  [/해물|hae\s*mul|seafood/i, 'Seafood-focused'],
+  [/소고기|so\s*go\s*gi|beef/i, 'Beef'],
+  [/돼지|dwae\s*ji|pork/i, 'Pork'],
+  [/닭|chicken/i, 'Chicken'],
+  [/김치|kim\s*chi/i, 'Kimchi'],
+  [/버섯|mushroom/i, 'Mushroom'],
+  [/치즈|cheese/i, 'Cheese'],
+];
+
 function describeDishFromName(originalName: string, translatedName: string): string | null {
   const combined = `${originalName} ${translatedName}`;
   for (const [pattern, description] of DISH_NAME_DESCRIPTIONS) {
-    if (pattern.test(combined)) return description;
+    if (pattern.test(combined)) {
+      const modifier = DISH_MODIFIERS.find(([m]) => m.test(combined))?.[1];
+      if (modifier && !description.toLowerCase().includes(modifier.toLowerCase())) {
+        return `${modifier} version — ${description.charAt(0).toLowerCase()}${description.slice(1)}`;
+      }
+      return description;
+    }
   }
   return null;
 }
@@ -147,6 +163,7 @@ export function buildBatchRecommendationSummaries(
     // 1. Lead sentence — vary structure across dishes, prioritize real description or concrete attributes
     const descRaw = dish.translatedDescription?.trim();
     const desc = descRaw && isEnglishText(descRaw) ? descRaw : '';
+    let usedNameFallback = false;
     if (desc) {
       sentences.push(ensurePeriod(desc));
     } else if (confirmed.length > 0 && method) {
@@ -183,11 +200,14 @@ export function buildBatchRecommendationSummaries(
       sentences.push(`${method.charAt(0).toUpperCase() + method.slice(1)} ${protein.toLowerCase()}.`);
     } else {
       const fromName = describeDishFromName(dish.originalName, dish.translatedName);
-      if (fromName) sentences.push(fromName);
+      if (fromName) {
+        sentences.push(fromName);
+        usedNameFallback = true;
+      }
     }
 
-    // Deduplicate identical opening sentences across the batch
-    if (sentences[0] && usedFirstSentences.has(sentences[0])) {
+    // Deduplicate identical opening sentences across the batch (keep dish-name fallbacks rather than showing bare category)
+    if (!usedNameFallback && sentences[0] && usedFirstSentences.has(sentences[0])) {
       sentences.shift();
     } else if (sentences[0]) {
       usedFirstSentences.add(sentences[0]);

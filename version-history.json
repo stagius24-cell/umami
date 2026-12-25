@@ -1,5 +1,10 @@
 [
   {
+    "sha": "6e7b7b307bae405898e65ac1045a2b3111559dcb",
+    "date": "2026-12-25",
+    "summary": "Keep Workers AI menu prompt concise and retry once on prose output"
+  },
+  {
     "sha": "94e5b44614185f6652e257638c4a8b2805ccab14",
     "date": "2026-12-25",
     "summary": "Show descriptive 1-sentence dish summaries instead of bare category names"
@@ -43,10 +48,5 @@
     "sha": "3e5bbd87b86d69732a4f5db71ab13f5d59938c7c",
     "date": "2026-12-25",
     "summary": "Simplify Workers AI menu prompt and harden JSON parsing"
-  },
-  {
-    "sha": "4fbadcec17ae5d7e211ff418cb3cc486736890e5",
-    "date": "2026-12-25",
-    "summary": "Strip data URL prefix before base64 decoding in Workers AI"
   }
 ]

@@ -316,12 +316,14 @@ menuRoutes.post('/scan', async (c) => {
     ),
   ];
 
-  let defaultCuisine = 'japanese';
+  let defaultCuisine = 'other';
   const langLower = (extraction.data.detectedLanguage ?? '').toLowerCase();
   const currUpper = (extraction.data.detectedCurrency ?? '').toUpperCase();
   const allDishText = extraction.data.dishes.map((d) => `${d.originalName} ${d.translatedName}`).join(' ');
   const hasHangul = /[\uac00-\ud7af]/.test(allDishText);
   const hasKana = /[\u3040-\u30ff]/.test(allDishText);
+  const hasRomanizedKorean = /\b(sundubu|soondubu|jjigae|jiga|doenjang|dinjang|bulgogi|galbi|bibimbap|naengmyeon|samgyeopsal|moksal|gukbap|seolleongtang|bokkeum|tteokbokki|kimchi|haemul|sogogi|yukgaejang|gamjatang|bossam|kalguksu|pajeon|dakdoritang|gonggibap)\b/i.test(allDishText);
+  const hasRomanizedJapanese = /\b(ramen|udon|soba|tonkatsu|karaage|tempura|gyoza|yakitori|takoyaki|okonomiyaki|donburi|sushi|sashimi|teriyaki|shogayaki|chahan|katsudon|oyakodon)\b/i.test(allDishText);
 
   if (restaurantId) {
     const rMeta = await c.env.DB.prepare('SELECT primary_cuisine, country_code FROM restaurants WHERE id = ? AND user_id = ?')
@@ -329,15 +331,16 @@ menuRoutes.post('/scan', async (c) => {
       .first<{ primary_cuisine: string | null; country_code: string | null }>();
     if (rMeta?.primary_cuisine) defaultCuisine = rMeta.primary_cuisine;
     else if (rMeta?.country_code === 'KR') defaultCuisine = 'korean';
+    else if (rMeta?.country_code === 'JP') defaultCuisine = 'japanese';
     else if (rMeta?.country_code === 'VN') defaultCuisine = 'vietnamese';
     else if (rMeta?.country_code === 'TH') defaultCuisine = 'thai';
-  } else if (langLower.startsWith('ko') || currUpper === 'KRW' || hasHangul) {
+  } else if (langLower.startsWith('ko') || currUpper === 'KRW' || hasHangul || hasRomanizedKorean) {
     defaultCuisine = 'korean';
   } else if (langLower.startsWith('vi') || currUpper === 'VND') {
     defaultCuisine = 'vietnamese';
   } else if (langLower.startsWith('th') || currUpper === 'THB') {
     defaultCuisine = 'thai';
-  } else if (langLower.startsWith('ja') || currUpper === 'JPY' || hasKana) {
+  } else if (langLower.startsWith('ja') || currUpper === 'JPY' || hasKana || hasRomanizedJapanese) {
     defaultCuisine = 'japanese';
   }
 
