@@ -346,18 +346,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const linkRestaurantToActiveMenu = useCallback(
     async (restaurant: Restaurant, runResearch = false) => {
+      const sameRestaurant = activeMenu?.restaurantId === restaurant.id;
+      const unlinkedMenu = Boolean(activeMenu && !activeMenu.restaurantId);
       setActiveRestaurant(restaurant);
-      if (activeMenu) {
+
+      let hints: string[] | undefined;
+      if (activeMenu && (sameRestaurant || unlinkedMenu)) {
         try {
           const updated = await api.menus.linkRestaurant(activeMenu.id, restaurant.id);
           setActiveMenu(updated.menu);
           setActiveRestaurant(updated.restaurant ?? restaurant);
+          hints = updated.menu.dishes.slice(0, 20).map((d) => d.originalName);
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Could not link branch.');
         }
+      } else {
+        // Switching to a different restaurant: do not overwrite an unrelated scan's restaurantId.
+        setActiveMenu(null);
+        setRecommendation(null);
       }
+
       if (runResearch) {
-        const hints = activeMenu?.dishes.slice(0, 20).map((d) => d.originalName);
         void runParallelResearch(restaurant, hints);
       }
     },

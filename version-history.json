@@ -1,5 +1,10 @@
 [
   {
+    "sha": "c2719e53c76803b7bffb20591c9d7298d0a04150",
+    "date": "2026-12-25",
+    "summary": "Redesign recommendation cards with 16:9 photo carousel and compact Match pill"
+  },
+  {
     "sha": "623cb625d5ec1013fcfd056ac34774ef73d4dd8c",
     "date": "2026-12-25",
     "summary": "Fix Shopping Mall filter and match sub-cuisines like Ramen to Japanese"
@@ -43,10 +48,5 @@
     "sha": "73835e2d3222e7c9388c6d31f8fc51aac7c677d2",
     "date": "2026-12-25",
     "summary": "Add Reservations tab with D1 storage and personalized dish research"
-  },
-  {
-    "sha": "5180a215bea040725bbbd4998994105d7adbdcea",
-    "date": "2026-12-25",
-    "summary": "Increase dish price font size and weight slightly"
   }
 ]
