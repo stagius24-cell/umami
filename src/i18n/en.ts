@@ -53,7 +53,7 @@ export const en = {
     researching: 'Researching…',
     provisionalNote: 'Provisional menu-only ranking — research runs independently without blocking.',
     enrichedNote: 'Enriched with ephemeral branch research (not persisted in D1).',
-    topPicks: 'Top Recommendations',
+    topPicks: 'Top picks',
     fullMenu: 'Full Translated Menu',
     searchMenu: 'Search dishes or ingredients…',
     allCategories: 'All',

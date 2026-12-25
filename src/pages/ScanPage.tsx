@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   Ban,
   Camera,
-  ChevronDown,
-  ChevronUp,
   Edit3,
   ExternalLink,
   FlaskConical,
@@ -39,6 +37,7 @@ import { WaiterCardModal } from '@/components/WaiterCardModal';
 import { DishCorrectionModal } from '@/components/DishCorrectionModal';
 import { MealRatingModal } from '@/components/MealRatingModal';
 import { SourceCitations } from '@/components/SourceCitations';
+import { DishPhotoCarousel, type CarouselPhotoItem } from '@/components/DishPhotoCarousel';
 
 const ALL_MODES: RecommendationMode[] = [
   'best_match',
@@ -612,10 +611,59 @@ export function ScanPage() {
     const example = selected || userPhotoMealId || menuPhoto || !candidate || online.failed.has(candidate.src) ? null : candidate;
     const label = restaurantPhoto ? t.scan.restaurantPhoto : t.scan.examplePhoto;
 
+    const carouselPhotos: CarouselPhotoItem[] = [];
+    if (selected && !userPhotoMealId) {
+      carouselPhotos.push({
+        src: selected.proxyUrl,
+        alt: item.dish.translatedName,
+        label: isAutoSelected ? t.scan.autoMatchedPhoto : 'Google Maps',
+        extraCredits: selected.authorAttributions,
+      });
+    }
+    if (userPhotoMealId) {
+      carouselPhotos.push({
+        src: `/api/diary/photo/${userPhotoMealId}`,
+        alt: item.dish.translatedName,
+        label: t.scan.yourPhoto,
+      });
+    }
+    if (menuPhoto && !userPhotoMealId) {
+      carouselPhotos.push({
+        src: menuPhoto,
+        alt: item.dish.translatedName,
+        label: t.scan.menuPhoto,
+      });
+    }
+    if (example) {
+      carouselPhotos.push({
+        src: example.src,
+        alt: `${label} · ${item.dish.translatedName}`,
+        label,
+        referrerPolicy: 'no-referrer',
+        onError: () => online.onFailure(example.src),
+        author: example.author,
+        sourceUrl: example.source,
+        license: example.license,
+        licenseUrl: example.link,
+      });
+    }
+
+    const compactTags = [
+      ...item.dish.flavorAttributes.slice(0, 2),
+      item.dish.protein,
+      ...item.dish.textureAttributes.slice(0, 1),
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.charAt(0).toUpperCase() + v.slice(1))
+      .slice(0, 3);
+
+    const canIdentify = !userPhotoMealId && !activeMenu?.isDevFixture;
+    const identifyText = canPick ? 'Photos' : 'Identify';
+
     return (
       <article
         key={item.dish.id}
-        className="u-card-elevated space-y-2 p-3"
+        className="u-card-elevated space-y-2.5 p-3"
         style={
           isBlocked
             ? { borderColor: 'var(--danger)', backgroundColor: 'var(--danger-bg)' }
@@ -624,93 +672,66 @@ export function ScanPage() {
               : undefined
         }
       >
-        {selected && !userPhotoMealId && (
-          <figure className="flex items-center gap-3">
-            <img src={selected.proxyUrl} alt={item.dish.translatedName} className="size-20 shrink-0 rounded-lg object-cover" />
-            {credit(selected, isAutoSelected ? t.scan.autoMatchedPhoto : 'Google Maps')}
-          </figure>
+        {carouselPhotos.length > 0 && (
+          <DishPhotoCarousel
+            dishName={item.dish.translatedName}
+            photos={carouselPhotos}
+            identifyLabel={canIdentify ? identifyText : undefined}
+            onIdentify={
+              canIdentify
+                ? () => (canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish))
+                : undefined
+            }
+          />
         )}
-        {example && (
-          <figure className="flex items-center gap-3">
-            <img
-              key={example.src}
-              src={example.src}
-              referrerPolicy="no-referrer"
-              onError={() => online.onFailure(example.src)}
-              alt={`${label} · ${item.dish.translatedName}`}
-              loading="lazy"
-              className="size-20 shrink-0 rounded-lg object-cover"
-            />
-            <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              <span>{label}</span>
-              <a className="inline-flex min-h-11 max-w-full items-center break-all underline" href={example.source} target="_blank" rel="noreferrer">
-                © {example.author}
-              </a>
-              <a className="inline-flex min-h-11 items-center underline" href={example.link} target="_blank" rel="noreferrer">
-                {example.license}
-              </a>
-            </figcaption>
-          </figure>
-        )}
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          {(userPhotoMealId || menuPhoto) && (
-            <figure className="shrink-0 space-y-0.5 text-center">
-              <img
-                src={userPhotoMealId ? `/api/diary/photo/${userPhotoMealId}` : menuPhoto}
-                alt={item.dish.translatedName}
-                loading="lazy"
-                className="h-16 w-16 rounded-lg border object-cover"
-                style={{ borderColor: 'var(--border)' }}
-              />
-              <figcaption className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                {userPhotoMealId ? t.scan.yourPhoto : t.scan.menuPhoto}
-              </figcaption>
-            </figure>
-          )}
-          <div className="min-w-0 flex-[1_0_7rem]">
-            <div className="flex flex-wrap items-center gap-1">
+
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center gap-1.5">
               {rankIndex !== undefined && !isBlocked && (
                 <span
-                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-semibold tabular-nums"
-                  style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
+                  className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-xs font-bold tabular-nums"
+                  style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
                 >
                   {rankIndex + 1}
                 </span>
               )}
-              <h3 className="min-w-0 flex-1 font-serif-display text-lg font-semibold leading-tight [overflow-wrap:anywhere]">
+              <h3 className="min-w-0 flex-1 font-serif-display truncate text-lg font-semibold leading-tight">
                 {item.dish.translatedName}
               </h3>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {item.isSignature && (
-                <span
-                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  {t.scan.signature}
-                </span>
-              )}
-              {item.isLocalSpecialty && !item.isSignature && (
-                <span
-                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                  style={{ backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
-                >
-                  {t.scan.localSpecialty}
-                </span>
-              )}
-              {item.dish.userCorrected && (
-                <span className="text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-                  Edited
-                </span>
-              )}
             </div>
             <p className="text-xs [overflow-wrap:anywhere]" style={{ color: 'var(--ink-muted)' }}>
               {item.dish.originalName}
             </p>
+            {(item.isSignature || item.isLocalSpecialty || item.dish.userCorrected) && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {item.isSignature && (
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    {t.scan.signature}
+                  </span>
+                )}
+                {item.isLocalSpecialty && !item.isSignature && (
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                    style={{ backgroundColor: 'var(--sage)', color: 'var(--ink)' }}
+                  >
+                    {t.scan.localSpecialty}
+                  </span>
+                )}
+                {item.dish.userCorrected && (
+                  <span className="text-[10px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                    Edited
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="shrink-0 text-right tabular-nums">
-            <div className="text-lg font-bold">{item.localPriceFormatted}</div>
+            <div className="text-lg font-bold leading-tight">{item.localPriceFormatted}</div>
             {item.convertedPrice && (
               <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
                 ≈ {item.convertedPrice.formatted}
@@ -719,7 +740,7 @@ export function ScanPage() {
           </div>
         </div>
 
-        {/* Restriction status — always icon + text, NEVER labels AI inference as "safe" */}
+        {/* Restriction status — always icon + text, only shown when there is a warning or conflict */}
         {isBlocked ? (
           <div
             className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium"
@@ -742,60 +763,70 @@ export function ScanPage() {
           </div>
         ) : null}
 
-        {rankIndex !== undefined && topSummaries.get(item.dish.id) && (
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            {topSummaries.get(item.dish.id)}
+        {/* Concise flavor/ingredient tags + compact Match score pill */}
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xs" style={{ color: 'var(--ink-muted)' }}>
+            {compactTags.length > 0 ? compactTags.join(' · ') : (item.dish.menuCategory ? translateMenuCategory(item.dish.menuCategory) : '')}
           </p>
-        )}
+          <button
+            type="button"
+            onClick={() => toggleExpand(item.dish.id)}
+            aria-expanded={isExpanded}
+            aria-label={t.scan.whyBtn}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold tabular-nums transition-colors"
+            style={{
+              backgroundColor: 'var(--sage)',
+              color:
+                typeof item.overallScore === 'number' && item.overallScore < 45
+                  ? 'var(--danger)'
+                  : 'var(--primary)',
+            }}
+          >
+            <span>
+              {t.scan.scoreOverall} {item.overallScore ?? t.scan.unavailable}
+            </span>
+          </button>
+        </div>
 
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary min-w-0 flex-1 px-2 text-xs">
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary min-h-11 min-w-0 flex-1 px-2 text-xs">
             {t.scan.waiterBtn}
           </button>
-          <button type="button" onClick={() => setRatingDish(item.dish)} className="u-btn-secondary gap-1 px-2 text-xs">
-            <Star className="size-4" aria-hidden="true" />{t.scan.rateBtn}
+          <button type="button" onClick={() => setRatingDish(item.dish)} className="u-btn-secondary min-h-11 gap-1 px-3 text-xs">
+            <Star className="size-4" aria-hidden="true" />
+            {t.scan.rateBtn}
           </button>
-          <button type="button" aria-label={t.scan.editBtn} title={t.scan.editBtn} onClick={() => setEditingDish(item.dish)} className="u-btn-secondary size-11 shrink-0 p-0">
+          <button
+            type="button"
+            aria-label={t.scan.editBtn}
+            title={t.scan.editBtn}
+            onClick={() => setEditingDish(item.dish)}
+            className="u-btn-secondary size-11 shrink-0 p-0"
+          >
             <Edit3 className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] text-xs font-semibold text-[var(--primary)]">
-          <button type="button" onClick={() => toggleExpand(item.dish.id)} aria-expanded={isExpanded}
-            aria-label={t.scan.whyBtn} className="inline-flex min-h-11 items-center gap-2">
-            <span>{t.scan.scoreOverall}</span>
-            {typeof item.overallScore === 'number' ? (
-              <>
-                <span className="h-2 w-16 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--muted)' }} aria-hidden="true">
-                  <span
-                    className="block h-full rounded-full transition-all"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, item.overallScore))}%`,
-                      backgroundColor:
-                        item.overallScore >= 75
-                          ? 'var(--primary)'
-                          : item.overallScore >= 45
-                            ? 'var(--accent)'
-                            : 'var(--danger)',
-                    }}
-                  />
-                </span>
-                <span className="tabular-nums">{item.overallScore}</span>
-              </>
-            ) : (
-              <span>{t.scan.unavailable}</span>
-            )}
-            {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </button>
-          {!userPhotoMealId && !activeMenu?.isDevFixture && (
-            <button type="button" className="inline-flex min-h-11 items-center gap-1"
-              onClick={() => canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish)}>
-              <ImagePlus className="size-4" aria-hidden="true" />
+
+        {carouselPhotos.length === 0 && canIdentify && (
+          <div className="flex justify-end border-t border-[var(--border)] pt-1.5">
+            <button
+              type="button"
+              className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[var(--primary)]"
+              onClick={() => (canPick ? void handleTogglePhotos(item.dish) : openBranchSearch(item.dish))}
+            >
+              <ImagePlus className="size-3.5" aria-hidden="true" />
               {canPick ? t.scan.branchImages : t.modals.identifyBranch}
             </button>
-          )}
-        </div>
+          </div>
+        )}
+
         {isExpanded && (
           <div className="space-y-2.5 text-xs">
+            {rankIndex !== undefined && topSummaries.get(item.dish.id) && (
+              <p className="leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                {topSummaries.get(item.dish.id)}
+              </p>
+            )}
             {/* Distinct v3 Score Strip */}
             <div
               className="grid grid-cols-[1fr_1fr_1fr_1.45fr] items-end gap-1 border-y py-2 text-center tabular-nums"
