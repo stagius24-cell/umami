@@ -1,17 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  CalendarPlus,
   CheckCircle2,
   ArrowRight,
   ChevronDown,
+  ChevronRight,
+  FlaskConical,
   SlidersHorizontal,
   LoaderCircle,
   LocateFixed,
   MapPin,
+  Pencil,
   Plus,
   Search,
   Sparkles,
   Star,
   Bookmark,
+  Trash2,
   Utensils,
 } from 'lucide-react';
 import type { DiscoveryMode, ExternalMapProvider, Restaurant } from '@shared/types/domain';
@@ -97,6 +102,27 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [detailPlace, setDetailPlace] = useState<DiscoveryPlace | null>(null);
+  const [detailSaved, setDetailSaved] = useState<Restaurant | null>(null);
+  const [editingSaved, setEditingSaved] = useState<Restaurant | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editCountry, setEditCountry] = useState('US');
+  const [editAddress, setEditAddress] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+
+  // Plan a visit -> integrates with Book (/api/reservations)
+  const [planTarget, setPlanTarget] = useState<Restaurant | null>(null);
+  const [planDate, setPlanDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [planTime, setPlanTime] = useState('19:00');
+  const [planParty, setPlanParty] = useState(2);
+  const [planBooked, setPlanBooked] = useState(false);
+  const [planReminder, setPlanReminder] = useState('');
+  const [planNotes, setPlanNotes] = useState('');
+  const [planBusy, setPlanBusy] = useState(false);
 
   useEffect(() => {
     try {
@@ -310,6 +336,90 @@ export function DiscoverPage() {
       setAddNotice(err instanceof Error ? err.message : 'Could not save branch.');
     } finally {
       setAddBusy(false);
+    }
+  };
+
+  const openEditSaved = (rest: Restaurant) => {
+    setEditingSaved(rest);
+    setEditName(rest.name);
+    setEditCity(rest.city ?? '');
+    setEditCountry(rest.countryCode || 'US');
+    setEditAddress(rest.formattedAddress ?? '');
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSaved || !editName.trim()) return;
+    setEditBusy(true);
+    try {
+      await api.restaurants.update(editingSaved.id, {
+        name: editName.trim(),
+        city: editCity.trim() || null,
+        countryCode: editCountry,
+        formattedAddress: editAddress.trim() || null,
+      });
+      await refreshRestaurants();
+      setEditingSaved(null);
+      showToast('Saved place updated.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update saved place.');
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleDeleteSaved = async (rest: Restaurant) => {
+    if (!window.confirm(`Remove "${rest.name}" from Saved places?`)) return;
+    try {
+      await api.restaurants.remove(rest.id);
+      await refreshRestaurants();
+      showToast(`Removed ${rest.name}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not remove saved place.');
+    }
+  };
+
+  const openPlanVisit = (rest: Restaurant) => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    setPlanTarget(rest);
+    setPlanDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    setPlanTime('19:00');
+    setPlanParty(2);
+    setPlanBooked(false);
+    setPlanReminder('');
+    setPlanNotes('');
+  };
+
+  const handlePlanSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planTarget) return;
+    setPlanBusy(true);
+    try {
+      const noteParts = [
+        planBooked ? 'Status: Confirmed reservation' : 'Status: Planned visit (not booked)',
+        planReminder ? `Reminder: ${planReminder}` : '',
+        planNotes.trim(),
+      ].filter(Boolean);
+      const iso = new Date(`${planDate}T${planTime || '19:00'}:00`).toISOString();
+      await api.reservations.create({
+        restaurantId: planTarget.id,
+        restaurantName: planTarget.name,
+        nativeName: planTarget.nativeName,
+        address: planTarget.formattedAddress,
+        city: planTarget.city,
+        countryCode: planTarget.countryCode || 'US',
+        reservationAt: iso,
+        partySize: planParty,
+        confirmationCode: planBooked ? 'Confirmed' : null,
+        notes: noteParts.join(' · ') || null,
+      });
+      setPlanTarget(null);
+      showToast(`Added ${planTarget.name} to Book.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save visit to Book.');
+    } finally {
+      setPlanBusy(false);
     }
   };
 
@@ -655,33 +765,67 @@ export function DiscoverPage() {
         <p role="status" className="py-2 text-sm text-[var(--ink-muted)]">{t.discover.noResults}</p>
       )}
 
-      <section aria-label={t.discover.savedBranches} className="space-y-2 pt-1">
+      <section aria-label={t.discover.savedBranches} className="space-y-2.5 pt-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Bookmark className="size-4 text-[var(--primary)]" aria-hidden="true" />
+            <span>{t.discover.savedBranches}</span>
+            <span className="text-xs font-normal tabular-nums text-[var(--ink-muted)]">
+              {savedRestaurants.length}
+            </span>
+          </h2>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--primary)]"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Add</span>
+          </button>
+        </div>
+
         {savedRestaurants.length === 0 ? (
           <div className="mx-auto flex max-w-xs flex-col items-center px-3 py-7 text-center">
             <Storefront />
-            <h2 className="u-display mt-5">{t.discover.emptyTitle}</h2>
+            <h3 className="u-display mt-5">{t.discover.emptyTitle}</h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">{t.discover.emptySaved}</p>
           </div>
         ) : (
-          <>
-          <h2 className="flex items-center gap-2 text-base font-bold">
-            <Bookmark className="size-4 text-[var(--primary)]" aria-hidden="true" />
-            {t.discover.savedBranches}
-            <span className="text-xs text-[var(--ink-muted)]">{savedRestaurants.length}</span>
-          </h2>
-          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="space-y-2.5">
             {savedRestaurants.map((rest) => {
               const isActive = activeRestaurant?.id === rest.id;
               const links = buildDirectionLinks(rest);
+              const locationLabel =
+                [rest.city, rest.countryCode].filter(Boolean).join(', ') || t.discover.manualEntryFallback;
               return (
                 <article
                   key={rest.id}
-                  className="space-y-2.5 p-3.5 transition-colors"
-                  style={isActive ? { backgroundColor: 'color-mix(in srgb, var(--sage) 45%, transparent)' } : undefined}
+                  className="space-y-2.5 rounded-2xl border bg-[var(--surface)] p-3.5 transition-colors"
+                  style={{
+                    borderColor: isActive ? 'var(--primary)' : 'var(--border)',
+                    backgroundColor: isActive
+                      ? 'color-mix(in srgb, var(--sage) 35%, var(--surface))'
+                      : 'var(--surface)',
+                  }}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--primary)]"
+                      aria-hidden="true"
+                    >
+                      {/dev fixture|sample fixture/i.test(`${rest.name} ${rest.formattedAddress ?? ''}`) ? (
+                        <FlaskConical className="size-5 text-[var(--accent)]" />
+                      ) : (
+                        <Utensils className="size-5" />
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setDetailSaved(rest)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <h3 className="flex items-center gap-1.5 text-sm font-bold leading-snug">
                         <span className="truncate">{rest.name}</span>
                         {rest.verifiedBranch && (
                           <CheckCircle2
@@ -691,57 +835,85 @@ export function DiscoverPage() {
                           />
                         )}
                       </h3>
-                      <p className="mt-0.5 text-xs leading-snug" style={{ color: 'var(--ink-muted)' }}>
-                        {[rest.nativeName, rest.city, rest.countryCode, rest.formattedAddress].filter(Boolean).join(' · ') || t.discover.manualEntryFallback}
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                        {locationLabel}
                       </p>
-                    </div>
-                    {isActive && (
-                      <span
-                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                        style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
+                      {/dev fixture|sample fixture/i.test(`${rest.name} ${rest.formattedAddress ?? ''}`) && (
+                        <span className="mt-1 inline-block rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                          Sample entry
+                        </span>
+                      )}
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditSaved(rest)}
+                        aria-label={`Edit ${rest.name}`}
+                        className="grid size-9 place-items-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--sage)] hover:text-[var(--primary)]"
                       >
-                        {t.discover.activeBadge}
-                      </span>
-                    )}
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSaved(rest)}
+                        aria-label={`Remove ${rest.name}`}
+                        className="grid size-9 place-items-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => void handlePickSaved(rest, false)}
-                      className="u-btn-primary min-h-11 shrink-0 px-3.5 text-xs"
+                      onClick={() => openPlanVisit(rest)}
+                      className="u-btn-primary min-h-10 shrink-0 px-3 text-xs"
                     >
-                      {t.discover.selectBranch}
+                      <CalendarPlus className="size-3.5" aria-hidden="true" />
+                      <span>Plan visit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void handlePickSaved(rest, true)}
-                      className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-medium text-[var(--primary)]"
+                      className="inline-flex min-h-10 items-center gap-1 px-2 text-xs font-semibold text-[var(--primary)]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.discover.researchBtn}</span>
                     </button>
-                    {links.map((link) => {
-                      const label = renderDirectionLabel(link.provider, link.label);
-                      return (
-                        <a
-                          key={link.provider}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={label}
-                          title={label}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] transition-colors hover:bg-[var(--sage)]"
-                        >
-                          <MapProviderIcon provider={link.provider} className="h-5 w-5" />
-                        </a>
-                      );
-                    })}
+                    <div className="ml-auto flex items-center gap-1.5">
+                      {links.map((link) => {
+                        const label = renderDirectionLabel(link.provider, link.label);
+                        return (
+                          <a
+                            key={link.provider}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={label}
+                            title={label}
+                            className="inline-flex size-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--canvas)] transition-colors hover:bg-[var(--sage)]"
+                          >
+                            <MapProviderIcon provider={link.provider} className="h-4 w-4" />
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handlePickSaved(rest, false)}
+                    className="flex min-h-9 w-full items-center justify-between border-t border-[var(--border)] pt-2 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                  >
+                    <span>{isActive ? 'Active branch' : t.discover.selectBranch}</span>
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
                 </article>
               );
             })}
           </div>
-          </>
         )}
       </section>
 
@@ -990,6 +1162,227 @@ export function DiscoverPage() {
             </div>
           );
         })()}
+      </ModalDialog>
+
+      {/* Saved place details modal */}
+      <ModalDialog
+        open={detailSaved !== null}
+        onClose={() => setDetailSaved(null)}
+        title={detailSaved?.name ?? ''}
+        subtitle={detailSaved ? [detailSaved.city, detailSaved.countryCode].filter(Boolean).join(', ') : undefined}
+      >
+        {detailSaved && (
+          <div className="space-y-4 text-xs">
+            {/dev fixture|sample fixture/i.test(`${detailSaved.name} ${detailSaved.formattedAddress ?? ''}`) && (
+              <span className="inline-block rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)]">
+                Sample entry
+              </span>
+            )}
+            {detailSaved.nativeName && (
+              <div>
+                <p className="font-semibold">Native name</p>
+                <p className="mt-0.5" style={{ color: 'var(--ink-muted)' }}>{detailSaved.nativeName}</p>
+              </div>
+            )}
+            <div>
+              <p className="font-semibold">Address</p>
+              <p className="mt-0.5 flex items-start gap-1.5 leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{detailSaved.formattedAddress || t.discover.manualEntryFallback}</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 border-t border-[var(--border)] pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailSaved;
+                  setDetailSaved(null);
+                  openPlanVisit(target);
+                }}
+                className="u-btn-primary min-h-11 flex-1 text-xs"
+              >
+                <CalendarPlus className="size-3.5" aria-hidden="true" />
+                <span>Plan visit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailSaved;
+                  setDetailSaved(null);
+                  openEditSaved(target);
+                }}
+                className="u-btn-secondary min-h-11 px-3 text-xs"
+              >
+                Edit
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Edit saved place modal */}
+      <ModalDialog
+        open={editingSaved !== null}
+        onClose={() => setEditingSaved(null)}
+        title="Edit saved place"
+      >
+        <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-3 text-xs">
+          <div className="space-y-1">
+            <label htmlFor="edit-place-name" className="block font-semibold">Restaurant name</label>
+            <input
+              id="edit-place-name"
+              required
+              className="u-input text-sm"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="edit-place-city" className="block font-semibold">City</label>
+              <input
+                id="edit-place-city"
+                className="u-input text-sm"
+                value={editCity}
+                onChange={(e) => setEditCity(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="edit-place-country" className="block font-semibold">Country</label>
+              <select
+                id="edit-place-country"
+                className="u-input text-sm"
+                value={editCountry}
+                onChange={(e) => setEditCountry(e.target.value)}
+              >
+                <option value="US">United States (US)</option>
+                <option value="JP">Japan (JP)</option>
+                <option value="KR">South Korea (KR)</option>
+                <option value="VN">Vietnam (VN)</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="edit-place-addr" className="block font-semibold">Address</label>
+            <input
+              id="edit-place-addr"
+              className="u-input text-sm"
+              value={editAddress}
+              onChange={(e) => setEditAddress(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setEditingSaved(null)} className="u-btn-secondary text-xs">
+              Cancel
+            </button>
+            <button type="submit" disabled={editBusy} className="u-btn-primary text-xs">
+              {editBusy ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Plan a visit modal -> saves into Book */}
+      <ModalDialog
+        open={planTarget !== null}
+        onClose={() => setPlanTarget(null)}
+        title="Plan a visit"
+      >
+        {planTarget && (
+          <form onSubmit={(e) => void handlePlanSubmit(e)} className="space-y-3 text-xs">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3">
+              <p className="text-sm font-bold">{planTarget.name}</p>
+              <p className="mt-0.5 flex items-start gap-1" style={{ color: 'var(--ink-muted)' }}>
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{planTarget.formattedAddress || [planTarget.city, planTarget.countryCode].filter(Boolean).join(', ')}</span>
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label htmlFor="plan-date" className="block font-semibold">Date</label>
+                <input
+                  id="plan-date"
+                  type="date"
+                  required
+                  className="u-input text-sm"
+                  value={planDate}
+                  onChange={(e) => setPlanDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-time" className="block font-semibold">Time</label>
+                <input
+                  id="plan-time"
+                  type="time"
+                  required
+                  className="u-input text-sm"
+                  value={planTime}
+                  onChange={(e) => setPlanTime(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-y border-[var(--border)] py-2.5">
+              <label htmlFor="plan-party" className="font-semibold">Party size</label>
+              <select
+                id="plan-party"
+                className="u-input w-24 text-sm tabular-nums"
+                value={planParty}
+                onChange={(e) => setPlanParty(Number(e.target.value))}
+              >
+                {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                  <option key={n} value={n}>{n} {n === 1 ? 'guest' : 'guests'}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold">Reservation status</span>
+              <button
+                type="button"
+                onClick={() => setPlanBooked((v) => !v)}
+                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+                style={{
+                  borderColor: planBooked ? 'var(--primary)' : 'var(--border)',
+                  backgroundColor: planBooked ? 'var(--sage)' : 'var(--canvas)',
+                  color: planBooked ? 'var(--primary)' : 'var(--ink-muted)',
+                }}
+              >
+                {planBooked ? 'Confirmed' : 'Not booked'}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="plan-reminder" className="font-semibold">Reminder</label>
+              <select
+                id="plan-reminder"
+                className="u-input w-36 text-xs"
+                value={planReminder}
+                onChange={(e) => setPlanReminder(e.target.value)}
+              >
+                <option value="">None</option>
+                <option value="1 hour before">1 hour before</option>
+                <option value="3 hours before">3 hours before</option>
+                <option value="1 day before">1 day before</option>
+              </select>
+            </div>
+
+            <textarea
+              rows={2}
+              className="u-input text-sm"
+              placeholder="Add notes or reservation confirmation…"
+              value={planNotes}
+              onChange={(e) => setPlanNotes(e.target.value)}
+            />
+
+            <button type="submit" disabled={planBusy} className="u-btn-primary w-full text-sm">
+              <CalendarPlus className="size-4" aria-hidden="true" />
+              <span>{planBusy ? 'Adding…' : 'Add to Book'}</span>
+            </button>
+          </form>
+        )}
       </ModalDialog>
     </div>
   );

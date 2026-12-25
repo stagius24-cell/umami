@@ -361,6 +361,25 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    update: (
+      id: string,
+      patch: Partial<{
+        name: string;
+        nativeName: string | null;
+        city: string | null;
+        formattedAddress: string | null;
+        countryCode: string;
+        primaryCuisine: string | null;
+      }>,
+    ) =>
+      apiRequest<{ restaurant: Restaurant }>(`/api/restaurants/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    remove: (id: string) =>
+      apiRequest<{ ok: boolean }>(`/api/restaurants/${id}`, {
+        method: 'DELETE',
+      }),
   },
   recommendations: {
     rank: (body: {

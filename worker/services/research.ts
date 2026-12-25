@@ -39,6 +39,20 @@ export const COUNTRY_SEARCH_TEMPLATES: Record<
   },
 };
 
+function inferEffectiveCountry(restaurant: Restaurant): string {
+  const addr = (restaurant.formattedAddress ?? '').toUpperCase();
+  if (/\b(USA|UNITED STATES)\b/.test(addr) || /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(addr)) {
+    return 'US';
+  }
+  if (/\b(SOUTH KOREA|REPUBLIC OF KOREA)\b/.test(addr) || /[가-힣]/.test(addr)) {
+    return 'KR';
+  }
+  if (/\bJAPAN\b/.test(addr) || /[\u3040-\u30ff]/.test(addr)) {
+    return 'JP';
+  }
+  return (restaurant.countryCode ?? 'US').toUpperCase();
+}
+
 export function buildNativeSearchQueries(restaurant: Restaurant): {
   language: string;
   queries: string[];
@@ -46,7 +60,7 @@ export function buildNativeSearchQueries(restaurant: Restaurant): {
   const baseName = restaurant.nativeName || restaurant.name;
   const branch = restaurant.branchLabel || restaurant.city || '';
   const target = [baseName, branch].filter(Boolean).join(' ').trim();
-  const country = (restaurant.countryCode ?? 'JP').toUpperCase();
+  const country = inferEffectiveCountry(restaurant);
 
   const template = COUNTRY_SEARCH_TEMPLATES[country];
   if (template) {

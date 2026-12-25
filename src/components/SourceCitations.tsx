@@ -4,8 +4,13 @@ import { useApp } from '@/context/AppContext';
 
 export function SourceCitations({ research }: { research: ResearchBundle }) {
   const { t } = useApp();
+  const hasDetails = Boolean(
+    research.evidenceLimitations ||
+      research.placesReviewSampleNote ||
+      research.queriesExecuted.length > 0,
+  );
   return (
-    <div className="u-card space-y-3 p-3.5 text-xs">
+    <div className="u-card space-y-2.5 p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-semibold">
           {research.isDevFixture ? (
@@ -13,46 +18,24 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
           ) : (
             <Info className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
           )}
-          <span>
-            {research.isDevFixture ? t.modals.citationsDev : t.modals.citationsLive}
-          </span>
+          <span>{research.isDevFixture ? 'Sample research' : 'Branch research'}</span>
         </div>
         <span
-          className="rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase"
+          className="rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize"
           style={{
-            borderColor: 'var(--border-strong)',
+            borderColor: 'var(--border)',
             backgroundColor: 'var(--sage)',
-            color: 'var(--ink)',
+            color: 'var(--primary)',
           }}
         >
-          {t.modals.citationsConfidence}: {research.researchConfidence}
+          {research.researchConfidence} confidence
         </span>
       </div>
-
-      {research.evidenceLimitations && (
-        <p
-          className="rounded-lg border px-2.5 py-2 leading-relaxed"
-          style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-        >
-          {research.evidenceLimitations}
-        </p>
-      )}
-
-      {research.placesReviewSampleNote && (
-        <p style={{ color: 'var(--ink-muted)' }}>{research.placesReviewSampleNote}</p>
-      )}
 
       {research.signatureDishes.length > 0 && (
         <div>
           <span className="font-semibold">{t.modals.citationsSignatures}: </span>
           <span>{research.signatureDishes.join(' · ')}</span>
-        </div>
-      )}
-
-      {research.queriesExecuted.length > 0 && (
-        <div style={{ color: 'var(--ink-muted)' }}>
-          <span className="font-semibold">{t.modals.citationsQueries} ({research.language}): </span>
-          <span>{research.queriesExecuted.slice(0, 5).join(' · ')}</span>
         </div>
       )}
 
@@ -92,6 +75,24 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
             ))}
           </ul>
         </div>
+      )}
+
+      {hasDetails && (
+        <details className="border-t pt-2" style={{ borderColor: 'var(--border)' }}>
+          <summary className="cursor-pointer list-none font-medium" style={{ color: 'var(--ink-muted)' }}>
+            Research details
+          </summary>
+          <div className="mt-2 space-y-1.5" style={{ color: 'var(--ink-muted)' }}>
+            {research.evidenceLimitations && <p>{research.evidenceLimitations}</p>}
+            {research.placesReviewSampleNote && <p>{research.placesReviewSampleNote}</p>}
+            {research.queriesExecuted.length > 0 && (
+              <p>
+                <span className="font-medium">Queries ({research.language}): </span>
+                {research.queriesExecuted.slice(0, 5).join(' · ')}
+              </p>
+            )}
+          </div>
+        </details>
       )}
     </div>
   );

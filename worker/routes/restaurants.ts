@@ -494,3 +494,65 @@ restaurantRoutes.post('/:id/match-photos', async (c) => {
   }
 });
 
+const updateRestaurantSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  nativeName: z.string().trim().max(200).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  formattedAddress: z.string().trim().max(400).nullable().optional(),
+  countryCode: z.string().trim().min(2).max(10).optional(),
+  primaryCuisine: z.string().trim().max(100).nullable().optional(),
+});
+
+restaurantRoutes.patch('/:id', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT * FROM restaurants WHERE id = ? AND user_id = ?')
+    .bind(id, user.id)
+    .first();
+  if (!existing) {
+    return c.json({ error: 'Saved place not found' }, 404);
+  }
+  const parsed = updateRestaurantSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid place update', issues: parsed.error.issues }, 400);
+  }
+  const current = mapRestaurantRow(existing);
+  const input = parsed.data;
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `UPDATE restaurants SET
+      name = ?, native_name = ?, city = ?, formatted_address = ?,
+      country_code = ?, primary_cuisine = ?, updated_at = ?
+     WHERE id = ? AND user_id = ?`,
+  )
+    .bind(
+      input.name ?? current.name,
+      input.nativeName === undefined ? current.nativeName : input.nativeName,
+      input.city === undefined ? current.city : input.city,
+      input.formattedAddress === undefined ? current.formattedAddress : input.formattedAddress,
+      (input.countryCode ?? current.countryCode ?? 'US').toUpperCase(),
+      input.primaryCuisine === undefined ? current.primaryCuisine : input.primaryCuisine,
+      now,
+      id,
+      user.id,
+    )
+    .run();
+  const updated = await c.env.DB.prepare('SELECT * FROM restaurants WHERE id = ? AND user_id = ?')
+    .bind(id, user.id)
+    .first();
+  return c.json({ restaurant: mapRestaurantRow(updated!) });
+});
+
+restaurantRoutes.delete('/:id', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const res = await c.env.DB.prepare('DELETE FROM restaurants WHERE id = ? AND user_id = ?')
+    .bind(id, user.id)
+    .run();
+  if (!res.meta.changes) {
+    return c.json({ error: 'Saved place not found' }, 404);
+  }
+  return c.json({ ok: true });
+});
+
+
