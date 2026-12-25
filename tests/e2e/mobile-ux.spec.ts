@@ -465,33 +465,30 @@ test('4. Discover Place-ID-less Korean branch (Naver Map URL) + Vietnamese UI to
     await expect(branchCard.getByRole('link', { name: 'Open in KakaoMap' })).toBeVisible();
     await expect(branchCard.getByRole('link', { name: /^Directions$/ })).toHaveCount(0);
 
-    // Switch interface language to Vietnamese
+    // Verify Preferences & Privacy defaults to English with no interface language selector
     await clickBottomTab(page, 'My Taste');
     const history = page.locator('details').filter({ hasText: 'Version history' });
     await history.locator('summary').click();
     const links = history.getByRole('link');
     await expect(links).toHaveCount(10);
     await expect(links.first()).toHaveAttribute('href', /^https:\/\/github\.com\/stagius24-cell\/umami\/commit\/[a-f0-9]{40}$/);
-    await page.locator('#pref-ui-lang').selectOption('vi');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-    await expect(page.locator('nav')).toHaveAttribute('aria-label', 'Chính');
+    await expect(page.locator('#pref-ui-lang')).toHaveCount(0);
+    await expect(page.locator('#pref-trans-lang')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('nav')).toHaveAttribute('aria-label', 'Primary');
 
-    for (const label of ['Khám phá', 'Hỏi AI', 'Quét', 'Nhật ký', 'Khẩu vị']) {
-      await expect(page.locator('nav').getByRole('button', { name: label, exact: true })).toBeVisible();
-    }
-
-    await clickBottomTab(page, 'Khám phá');
+    await clickBottomTab(page, 'Discover');
     await page.evaluate(() => window.scrollTo(0, 0));
     const discoverSearchPadLeft = await page
       .locator('main input[type="search"], main input.pl-9')
       .first()
       .evaluate((el) => parseFloat(window.getComputedStyle(el).paddingLeft));
     expect(discoverSearchPadLeft).toBeGreaterThanOrEqual(34);
-    await assertNoHorizontalOverflow(page, 'Discover VI @390px');
+    await assertNoHorizontalOverflow(page, 'Discover EN @390px');
     await maybeShot(page, '04-discover-vi.png');
 
     await page.setViewportSize({ width: 320, height: 568 });
-    await assertNoHorizontalOverflow(page, 'Discover VI @320px');
+    await assertNoHorizontalOverflow(page, 'Discover EN @320px');
     expect(errors).toEqual([]);
   } finally {
     await deleteCurrentAccount(page);

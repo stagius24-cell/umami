@@ -693,10 +693,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [syncOfflineQueue]);
 
   useEffect(() => {
-    document.documentElement.lang = settings.uiLanguage;
-  }, [settings.uiLanguage]);
+    document.documentElement.lang = 'en';
+  }, []);
 
-  const t = getTranslations(settings.uiLanguage);
+  const t = getTranslations('en');
 
   return (
     <AppContext.Provider

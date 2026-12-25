@@ -1,5 +1,10 @@
 [
   {
+    "sha": "49ed00e5ceead50ee841574bc115a262d242f805",
+    "date": "2026-12-25",
+    "summary": "Remove Gemini Neon and cap escalation at Gemini Helium"
+  },
+  {
     "sha": "b959ff804f60d379312aa1e24281665d02bf9aac",
     "date": "2026-12-25",
     "summary": "Automatically match Google Maps branch photos to menu dishes"
@@ -43,10 +48,5 @@
     "sha": "273373836c1d33e942e7624da61a89b1f0a9f532",
     "date": "2026-12-25",
     "summary": "Give taste profiles a full phone screen with wrapping fields and five-stop sliders"
-  },
-  {
-    "sha": "a68fdf4c9784d54972c1a69ce3003b59b58d5368",
-    "date": "2026-12-25",
-    "summary": "Simplify taste preferences and make dish scores and controls easier to read"
   }
 ]

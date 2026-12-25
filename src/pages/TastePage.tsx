@@ -19,7 +19,6 @@ import type {
   ProfileRole,
   ScoringWeights,
   ThemeMode,
-  UiLanguage,
 } from '@shared/types/domain';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
@@ -677,42 +676,14 @@ export function TastePage() {
       <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">
         <h2 className="text-lg font-semibold">{t.taste.settingsSection}</h2>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="pref-ui-lang" className="block font-medium">
-              {t.taste.language}
-            </label>
-            <select
-              id="pref-ui-lang"
-              className="u-input min-h-11 text-xs"
-              value={settings.uiLanguage}
-              onChange={(e) => void updateSettings({ uiLanguage: e.target.value as UiLanguage })}
-            >
-              <option value="en">English</option>
-              <option value="vi">Tiếng Việt</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="pref-trans-lang" className="block font-medium">
-              {t.taste.translationLang}
-            </label>
-            <select
-              id="pref-trans-lang"
-              className="u-input min-h-11 text-xs"
-              value={settings.translationLanguage}
-              onChange={(e) => void updateSettings({ translationLanguage: e.target.value as UiLanguage })}
-            >
-              <option value="en">English</option>
-              <option value="vi">Tiếng Việt</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="pref-currency" className="block font-medium">
+        <div className="grid grid-cols-2 items-end gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="pref-currency" className="block text-xs font-medium">
               {t.taste.currency}
             </label>
             <select
               id="pref-currency"
-              className="u-input min-h-11 text-xs"
+              className="u-input min-h-11 text-sm"
               value={settings.displayCurrency}
               onChange={(e) => void updateSettings({ displayCurrency: e.target.value as CurrencyCode })}
             >
@@ -723,13 +694,13 @@ export function TastePage() {
               ))}
             </select>
           </div>
-          <div className="space-y-1">
-            <label htmlFor="pref-theme" className="block font-medium">
+          <div className="space-y-1.5">
+            <label htmlFor="pref-theme" className="block text-xs font-medium">
               {t.taste.theme}
             </label>
             <select
               id="pref-theme"
-              className="u-input min-h-11 text-xs"
+              className="u-input min-h-11 text-sm"
               value={settings.theme}
               onChange={(e) => void updateSettings({ theme: e.target.value as ThemeMode })}
             >
@@ -740,25 +711,27 @@ export function TastePage() {
           </div>
         </div>
 
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            className="h-5 w-5"
-            checked={settings.enableRestaurantResearch}
-            onChange={(e) => void updateSettings({ enableRestaurantResearch: e.target.checked })}
-          />
-          <span>{t.taste.enableResearch}</span>
-        </label>
+        <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5">
+          <label className="flex min-h-12 cursor-pointer items-start gap-3 py-3 text-sm leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0"
+              checked={settings.enableRestaurantResearch}
+              onChange={(e) => void updateSettings({ enableRestaurantResearch: e.target.checked })}
+            />
+            <span>{t.taste.enableResearch}</span>
+          </label>
 
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            className="h-5 w-5"
-            checked={settings.storeMenuImagesR2}
-            onChange={(e) => void updateSettings({ storeMenuImagesR2: e.target.checked })}
-          />
-          <span>{t.taste.storeMenuPhotos}</span>
-        </label>
+          <label className="flex min-h-12 cursor-pointer items-start gap-3 py-3 text-sm leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0"
+              checked={settings.storeMenuImagesR2}
+              onChange={(e) => void updateSettings({ storeMenuImagesR2: e.target.checked })}
+            />
+            <span>{t.taste.storeMenuPhotos}</span>
+          </label>
+        </div>
 
         {installPromptEvent && (
           <button
