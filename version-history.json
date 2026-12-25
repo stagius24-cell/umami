@@ -1,5 +1,10 @@
 [
   {
+    "sha": "6adf4660cbf2cdc6c07995b41da2d1a09ae9de28",
+    "date": "2026-12-25",
+    "summary": "Make only API budget caps collapsible and remove provider status badges"
+  },
+  {
     "sha": "0761c0465967b874ac19a4bae935474fcdb7458e",
     "date": "2026-12-25",
     "summary": "Make API usage collapsible and remove default Gemini model badge"
@@ -43,10 +48,5 @@
     "sha": "11776007d5b761b3ec80b29ffa3fe72d4bbbdb27",
     "date": "2026-12-25",
     "summary": "Keep toppings and noodle refills out of solo and family meal recommendations"
-  },
-  {
-    "sha": "529d76bb40ca3249cdb4fe5d008115aeabe89f06",
-    "date": "2026-12-25",
-    "summary": "Simplify menu scan requests and retry when Gemini rejects the format"
   }
 ]

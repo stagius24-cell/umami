@@ -14,11 +14,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import type {
-  CurrencyCode,
   LearnedPreference,
   ProfileRole,
   ScoringWeights,
-  ThemeMode,
 } from '@shared/types/domain';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
@@ -27,7 +25,6 @@ import { OnboardingModal } from '@/components/OnboardingModal';
 
 const AVATAR_COLORS = ['#244234', '#b35437', '#557360', '#8f5114', '#4d6073'];
 const DEFAULT_WEIGHTS: ScoringWeights = { taste: 0.5, reviews: 0.25, popularity: 0.15, value: 0.1 };
-const CURRENCIES: CurrencyCode[] = ['USD', 'JPY', 'VND', 'EUR', 'GBP', 'KRW', 'THB'];
 
 export function TastePage() {
   const {
@@ -652,41 +649,6 @@ export function TastePage() {
       {/* Preferences & Privacy */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">
         <h2 className="text-lg font-semibold">{t.taste.settingsSection}</h2>
-
-        <div className="grid grid-cols-2 items-end gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="pref-currency" className="block text-xs font-medium">
-              {t.taste.currency}
-            </label>
-            <select
-              id="pref-currency"
-              className="u-input min-h-11 text-sm"
-              value={settings.displayCurrency}
-              onChange={(e) => void updateSettings({ displayCurrency: e.target.value as CurrencyCode })}
-            >
-              {CURRENCIES.map((cur) => (
-                <option key={cur} value={cur}>
-                  {cur}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="pref-theme" className="block text-xs font-medium">
-              {t.taste.theme}
-            </label>
-            <select
-              id="pref-theme"
-              className="u-input min-h-11 text-sm"
-              value={settings.theme}
-              onChange={(e) => void updateSettings({ theme: e.target.value as ThemeMode })}
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
-        </div>
 
         <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5">
           <label className="flex min-h-12 cursor-pointer items-start gap-3 py-3 text-sm leading-snug">
