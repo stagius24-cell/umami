@@ -268,6 +268,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeMenu, activeResearch, rankingMode, selectedProfileIds, settings.weights, showToast],
   );
 
+  const autoRankedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeMenu || selectedProfileIds.length === 0) {
+      autoRankedKeyRef.current = null;
+      return;
+    }
+    const key = `${activeMenu.id}:${selectedProfileIds.join(',')}`;
+    if (!recommendation && !rankingLoading && autoRankedKeyRef.current !== key) {
+      autoRankedKeyRef.current = key;
+      void rerunRanking({ menu: activeMenu, profileIds: selectedProfileIds });
+    }
+  }, [activeMenu, selectedProfileIds, recommendation, rankingLoading, rerunRanking]);
+
   const runParallelResearch = useCallback(
     async (restaurant: Restaurant, dishNamesHint?: string[]) => {
       cancelActiveResearch();
