@@ -181,42 +181,54 @@ menuRoutes.post('/scan', async (c) => {
     const preferredProvider = scanSettings.menuScanProvider ?? 'workers_ai';
     const { extractMenuWithWorkersAi, isWorkersAiConfigured } = await import('../services/workersAi');
     if (preferredProvider === 'workers_ai' && isWorkersAiConfigured(c.env)) {
-      const freeRes = await extractMenuWithWorkersAi(
-        c.env,
-        validatedImages.map((img) => ({ base64: img.base64, mimeType: img.mimeType })),
-        targetLanguage,
-      );
-      extraction = {
-        data: {
-          detectedLanguage: freeRes.detectedLanguage,
-          detectedRestaurantName: freeRes.title,
-          detectedCurrency: freeRes.currency,
-          dishes: freeRes.dishes.map((d) => ({
-            originalName: d.originalName,
-            translatedName: d.translatedName,
-            originalDescription: d.originalDescription,
-            translatedDescription: d.translatedDescription,
-            price: d.price,
-            currency: d.currency,
-            menuCategory: d.menuCategory,
-            portionInfo: null,
-            confirmedIngredients: d.confirmedIngredients,
-            inferredIngredients: d.inferredIngredients,
-            protein: d.protein,
-            cookingMethod: d.cookingMethod,
-            flavorAttributes: d.flavorAttributes,
-            textureAttributes: d.textureAttributes,
-            possibleAllergens: d.possibleAllergens,
-            dietaryCompatibility: [],
-            extractionConfidence: d.extractionConfidence,
-            sourceImageRef: 'page-1',
-            imageRegion: null,
-          })),
-        },
-        model: freeRes.model,
-        escalated: false,
-      };
-    } else {
+      try {
+        const freeRes = await extractMenuWithWorkersAi(
+          c.env,
+          validatedImages.map((img) => ({ base64: img.base64, mimeType: img.mimeType })),
+          targetLanguage,
+        );
+        if (freeRes.dishes.length > 0) {
+          extraction = {
+            data: {
+              detectedLanguage: freeRes.detectedLanguage,
+              detectedRestaurantName: freeRes.title,
+              detectedCurrency: freeRes.currency,
+              dishes: freeRes.dishes.map((d) => ({
+                originalName: d.originalName,
+                translatedName: d.translatedName,
+                originalDescription: d.originalDescription,
+                translatedDescription: d.translatedDescription,
+                price: d.price,
+                currency: d.currency,
+                menuCategory: d.menuCategory,
+                portionInfo: null,
+                confirmedIngredients: d.confirmedIngredients,
+                inferredIngredients: d.inferredIngredients,
+                protein: d.protein,
+                cookingMethod: d.cookingMethod,
+                flavorAttributes: d.flavorAttributes,
+                textureAttributes: d.textureAttributes,
+                possibleAllergens: d.possibleAllergens,
+                dietaryCompatibility: [],
+                extractionConfidence: d.extractionConfidence,
+                sourceImageRef: 'page-1',
+                imageRegion: null,
+              })),
+            },
+            model: freeRes.model,
+            escalated: false,
+          };
+        } else {
+          console.warn('Workers AI menu scan returned 0 dishes; falling back to Gemini.');
+        }
+      } catch (aiErr) {
+        console.warn(
+          'Workers AI menu scan failed; falling back to Gemini:',
+          aiErr instanceof Error ? aiErr.message : String(aiErr),
+        );
+      }
+    }
+    if (!extraction) {
       extraction = await extractMenuFromImages(
         c.env,
         user.id,

@@ -1,5 +1,10 @@
 [
   {
+    "sha": "3cc02f69b7f230d4734bbb413b06ba38998b0a90",
+    "date": "2026-12-25",
+    "summary": "Refine Top picks card layout and move Identify into edit modal"
+  },
+  {
     "sha": "f774ce60e58de29f8514aefb9e4c4a6ca50880c5",
     "date": "2026-12-25",
     "summary": "Simplify Reservations header with icon-only add button"
@@ -43,10 +48,5 @@
     "sha": "de7dbc03273e1a5471f2668eaf00608b50bb871d",
     "date": "2026-12-25",
     "summary": "Fix US research queries, simplify citations, and redesign Saved Places with Plan visit"
-  },
-  {
-    "sha": "54bb68b83c70bc10a1dc1e39124b38dd14d0c954",
-    "date": "2026-12-25",
-    "summary": "Stop linking unrelated scans when picking a different restaurant from Discover"
   }
 ]
