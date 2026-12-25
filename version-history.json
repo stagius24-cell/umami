@@ -1,5 +1,10 @@
 [
   {
+    "sha": "75984e7a7255a9ddaba770408b9b50e8483ea12a",
+    "date": "2026-12-25",
+    "summary": "Inline rank badge, move Credits into photo, and show dish summary"
+  },
+  {
     "sha": "1e3020c90098b6a432c1c39efd8eb677ae613ba5",
     "date": "2026-12-25",
     "summary": "Fall back to Gemini if Workers AI menu scan fails"
@@ -43,10 +48,5 @@
     "sha": "b1abcbfc0a6d7121d8a0b7af1b8280d4bf03a992",
     "date": "2026-12-25",
     "summary": "Move My Taste to header pill, protrude round Scan button, remove orange nav bar"
-  },
-  {
-    "sha": "f1f402a574f938da6dee7d469be9fddf833060d1",
-    "date": "2026-12-25",
-    "summary": "Replace native browser confirm with themed Remove saved place dialog"
   }
 ]

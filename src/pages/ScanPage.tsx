@@ -678,19 +678,9 @@ export function ScanPage() {
 
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              {rankIndex !== undefined && !isBlocked && (
-                <span
-                  className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums"
-                  style={{ backgroundColor: 'var(--sage)', color: 'var(--primary)' }}
-                >
-                  {rankIndex + 1}
-                </span>
-              )}
-              <h3 className="min-w-0 font-serif-display truncate text-lg font-semibold leading-tight">
-                {item.dish.translatedName}
-              </h3>
-            </div>
+            <h3 className="min-w-0 font-serif-display truncate text-lg font-semibold leading-tight">
+              {item.dish.translatedName}
+            </h3>
             <p
               className="text-xs [overflow-wrap:anywhere]"
               style={{ color: 'var(--ink-muted)' }}
@@ -757,38 +747,21 @@ export function ScanPage() {
           </div>
         ) : null}
 
-        {/* Concise 1-sentence dish description + compact Match score pill */}
-        <div className="flex items-start justify-between gap-2">
-          <p
-            className="min-w-0 flex-1 text-xs leading-relaxed"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            {(rankIndex !== undefined && topSummaries.get(item.dish.id)) ||
-              (compactTags.length > 0
-                ? compactTags.join(' · ')
-                : item.dish.menuCategory
-                  ? translateMenuCategory(item.dish.menuCategory)
-                  : '')}
-          </p>
-          <button
-            type="button"
-            onClick={() => toggleExpand(item.dish.id)}
-            aria-expanded={isExpanded}
-            aria-label={t.scan.whyBtn}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold tabular-nums transition-colors"
-            style={{
-              backgroundColor: 'var(--sage)',
-              color:
-                typeof item.overallScore === 'number' && item.overallScore < 45
-                  ? 'var(--danger)'
-                  : 'var(--primary)',
-            }}
-          >
-            <span>
-              {t.scan.scoreOverall} {item.overallScore ?? t.scan.unavailable}
-            </span>
-          </button>
-        </div>
+        {/* Concise 1-sentence dish description (full width, tap to expand details) */}
+        <button
+          type="button"
+          onClick={() => toggleExpand(item.dish.id)}
+          aria-expanded={isExpanded}
+          className="w-full text-left text-xs leading-relaxed"
+          style={{ color: 'var(--ink-muted)' }}
+        >
+          {(rankIndex !== undefined && topSummaries.get(item.dish.id)) ||
+            (compactTags.length > 0
+              ? compactTags.join(' · ')
+              : item.dish.menuCategory
+                ? translateMenuCategory(item.dish.menuCategory)
+                : '')}
+        </button>
 
         <div className="flex items-center gap-1.5">
           <button type="button" onClick={() => setWaiterDish(item.dish)} className="u-btn-primary min-h-11 min-w-0 flex-1 px-2 text-xs">
