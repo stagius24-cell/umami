@@ -413,10 +413,17 @@ export function TastePage() {
           </section>
 
           {/* Learned Taste Signals (v3.0) */}
-          <section className="space-y-3 border-t border-[var(--border)] pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">{t.taste.learnedSection}</h2>
-              <div className="flex gap-2">
+          <details className="group border-t border-[var(--border)] pt-5">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-lg font-semibold">
+              <span>{t.taste.learnedSection}</span>
+              <span className="flex items-center gap-1.5 text-xs font-normal tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                <span>{focusedProfile.learned.length}</span>
+                <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+
+            <div className="space-y-3 pt-3">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={busy}
@@ -436,7 +443,6 @@ export function TastePage() {
                   <span>{t.taste.resetBtn}</span>
                 </button>
               </div>
-            </div>
 
             {focusedProfile.learned.length === 0 ? (
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
@@ -496,7 +502,8 @@ export function TastePage() {
                 })}
               </div>
             )}
-          </section>
+            </div>
+          </details>
         </>
       )}
 

@@ -1,5 +1,10 @@
 [
   {
+    "sha": "42403d3afc8acf637c7906e0ff1a96a1b78de15d",
+    "date": "2026-12-25",
+    "summary": "Remove Display currency and Appearance dropdowns from Preferences & Privacy"
+  },
+  {
     "sha": "6adf4660cbf2cdc6c07995b41da2d1a09ae9de28",
     "date": "2026-12-25",
     "summary": "Make only API budget caps collapsible and remove provider status badges"
@@ -43,10 +48,5 @@
     "sha": "14dd784f58b607fe3ae090419e7215b075f1cea1",
     "date": "2026-12-25",
     "summary": "Start menu scans with Flash-Lite and use Helium for difficult menus"
-  },
-  {
-    "sha": "11776007d5b761b3ec80b29ffa3fe72d4bbbdb27",
-    "date": "2026-12-25",
-    "summary": "Keep toppings and noodle refills out of solo and family meal recommendations"
   }
 ]
