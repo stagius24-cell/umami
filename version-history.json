@@ -1,5 +1,10 @@
 [
   {
+    "sha": "dbb0ce6cfa6805ec526808d0286d19a589eeec82",
+    "date": "2026-12-25",
+    "summary": "Disable in-app pinch and double-tap zoom"
+  },
+  {
     "sha": "a88e03fc4956053dd69fc774c6cd8ff0948ff6a8",
     "date": "2026-12-25",
     "summary": "Modernize Food Diary page with date grouping and compact meal cards"
@@ -43,10 +48,5 @@
     "sha": "9fa94dba582bee4f96b5b474d7c2a7de1e95be1d",
     "date": "2026-12-25",
     "summary": "Translate Japanese and Korean menu category chips to English"
-  },
-  {
-    "sha": "be95bc57562195e0a4d946f5db91c62470f75ffa",
-    "date": "2026-12-25",
-    "summary": "Display Match score as a visual power bar on dish cards"
   }
 ]

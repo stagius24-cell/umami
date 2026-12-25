@@ -125,7 +125,39 @@ restaurantRoutes.get('/search', async (c) => {
       ].map(normalizeToken),
     );
 
-    let results = rawPlaces.map((p) =>
+    const NON_DINING_OR_EXCLUDED = [
+      'movie_theater',
+      'movie theater',
+      'cinema',
+      'theater',
+      'bowling_alley',
+      'bowling alley',
+      'amusement_park',
+      'hotel',
+      'lodging',
+      'gas_station',
+      'grocery_store',
+      'supermarket',
+      'convenience_store',
+      'department_store',
+      'shopping_mall',
+      'gym',
+      'spa',
+      'casino',
+      'museum',
+      'stadium',
+      'event_venue',
+      'concert_hall',
+      'american_restaurant',
+      'american restaurant',
+      'new_american_restaurant',
+    ];
+    const filteredPlaces = rawPlaces.filter((p) => {
+      const cuisine = (p.primaryCuisine ?? '').toLowerCase();
+      return !NON_DINING_OR_EXCLUDED.some((term) => cuisine.includes(term));
+    });
+
+    let results = filteredPlaces.map((p) =>
       scoreDiscoveryCandidate(p, {
         favoriteCuisines,
         favoriteDishes,
