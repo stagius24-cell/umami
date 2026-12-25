@@ -211,9 +211,25 @@ export function scoreDiscoveryCandidate(
     `${candidate.primaryCuisine ?? ''} ${candidate.name} ${candidate.shortAddress ?? ''}`,
   );
 
-  const matchedCuisine = ctx.favoriteCuisines.find(
-    (c) => c.trim().length > 0 && cuisineText.includes(normalizeToken(c)),
-  );
+  const CUISINE_ALIASES: Record<string, string[]> = {
+    japanese: ['ramen', 'sushi', 'izakaya', 'udon', 'soba', 'yakitori', 'tonkatsu', 'tempura', 'bento', 'matcha', 'teppanyaki', 'donburi', 'gyoza', 'yakiniku', 'shabu'],
+    korean: ['korean bbq', 'kbbq', 'bibimbap', 'kimchi', 'tofu house', 'soondubu', 'samgyeopsal', 'bulgogi', 'kalbi', 'galbi', 'pojangmacha'],
+    vietnamese: ['pho', 'banh mi', 'bun bo', 'vermicelli', 'spring roll'],
+    chinese: ['dim sum', 'dumpling', 'hot pot', 'hotpot', 'sichuan', 'cantonese', 'szechuan', 'noodle', 'bao', 'peking'],
+    taiwanese: ['boba', 'beef noodle', 'dim sum', 'dumpling', 'taiwanese'],
+    thai: ['pad thai', 'curry', 'thai'],
+    italian: ['pizza', 'pizzeria', 'pasta', 'trattoria', 'osteria'],
+    mexican: ['taco', 'taqueria', 'burrito', 'mexican', 'cantina'],
+    indian: ['curry', 'tandoori', 'biryani', 'masala', 'indian'],
+  };
+
+  const matchedCuisine = ctx.favoriteCuisines.find((c) => {
+    const norm = normalizeToken(c);
+    if (!norm) return false;
+    if (cuisineText.includes(norm)) return true;
+    const aliases = CUISINE_ALIASES[norm];
+    return aliases ? aliases.some((alias) => cuisineText.includes(alias)) : false;
+  });
   if (matchedCuisine) {
     score += 18;
     reasons.push(`Matches cuisine preference (${matchedCuisine})`);

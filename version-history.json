@@ -1,5 +1,10 @@
 [
   {
+    "sha": "2bc7f876502f26897262a059723176b441289396",
+    "date": "2026-12-25",
+    "summary": "Use varied, personalized recommendation summaries across top dish picks"
+  },
+  {
     "sha": "5671bf24b6bcef56393b9193cb89aa6672fd7dee",
     "date": "2026-12-25",
     "summary": "Downrank non-matching cuisines in Discover instead of hardcoding exclusions"
@@ -43,10 +48,5 @@
     "sha": "34173bb36d76921440cddc8e646bda864ffedc43",
     "date": "2026-12-25",
     "summary": "Only show dietary restriction banner when there is an actual conflict"
-  },
-  {
-    "sha": "f8ed5ce0c23c0b5042a4ad63d6dc25f7ae2e18a9",
-    "date": "2026-12-25",
-    "summary": "Add 1-2 sentence summary explaining each Top Recommendation"
   }
 ]

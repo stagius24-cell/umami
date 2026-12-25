@@ -150,8 +150,8 @@ restaurantRoutes.get('/search', async (c) => {
       'concert_hall',
     ];
     const filteredPlaces = rawPlaces.filter((p) => {
-      const cuisine = (p.primaryCuisine ?? '').toLowerCase();
-      return !NON_DINING_TYPES.some((term) => cuisine.includes(term));
+      const cuisine = (p.primaryCuisine ?? '').toLowerCase().replaceAll('_', ' ');
+      return !NON_DINING_TYPES.some((term) => cuisine.includes(term.replaceAll('_', ' ')));
     });
 
     let results = filteredPlaces.map((p) =>
