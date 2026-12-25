@@ -1,5 +1,10 @@
 [
   {
+    "sha": "2bf2bf6078be30d91980cc0ebf8e3babbf627c9a",
+    "date": "2026-12-25",
+    "summary": "Recover incomplete scans with a compact retry and handle menu discounts"
+  },
+  {
     "sha": "a043a638fe64c529106fcaf197c9bca047ce6ee5",
     "date": "2026-12-25",
     "summary": "Allow longer menu scans and explain incomplete results without blaming photo quality"
@@ -43,10 +48,5 @@
     "sha": "b1e4870703836fd84fd9024e3a2030f45b517553",
     "date": "2026-12-25",
     "summary": "Simplify Ask AI prompts and keep the composer clear of the conversation"
-  },
-  {
-    "sha": "d3c03d9647f73f8b7549f2f05a9dda0f3ddb2bff",
-    "date": "2026-12-25",
-    "summary": "Streamline mobile Discover, filters and shared navigation"
   }
 ]

@@ -345,7 +345,9 @@ export async function extractMenuFromImages(
   try {
     result = await runExtraction(defaultModel);
   } catch (err) {
-    if (!(err instanceof IncompleteMenuError)) throw err;
+    // Some models reject complex response schemas before returning any text.
+    const rejectedRequest = err instanceof Error && 'status' in err && err.status === 400;
+    if (!(err instanceof IncompleteMenuError) && !rejectedRequest) throw err;
     // Separate reservation, and return directly so there is never a third call.
     return runExtraction(env.GEMINI_MODEL_LITE || 'gemini-3.5-flash-lite', true);
   }
