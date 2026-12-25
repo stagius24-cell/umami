@@ -171,6 +171,20 @@ test('1. mobile shell, landmarks, dynamic titles, touch targets, IME guard & 320
     });
 
     const input = page.locator('#ask-input');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await maybeShot(page, 'ask-dark.png');
+    await page.getByRole('button', { name: 'Context', exact: true }).click();
+    await expect(page.locator('#ask-context')).toBeVisible();
+    await page.getByRole('button', { name: 'More suggestions' }).click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const lastPrompt = page.getByRole('button', { name: /order my top pick in Japanese/ });
+    await lastPrompt.scrollIntoViewIfNeeded();
+    await expect(lastPrompt).toBeInViewport({ ratio: 0.99 });
+    await input.fill('line one\nline two\nline three');
+    await expect(input).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator('nav')).toBeInViewport({ ratio: 0.99 });
+    await maybeShot(page, 'ask-expanded.png');
+    await page.setViewportSize({ width: 390, height: 844 });
     await input.fill('칼국수 추천해 주세요');
     await input.dispatchEvent('compositionstart');
     await input.evaluate((el) => {

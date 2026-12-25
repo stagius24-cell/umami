@@ -1,7 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { MessageCircle, Send, Sparkles, UtensilsCrossed } from 'lucide-react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp, ArrowUpRight, Baby, ChefHat, ChevronDown, CircleHelp, Flame, Languages, MapPin, Scale, ScanLine, SlidersHorizontal, Star, Utensils } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
+
+const promptIcons = [Utensils, Star, ChefHat, Scale, Baby, MapPin, Flame, Languages];
 
 interface ChatMessage {
   id: string;
@@ -26,6 +28,25 @@ export function AskAiPage() {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
+  const thread = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const latest = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!input.current) return;
+    input.current.style.height = 'auto';
+    input.current.style.height = input.current.scrollHeight + 'px';
+  }, [question]);
+
+  useLayoutEffect(() => {
+    const pane = thread.current;
+    if (!pane || !messages.length) return;
+    // For long answers keep the start of the reply in view.
+    pane.scrollTop = latest.current?.offsetTop ?? pane.scrollHeight;
+  }, [messages]);
+
   const lastCompositionEndRef = useRef(0);
 
   const selectedProfiles = useMemo(
@@ -63,6 +84,8 @@ export function AskAiPage() {
     if (!q || sending || selectedProfileIds.length === 0) return;
 
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text: q }]);
+    setExpanded(false);
+    setContextOpen(false);
     setQuestion('');
     setSending(true);
     try {
@@ -86,10 +109,10 @@ export function AskAiPage() {
     } catch (err) {
       const message =
         err instanceof ApiError && err.code === 'provider_not_configured'
-          ? `${err.message} Menu scanning fixtures, deterministic ranking, and taste memory work offline with zero AI calls.`
+          ? t.ask.unavailable
           : err instanceof Error
             ? err.message
-            : 'Could not reach Ask AI.';
+            : t.ask.failed;
       setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'error', text: message }]);
     } finally {
       setSending(false);
@@ -101,125 +124,124 @@ export function AskAiPage() {
     void sendQuestion(question);
   };
 
+  const starting = messages.length === 0;
+  const profile = selectedProfiles.map(p => p.name).join(' + ') || t.ask.noProfile;
+  const menu = activeMenu ? `${activeMenu.dishes.length} ${t.ask.dishesCount}` : t.ask.noMenu;
+  const location = activeRestaurant?.name ?? activeMenu?.title;
+
   return (
-    <div className="flex flex-col gap-4">
-      <header className="space-y-1">
-        <h1 className="font-serif-display text-2xl font-semibold tracking-tight">{t.ask.title}</h1>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-          {t.ask.subtitle}
-        </p>
-      </header>
-
-      <section
-        aria-label={t.ask.contextLabel}
-        className="u-card flex flex-wrap items-center gap-2 p-3 text-xs"
-      >
-        <span className="font-semibold" style={{ color: 'var(--primary)' }}>
-          {t.ask.contextLabel}:
-        </span>
-        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--sage)' }}>
-          {selectedProfiles.map((p) => p.name).join(' + ') || t.ask.noProfile}
-        </span>
-        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          {activeMenu ? `${activeMenu.dishes.length} ${t.ask.dishesCount}` : t.ask.noMenu}
-        </span>
-        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          {activeRestaurant ? activeRestaurant.name : t.ask.noBranch}
-        </span>
-        <span className="rounded-full border px-2 py-0.5 tabular-nums" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}>
-          Top {recentMealsCount}
-        </span>
-        {!activeMenu && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('scan')}
-            className="ml-auto inline-flex min-h-11 items-center gap-1 px-2 font-semibold underline underline-offset-2"
-            style={{ color: 'var(--primary)' }}
-          >
-            <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.ask.openScan}</span>
+    <div className="flex h-full min-h-0 flex-col">
+      <div ref={thread} className="relative -mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+        <header className="flex min-h-14 items-center justify-between gap-3">
+          <h1 className="shrink-0 text-2xl font-semibold tracking-tight">{t.ask.title}</h1>
+          <button type="button" aria-expanded={contextOpen} aria-controls="ask-context"
+            onClick={() => setContextOpen(!contextOpen)}
+            className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--primary)]">
+            <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.ask.contextLabel}</span>
+            <ChevronDown className={`size-4 shrink-0 ${contextOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
+        </header>
+        {location && !contextOpen && (
+          <p className="flex items-center gap-1.5 pb-2 text-xs text-[var(--ink-muted)]">
+            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{location}</span>
+          </p>
         )}
-      </section>
+        <section hidden={!contextOpen} id="ask-context" aria-label={t.ask.contextLabel}
+          className="rounded-2xl bg-[var(--sage)] px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
+          <p className="mb-1 text-xs font-semibold text-[var(--primary)]">{t.ask.subtitle}</p>
+          <p>{profile} · {menu}</p>
+          {activeRestaurant && <p>{activeRestaurant.name}</p>}
+          {recentMealsCount > 0 && <p>{t.ask.recent} · {recentMealsCount}</p>}
+          {compactResearchSummary && <p>{t.ask.research}</p>}
+        </section>
 
-      <section aria-label="Quick prompts" className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {t.ask.quickPrompts.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            disabled={sending}
-            onClick={() => void sendQuestion(prompt)}
-            className="u-chip shrink-0 text-xs"
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <span>{prompt}</span>
-          </button>
-        ))}
-      </section>
-
-      <section aria-label="Conversation" className="min-h-[240px] space-y-3" aria-live="polite">
-        {messages.length === 0 ? (
-          <div className="u-card flex flex-col items-center gap-2 px-4 py-10 text-center">
-            <MessageCircle className="h-7 w-7" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-            <p className="max-w-xs text-sm" style={{ color: 'var(--ink-muted)' }}>
-              Tap a quick prompt above or ask about flavor trade-offs, kids’ options, or how to order politely in Japanese.
-            </p>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            if (msg.role === 'user') {
-              return (
-                <div key={msg.id} className="flex justify-end">
-                  <div
-                    className="max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap"
-                    style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }}
-                  >
-                    {msg.text}
-                  </div>
-                </div>
-              );
-            }
-            if (msg.role === 'error') {
-              return (
-                <div
-                  key={msg.id}
-                  role="alert"
-                  className="rounded-xl border px-3.5 py-3 text-xs leading-relaxed"
-                  style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-                >
-                  {msg.text}
-                </div>
-              );
-            }
-            return (
-              <div key={msg.id} className="u-card-elevated space-y-2 px-3.5 py-3">
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {msg.model && <span>Model: {msg.model}</span>}
-                  {msg.contextUsed && msg.contextUsed.length > 0 && (
-                    <span>Used: {msg.contextUsed.join(', ')}</span>
-                  )}
-                </div>
-              </div>
-            );
-          })
-        )}
-        {sending && (
-          <div className="u-card px-3.5 py-3 text-xs" style={{ color: 'var(--ink-muted)' }}>
-            Thinking with compact context…
+        {starting && (
+          <div className="flex flex-col items-center pb-4 pt-[clamp(0.5rem,6dvh,4rem)] text-center [@media(max-height:650px)]:pt-1">
+            <svg viewBox="0 0 124 88" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" className="mb-3 h-20 text-[var(--primary)] [@media(max-height:650px)]:h-12">
+              <circle cx="60" cy="44" r="42" fill="var(--sage)" stroke="none" />
+              <path d="M52 44 99 9m-38 35 48-27" stroke="var(--accent)" strokeWidth="3" />
+              <path d="M38 43q10-19 23 0m-15 0q6-10 13 0m-3 0q16-16 25 0m-14 0q6-6 10 0"/>
+              <path d="M26 44h70Q92 70 70 74H52Q32 70 26 44Z" fill="var(--surface)" />
+              <path d="M29 51h64M50 74v4h22v-4M42 29c-8-8 8-9 0-18m15 14c-7-7 7-10 0-17" />
+              <path d="M16 25q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7Zm89 27q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Z" fill="var(--accent)" stroke="var(--accent)" />
+              <path d="M55 60q6 7 12 0" />
+            </svg>
+            <h2 className="font-serif-display text-[22px] font-semibold tracking-tight">{t.ask.welcome}</h2>
+            {!activeMenu && (
+              <button type="button" onClick={() => setActiveTab('scan')}
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)]">
+                <ScanLine className="size-4" aria-hidden="true" />{t.ask.openScan}
+              </button>
+            )}
           </div>
         )}
-      </section>
 
-      <form onSubmit={handleSubmit} className="u-card sticky bottom-20 z-10 flex items-end gap-2 p-2.5 shadow-sm">
-        <label htmlFor="ask-input" className="sr-only">
-          Ask Umami
-        </label>
+        <section aria-label={t.ask.conversation} aria-live="polite" className="space-y-4 [overflow-wrap:anywhere]">
+          {messages.map((msg, i) => (
+            <div key={msg.id} ref={i === messages.length - 1 ? latest : undefined}>
+              {msg.role === 'user' ? (
+                <p className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-tr-sm bg-[var(--sage)] px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+              ) : msg.role === 'error' ? (
+                <p role="alert" className="border-l-2 border-[var(--warning)] pl-3 text-sm leading-relaxed text-[var(--warning)]">{msg.text}</p>
+              ) : (
+                <>
+                  <p className="text-[15px] leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+                  <details className="text-xs text-[var(--ink-muted)]">
+                    <summary className="min-h-11 cursor-pointer py-3">{t.ask.details}</summary>
+                    <p>{[msg.model, ...(msg.contextUsed ?? [])].filter(Boolean).join(' · ')}</p>
+                  </details>
+                </>
+              )}
+            </div>
+          ))}
+          {sending && <p className="text-sm text-[var(--ink-muted)] motion-safe:animate-pulse">{t.ask.thinking}</p>}
+        </section>
+
+        <section aria-label={t.ask.prompts} className="mx-auto max-w-md py-2">
+          {!starting && (
+            <button type="button" className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[var(--primary)]"
+              onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+              <CircleHelp className="size-4" aria-hidden="true" />{t.ask.prompts}
+            </button>
+          )}
+          {(starting || expanded) && (
+            <div className="divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] px-3">
+              {t.ask.quickPrompts.slice(0, expanded ? undefined : 3).map((prompt, i) => {
+                const Icon = promptIcons[i];
+                return (
+                  <button key={prompt} type="button" disabled={sending || !selectedProfileIds.length}
+                    onClick={() => void sendQuestion(prompt)}
+                    className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-[13px] font-medium">
+                    <Icon className="size-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                    {prompt}
+                    <ArrowUpRight className="ml-auto size-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {starting && (
+            <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+              className="mx-auto flex min-h-11 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+              {expanded ? t.ask.less : t.ask.more}
+              <ChevronDown className={`size-4 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+          )}
+        </section>
+      </div>
+
+      <form onSubmit={handleSubmit}
+        className="my-2 flex shrink-0 items-end gap-1 rounded-[24px] border border-[var(--border-strong)] bg-[var(--elevated)] p-1 focus-within:ring-2 focus-within:ring-[var(--primary)]">
+        <label htmlFor="ask-input" className="sr-only">{t.ask.placeholder}</label>
         <textarea
+          ref={input}
           id="ask-input"
-          rows={2}
+          rows={1}
           maxLength={600}
-          className="u-input min-h-[48px] flex-1 resize-none"
+          className="min-h-11 max-h-[min(25dvh,8rem)] min-w-0 flex-1 resize-none bg-transparent py-2.5 pl-3 text-base leading-6 focus-visible:outline-none!"
           placeholder={t.ask.placeholder}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -242,12 +264,11 @@ export function AskAiPage() {
         />
         <button
           type="submit"
-          disabled={sending || !question.trim()}
+          disabled={sending || !question.trim() || !selectedProfileIds.length}
           aria-label={t.ask.send}
-          className="u-btn-primary h-12 shrink-0 px-4"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--primary)] text-[var(--primary-ink)] disabled:bg-[var(--sage)] disabled:text-[var(--primary)]"
         >
-          <Send className="h-4 w-4" aria-hidden="true" />
-          <span>{t.ask.send}</span>
+          <ArrowUp className="size-5" aria-hidden="true" />
         </button>
       </form>
     </div>

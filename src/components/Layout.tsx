@@ -46,6 +46,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { id: 'taste', label: t.nav.taste, icon: UserRound },
   ];
 
+  const isChat = activeTab === 'ask';
   const activeNavLabel = navItems.find((item) => item.id === activeTab)?.label ?? t.nav.scan;
 
   useEffect(() => {
@@ -58,11 +59,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {t.layout.skipToContent}
       </a>
       <div
-        className="mx-auto flex min-h-dvh w-full max-w-xl flex-col border-x"
+        className={`mx-auto flex w-full max-w-xl flex-col border-x ${isChat ? 'h-dvh min-h-64' : 'min-h-dvh'}`}
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--canvas)' }}
       >
         <header
-          className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b px-4 py-1 backdrop-blur-md"
+          className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b px-4 py-1 backdrop-blur-md"
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'color-mix(in oklab, var(--surface) 92%, transparent)',
@@ -127,7 +128,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pb-20 pt-2 focus:outline-none">
+        <main id="main-content" tabIndex={-1} className={`flex-1 px-4 focus:outline-none ${isChat ? 'min-h-0' : 'pb-20 pt-2'}`}>
           {children}
         </main>
 
@@ -148,7 +149,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <nav
           aria-label={t.layout.primaryNav}
-          className="fixed bottom-0 left-1/2 z-30 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md"
+          className={`${isChat ? 'shrink-0' : 'fixed bottom-0 left-1/2 -translate-x-1/2'} z-30 w-full max-w-xl border-t pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md`}
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'color-mix(in oklab, var(--surface) 95%, transparent)',
