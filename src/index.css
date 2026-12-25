@@ -205,14 +205,6 @@ li {
     font-weight: 600;
   }
 
-  .u-navigation button[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    top: -0.25rem;
-    width: 2rem;
-    border-top: 3px solid var(--accent);
-  }
-
   /* Semantic surface classes */
   .u-card {
     background-color: var(--surface);

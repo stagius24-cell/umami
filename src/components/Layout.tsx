@@ -74,11 +74,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { id: 'scan', label: t.nav.scan, icon: ScanLine },
     { id: 'reservations', label: t.nav.reservations, icon: CalendarCheck },
     { id: 'diary', label: t.nav.diary, icon: BookOpen },
-    { id: 'taste', label: t.nav.taste, icon: UserRound },
   ];
 
   const isChat = activeTab === 'ask';
-  const activeNavLabel = navItems.find((item) => item.id === activeTab)?.label ?? t.nav.scan;
+  const activeNavLabel =
+    activeTab === 'taste'
+      ? t.nav.taste
+      : navItems.find((item) => item.id === activeTab)?.label ?? t.nav.scan;
 
   useEffect(() => {
     document.title = `${activeNavLabel} — ${t.brand}`;
@@ -132,9 +134,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setActiveTab('taste')}
-              className="inline-flex min-h-11 min-w-11 max-w-[116px] items-center gap-1.5 px-1 text-xs font-semibold"
+              aria-current={activeTab === 'taste' ? 'page' : undefined}
+              className="inline-flex min-h-10 max-w-[128px] items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 text-xs font-semibold transition-colors hover:bg-white/20"
               title={t.layout.manageProfilesTitle}
             >
+              <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{selectedLabel}</span>
             </button>
             <button
@@ -152,7 +156,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className={`flex-1 px-4 focus:outline-none ${isChat ? 'min-h-0' : 'pb-20 pt-2'}`}>
+        <main id="main-content" tabIndex={-1} className={`flex-1 px-4 focus:outline-none ${isChat ? 'min-h-0' : 'pb-24 pt-2'}`}>
           {children}
         </main>
 
@@ -160,7 +164,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-16 left-1/2 z-40 w-[min(calc(100vw-2rem),30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
+            className="fixed bottom-20 left-1/2 z-40 w-[min(calc(100vw-2rem),30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
             style={{
               backgroundColor: 'var(--elevated)',
               borderColor: 'var(--primary)',
@@ -179,7 +183,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             backgroundColor: 'color-mix(in oklab, var(--surface) 95%, transparent)',
           }}
         >
-          <ul className="grid grid-cols-6 items-end px-1 pt-1 pb-1">
+          <ul className="grid grid-cols-5 items-end px-1 pt-1 pb-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -192,17 +196,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       type="button"
                       onClick={() => setActiveTab('scan')}
                       aria-current={isActive ? 'page' : undefined}
-                      className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5"
+                      className="flex min-h-12 w-full flex-col items-center justify-end gap-0.5"
                     >
                       <span
-                        className="flex h-7 w-12 items-center justify-center rounded-full transition-transform active:scale-95"
+                        className="-mt-6 flex size-14 items-center justify-center rounded-full border-4 shadow-md transition-transform active:scale-95"
                         style={{
                           backgroundColor: isActive ? 'var(--primary)' : 'var(--sage)',
-                          borderColor: isActive ? 'var(--surface)' : 'var(--primary)',
+                          borderColor: 'var(--surface)',
                           color: isActive ? 'var(--primary-ink)' : 'var(--primary)',
                         }}
                       >
-                        <Icon className="h-5 w-5" aria-hidden="true" />
+                        <Icon className="h-6 w-6" aria-hidden="true" />
                       </span>
                       <span
                         className="text-xs font-semibold"

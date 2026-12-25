@@ -1,5 +1,10 @@
 [
   {
+    "sha": "f1f402a574f938da6dee7d469be9fddf833060d1",
+    "date": "2026-12-25",
+    "summary": "Replace native browser confirm with themed Remove saved place dialog"
+  },
+  {
     "sha": "de7dbc03273e1a5471f2668eaf00608b50bb871d",
     "date": "2026-12-25",
     "summary": "Fix US research queries, simplify citations, and redesign Saved Places with Plan visit"
@@ -43,10 +48,5 @@
     "sha": "a88e03fc4956053dd69fc774c6cd8ff0948ff6a8",
     "date": "2026-12-25",
     "summary": "Modernize Food Diary page with date grouping and compact meal cards"
-  },
-  {
-    "sha": "0502621e2899c4d949e0468e74094d1af907bb18",
-    "date": "2026-12-25",
-    "summary": "Persist Discover search results in sessionStorage across tab switches"
   }
 ]
