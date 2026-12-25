@@ -180,6 +180,7 @@ menuRoutes.post('/scan', async (c) => {
   try {
     const preferredProvider = scanSettings.menuScanProvider ?? 'workers_ai';
     const { extractMenuWithWorkersAi, isWorkersAiConfigured } = await import('../services/workersAi');
+    let workersAiError: string | null = null;
     if (preferredProvider === 'workers_ai' && isWorkersAiConfigured(c.env)) {
       try {
         const freeRes = await extractMenuWithWorkersAi(
@@ -219,27 +220,39 @@ menuRoutes.post('/scan', async (c) => {
             escalated: false,
           };
         } else {
-          console.warn('Workers AI menu scan returned 0 dishes; falling back to Gemini.');
+          workersAiError = 'Free Workers AI returned 0 dishes for this image.';
+          console.warn(workersAiError, 'Falling back to Gemini.');
         }
       } catch (aiErr) {
-        console.warn(
-          'Workers AI menu scan failed; falling back to Gemini:',
-          aiErr instanceof Error ? aiErr.message : String(aiErr),
-        );
+        workersAiError = aiErr instanceof Error ? aiErr.message : String(aiErr);
+        console.warn('Workers AI menu scan failed; falling back to Gemini:', workersAiError);
       }
     }
     if (!extraction) {
-      extraction = await extractMenuFromImages(
-        c.env,
-        user.id,
-        validatedImages.map((img, i) => ({
-          base64: img.base64,
-          mimeType: img.mimeType,
-          ref: `page-${i + 1}`,
-        })),
-        targetLanguage,
-        highAccuracy,
-      );
+      try {
+        extraction = await extractMenuFromImages(
+          c.env,
+          user.id,
+          validatedImages.map((img, i) => ({
+            base64: img.base64,
+            mimeType: img.mimeType,
+            ref: `page-${i + 1}`,
+          })),
+          targetLanguage,
+          highAccuracy,
+        );
+      } catch (geminiErr) {
+        if (geminiErr instanceof BudgetExceededError && workersAiError) {
+          return c.json(
+            {
+              error: `Free Workers AI failed (${workersAiError}). Gemini fallback blocked: ${geminiErr.message}`,
+              code: geminiErr.code,
+            },
+            429,
+          );
+        }
+        throw geminiErr;
+      }
     }
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {
