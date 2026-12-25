@@ -1,5 +1,10 @@
 [
   {
+    "sha": "ca9e8c8298387954f26bdaf90ea2aa3f93bd151e",
+    "date": "2026-12-25",
+    "summary": "Remove confirmed status note and refine Google Maps pin icon"
+  },
+  {
     "sha": "2d77446f30f9745e36f14635bacb701840fbb2a0",
     "date": "2026-12-25",
     "summary": "Show scanned menu dish photos in Food Diary"
@@ -43,10 +48,5 @@
     "sha": "c2719e53c76803b7bffb20591c9d7298d0a04150",
     "date": "2026-12-25",
     "summary": "Redesign recommendation cards with 16:9 photo carousel and compact Match pill"
-  },
-  {
-    "sha": "623cb625d5ec1013fcfd056ac34774ef73d4dd8c",
-    "date": "2026-12-25",
-    "summary": "Fix Shopping Mall filter and match sub-cuisines like Ramen to Japanese"
   }
 ]

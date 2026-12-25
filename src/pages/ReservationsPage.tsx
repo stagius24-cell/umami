@@ -204,20 +204,16 @@ export function ReservationsPage() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="u-title">Reservations</h1>
-          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-            Save bookings and research dishes matched to your taste.
-          </p>
-        </div>
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="u-title">Reservations</h1>
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="u-btn-primary shrink-0 px-3 text-xs"
+          aria-label="Add reservation"
+          title="Add reservation"
+          className="u-btn-primary min-h-11 min-w-11 shrink-0 p-0"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add</span>
+          <Plus className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 
