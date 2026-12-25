@@ -12,7 +12,9 @@ import {
   Edit3,
   ExternalLink,
   FlaskConical,
+  History,
   ImagePlus,
+  Plus,
   Languages,
   MapPin,
   Search,
@@ -82,6 +84,7 @@ export function ScanPage() {
     showToast,
   } = useApp();
 
+  const [newScan, setNewScan] = useState(false);
   const [quality, setQuality] = useState<CompressionProfile>('standard');
   const [pages, setPages] = useState<CompressedImage[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -180,20 +183,20 @@ export function ScanPage() {
 
     const slotsLeft = 4 - pages.length;
     if (slotsLeft <= 0) {
-      setScanError('MVP limit: maximum 4 pages per menu scan. Remove a page to add another.');
+      setScanError(t.scan.pageLimit);
       return;
     }
 
     const toProcess = fileList.slice(0, slotsLeft);
     if (fileList.length > slotsLeft) {
-      showToast(`MVP limit is 4 pages/scan — added first ${slotsLeft} page(s).`);
+      showToast(t.scan.pageLimit);
     }
 
     try {
       const compressed = await Promise.all(toProcess.map((f) => compressMenuImage(f, quality)));
       setPages((prev) => [...prev, ...compressed].slice(0, 4));
     } catch {
-      setScanError('Could not process one or more selected images. Try JPEG or PNG photos.');
+      setScanError(t.scan.imageError);
     }
   };
 
@@ -217,6 +220,7 @@ export function ScanPage() {
       const photos = await cropMenuPhotos(pages, bundle.menu.dishes);
       setActiveMenuBundle({ ...bundle, photos });
       setPages([]);
+      setNewScan(false);
       if (bundle.cacheHit) {
         showToast(t.toasts.matchedCachedScan);
       } else {
@@ -231,9 +235,7 @@ export function ScanPage() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'provider_not_configured') {
-        setScanError(
-          `${err.message} You can still test the full ranking, waiter card, and learning loop with the Sample Tokyo Izakaya Menu below.`,
-        );
+        setScanError(t.scan.scanUnavailable);
       } else {
         setScanError(err instanceof Error ? err.message : 'Menu scan failed.');
       }
@@ -248,6 +250,7 @@ export function ScanPage() {
     try {
       const bundle = await api.menus.loadDevFixture(settings.translationLanguage, preset);
       setActiveMenuBundle(bundle);
+      setNewScan(false);
       showToast(preset === 'kr_seoul' ? t.toasts.loadedFixtureKr : t.toasts.loadedFixtureJp);
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Could not load dev fixture.');
@@ -747,159 +750,157 @@ export function ScanPage() {
     );
   };
 
+  const showScanner = !activeMenu || newScan;
+  const busy = scanning || fixtureLoading !== null;
+
   return (
-    <div className="space-y-5">
-      {/* Scanner Card */}
-      <section className="u-card space-y-3.5 p-4" aria-labelledby="scan-heading">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 id="scan-heading" className="font-serif-display text-2xl font-semibold">
-              {t.scan.title}
-            </h1>
-            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              Vertical Japanese, handwritten, printed, or menu boards (up to 4 pages).
-            </p>
+    <div className="space-y-4">
+      <section aria-labelledby="scan-heading" className="space-y-3">
+        <header className="flex min-h-11 items-center justify-between gap-2">
+          <h1 id="scan-heading" className="text-2xl font-semibold tracking-tight">{t.scan.title}</h1>
+          <div className="flex items-center gap-3 text-xs font-semibold text-[var(--primary)]">
+            {recentMenus.length > 0 && !pages.length && (
+              <label className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg focus-within:outline-2">
+                <History className="size-4" aria-hidden="true" />
+                <span className={activeMenu ? 'sr-only' : ''}>{t.scan.recentScans}</span>
+                <select id="recent-scans-select" aria-label={t.scan.recentScans} value={activeMenu?.id ?? ''}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0" disabled={busy}
+                  onChange={e => {
+                    if (!e.target.value) return;
+                    setNewScan(false);
+                    setScanError(null);
+                    void loadMenuById(e.target.value);
+                  }}>
+                  <option value="" disabled>{t.scan.recentScans}</option>
+                  {recentMenus.map(m => (
+                    <option key={m.id} value={m.id}>
+                      {m.isDevFixture ? `[${t.scan.fixtureBadge}] ` : ''}{m.title} · {m.dishCount} {t.ask.dishesCount}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {activeMenu && (
+              <button type="button" disabled={busy} aria-expanded={showScanner}
+                onClick={() => { setScanError(null); setNewScan(!newScan); }}
+                className="inline-flex min-h-11 items-center gap-1">
+                {newScan ? <X className="size-4" /> : <Plus className="size-4" />}
+                {newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
+              </button>
+            )}
           </div>
-        </div>
+        </header>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="u-btn-primary cursor-pointer">
-            <Camera className="h-4 w-4" aria-hidden="true" />
-            <span>{t.scan.cameraCta}</span>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={handleFiles}
-            />
-          </label>
-          <label className="u-btn-secondary cursor-pointer">
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            <span>{t.scan.uploadCta}</span>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="sr-only"
-              onChange={handleFiles}
-            />
-          </label>
-        </div>
+        {showScanner && (
+          <>
+            {!pages.length && (
+              <div className="flex flex-col items-center pt-[clamp(1rem,7dvh,5rem)] pb-3 text-center [@media(max-height:650px)]:pt-1">
+                <MenuIllustration />
+                <h2 className="mt-5 font-serif-display text-[22px] font-semibold tracking-tight">{t.scan.intro}</h2>
+                <p className="mt-1 text-sm text-[var(--ink-muted)]">{t.scan.hint}</p>
+              </div>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setQuality('standard')}
-            className="u-chip text-xs"
-            data-active={quality === 'standard'}
-          >
-            {t.scan.qualityStandard}
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuality('dense')}
-            className="u-chip text-xs"
-            data-active={quality === 'dense'}
-          >
-            {t.scan.qualityDense}
-          </button>
-        </div>
+            {pages.length < 4 && (
+              <div className="mx-auto grid max-w-sm grid-cols-2 gap-2.5">
+                <label className="u-btn-primary cursor-pointer rounded-full px-1 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--primary)]">
+                  <Camera className="size-4" aria-hidden="true" />
+                  {t.scan.cameraCta}
+                  <input type="file" accept="image/*" capture="environment" className="sr-only"
+                    disabled={busy} onChange={handleFiles} />
+                </label>
+                <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--sage)] text-sm font-semibold text-[var(--primary)] focus-within:outline-2">
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                  {t.scan.uploadCta}
+                  <input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={handleFiles} />
+                </label>
+              </div>
+            )}
 
-        {pages.length > 0 && (
-          <div className="space-y-2.5">
-            <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-              {pages.length} / 4 {t.scan.pagesSelected}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {pages.map((p, idx) => (
-                <div key={p.sha256 + idx} className="relative overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border)' }}>
-                  <img
-                    src={p.dataUrlOrBase64}
-                    alt={`Menu page ${idx + 1}`}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                  <div className="flex items-center justify-between px-2 py-1 text-[11px]" style={{ backgroundColor: 'var(--elevated)' }}>
-                    <span className="truncate tabular-nums">
-                      P{idx + 1} · {formatKb(p.byteSize)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label={`Remove page ${idx + 1}`}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-full"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} aria-hidden="true" />
-                    </button>
-                  </div>
+            {!pages.length && (
+              <div className="text-center">
+                <button type="button" role="switch" aria-checked={quality === 'dense'}
+                  aria-describedby="scan-quality-note" disabled={busy}
+                  onClick={() => setQuality(quality === 'dense' ? 'standard' : 'dense')}
+                  className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  {t.scan.qualityDense}
+                  <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full border p-0.5 ${quality === 'dense' ? 'justify-end bg-[var(--primary)] text-[var(--primary-ink)]' : 'border-[var(--border-strong)]'}`}>
+                    <span className="size-3.5 rounded-full bg-current forced-colors:bg-[ButtonText]" />
+                  </span>
+                </button>
+                <p id="scan-quality-note" className={quality === 'dense' ? 'text-xs text-[var(--ink-muted)]' : 'sr-only'}>
+                  {t.scan.qualityHint}
+                </p>
+              </div>
+            )}
+
+            {pages.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                  {pages.length} / 4 {t.scan.pagesSelected}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {pages.map((p, idx) => (
+                    <div key={p.sha256 + idx} className="relative overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+                      <img
+                        src={p.dataUrlOrBase64}
+                        alt={`${t.scan.page} ${idx + 1}`}
+                        className="aspect-[4/3] w-full object-contain"
+                      />
+                      <div className="flex items-center justify-between px-2 py-1 text-[11px]" style={{ backgroundColor: 'var(--elevated)' }}>
+                        <span className="truncate tabular-nums">
+                          P{idx + 1} · {formatKb(p.byteSize)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
+                          disabled={busy}
+                          aria-label={`${t.scan.removePage} ${idx + 1}`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <button type="button" onClick={handleAnalyzeMenu} disabled={scanning} className="u-btn-primary w-full">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>{scanning ? t.scan.analyzing : t.scan.analyzeCta}</span>
-            </button>
-          </div>
-        )}
+                <button type="button" onClick={handleAnalyzeMenu} disabled={busy} className="u-btn-primary w-full">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>{scanning ? t.scan.analyzing : t.scan.analyzeCta}</span>
+                </button>
+              </div>
+            )}
 
-        {scanError && (
-          <div
-            role="alert"
-            className="rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
-            style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-          >
-            {scanError}
-          </div>
-        )}
+            {scanError && (
+              <div
+                role="alert"
+                className="rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
+                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+              >
+                {scanError}
+              </div>
+            )}
 
-        <div className="grid gap-2 border-t pt-3 sm:grid-cols-2" style={{ borderColor: 'var(--border)' }}>
-          <button
-            type="button"
-            onClick={() => void handleLoadFixture('jp_izakaya')}
-            disabled={fixtureLoading !== null}
-            className="u-btn-secondary min-h-11 w-full text-xs"
-          >
-            <FlaskConical className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <span>{fixtureLoading === 'jp_izakaya' ? t.common.loading : t.scan.fixtureCta}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleLoadFixture('kr_seoul')}
-            disabled={fixtureLoading !== null}
-            className="u-btn-secondary min-h-11 w-full text-xs"
-          >
-            <FlaskConical className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <span>{fixtureLoading === 'kr_seoul' ? t.common.loading : t.scan.fixtureKrCta}</span>
-          </button>
-        </div>
-
-        {recentMenus.length > 0 && (
-          <div className="space-y-1">
-            <label htmlFor="recent-scans-select" className="block text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-              {t.scan.recentScans}
-            </label>
-            <select
-              id="recent-scans-select"
-              className="u-input text-xs"
-              value={activeMenu?.id ?? ''}
-              onChange={(e) => {
-                if (e.target.value) void loadMenuById(e.target.value);
-              }}
-            >
-              <option value="">Select a saved scan…</option>
-              {recentMenus.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.isDevFixture ? '[DEV FIXTURE] ' : ''}
-                  {m.title} ({m.dishCount} dishes)
-                </option>
-              ))}
-            </select>
-          </div>
+            {(!pages.length || scanError) && (
+              <div className="mx-auto max-w-sm border-t border-[var(--border)] pt-4 text-center">
+                <p className="text-xs font-medium text-[var(--ink-muted)]">{t.scan.samples}</p>
+                <div className="flex items-center justify-center gap-3 text-sm font-semibold text-[var(--primary)]">
+                  {(['jp_izakaya', 'kr_seoul'] as const).map(preset => (
+                    <button key={preset} type="button" onClick={() => void handleLoadFixture(preset)}
+                      disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 px-1">
+                      <FlaskConical className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                      {fixtureLoading === preset ? t.common.loading : preset === 'jp_izakaya' ? t.scan.fixtureCta : t.scan.fixtureKrCta}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 
       {/* Active Menu Results */}
-      {activeMenu && (
+      {activeMenu && !showScanner && (
         <>
           {activeMenu.isDevFixture && (
             <div
@@ -1563,5 +1564,29 @@ export function ScanPage() {
         </div>
       </ModalDialog>
     </div>
+  );
+}
+
+function MenuIllustration() {
+  return (
+    <svg viewBox="0 0 180 136" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      className="w-44 text-[var(--primary)] [@media(max-height:650px)]:w-32">
+      <circle cx="90" cy="68" r="63" fill="var(--sage)" stroke="none" />
+      <path d="M24 48V31q0-8 8-8h15m86 0h15q8 0 8 8v17M24 88v17q0 8 8 8h15m86 0h15q8 0 8-8V88" strokeWidth="3" />
+      <g transform="rotate(-8 90 68)">
+        <rect x="53" y="17" width="78" height="106" rx="8" fill="currentColor" />
+        <rect x="49" y="13" width="78" height="106" rx="8" fill="var(--surface)" />
+        <path d="M75 40h27a14 14 0 0 1-27 0Zm9 16h9m-12-21q-3-3 0-7m7 7q-4-5 0-10m7 10q-3-3 0-7" />
+        {[69, 83, 97].map(y => (
+          <g key={y}>
+            <circle cx="63" cy={y} r="3" fill="var(--accent)" stroke="none" />
+            <path d={`M72 ${y}h${y === 83 ? 20 : 26}m${y === 83 ? 15 : 9} 0h7`} />
+          </g>
+        ))}
+      </g>
+      <path d="M34 60h112" stroke="var(--accent)" strokeWidth="3" />
+      <path d="M140 32q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Z" stroke="var(--accent)" fill="var(--accent)" />
+    </svg>
   );
 }

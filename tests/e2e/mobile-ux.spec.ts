@@ -242,11 +242,29 @@ test('2. South Korea (kr_seoul) dev fixture, Naver/Kakao links & Korean Waiter C
   try {
     await registerFreshUser(page, context, ipOctet);
 
-    await page.getByRole('button', { name: /Load Sample Seoul Kalguksu & BBQ Menu/i }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await maybeShot(page, 'scan-dark.png');
+    await page.setViewportSize({ width: 320, height: 568 });
+    const detail = page.getByRole('switch', { name: 'High detail' });
+    await detail.click();
+    await expect(detail).toBeChecked();
+    await expect(page.getByText(/small print or low light/)).toBeVisible();
+    await detail.click();
+    await expect(detail).not.toBeChecked();
+    await maybeShot(page, 'scan-small.png');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await maybeShot(page, 'scan-light.png');
+    await page.getByRole('button', { name: 'Seoul BBQ' }).click();
     await expect(page.getByText('DEV FIXTURE').first()).toBeVisible();
     await expect(page.getByText('명동 손칼국수').first()).toBeVisible();
     await expect(page.getByText(/₩/).first()).toBeVisible();
 
+    await expect(page.getByText('Try a sample menu')).toBeHidden();
+    await page.getByRole('button', { name: 'New scan' }).click();
+    await expect(page.getByText('Try a sample menu')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.locator('#recent-scans-select')).toHaveValue(/.+/);
     const dishImage = page.locator('article img[src="/dishes/kalguksu.webp"]').first();
     await expect(dishImage).toHaveAttribute('alt', /Example photo.*Kalguksu/);
     await dishImage.scrollIntoViewIfNeeded();
@@ -326,7 +344,7 @@ test('3. Family Meal Planner, independent allergy isolation, dark mode & adaptiv
 
     // Load Seoul dev fixture, select both profiles, switch to Family Match
     await clickBottomTab(page, 'Scan');
-    await page.getByRole('button', { name: /Load Sample Seoul Kalguksu & BBQ Menu/i }).click();
+    await page.getByRole('button', { name: 'Seoul BBQ' }).click();
     await expect(page.getByText('명동 손칼국수').first()).toBeVisible();
 
     await page.getByRole('button', { name: /Minji \(child\)/i }).click();
