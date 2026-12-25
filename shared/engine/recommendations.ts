@@ -497,6 +497,26 @@ export interface RankDishesInput {
   provisional?: boolean;
 }
 
+// Use the printed name and section as well as the translation so saved scans
+// can be re-ranked without OCR. Price alone cannot identify an add-on.
+export function isMenuAddon(dish: Dish): boolean {
+  const original = normalizeToken(dish.originalName.normalize('NFKC'));
+  const name = normalizeToken(dish.translatedName);
+  const section = normalizeToken(dish.menuCategory ?? '');
+
+  if (/^(替え?玉|替え?麺|おかわり)|사리추가$|리필$/.test(original)) return true;
+  const baseName = name.replace(/\bwith\b.*/, '').trim();
+  if (/\b(refills?|kaedama|nikumashi|portion upgrade|extra (?:ramen |soba |udon )?noodles?)\b/.test(baseName)) return true;
+
+  // A full bowl may include extra toppings.
+  if (/ラーメン|らーめん|そば|蕎麦|うどん|つけ麺|つけめん|丼|라면|국수/.test(original) &&
+      !/追加$|替え?玉|トッピング$/.test(original)) return false;
+
+  return /\b(toppings?|add ons?|extras?|refills?|supplements?|modifiers?)\b|トッピング|追加具材|替え?玉|토핑|사리 추가|món thêm|gọi thêm/.test(section)
+    || /^(大盛り?|半麺|麺増量)|増し$|追加$|替え?玉|トッピング$/.test(original)
+    || /\b(toppings?|add ons?|extra (?:meat|pork|rice|egg|broth|chashu))\b|^thêm /.test(baseName);
+}
+
 export function rankDishes(input: RankDishesInput): RecommendationResponse {
   const {
     dishes,
@@ -665,7 +685,8 @@ export function rankDishes(input: RankDishesInput): RecommendationResponse {
 
   const allUnranked = rankedDishes.length > 0 && rankedDishes.every((d) => d.unranked || d.restrictionStatus === 'blocked');
 
-  const topRecommendations = rankedDishes
+  const standalone = rankedDishes.filter(({ dish }) => !isMenuAddon(dish));
+  const topRecommendations = standalone
     .filter((d) => d.restrictionStatus !== 'blocked' && !d.unranked)
     .slice(0, 3);
 
@@ -694,7 +715,7 @@ export function rankDishes(input: RankDishesInput): RecommendationResponse {
       };
     });
 
-    const sharedNoConflictDishes = rankedDishes.filter(
+    const sharedNoConflictDishes = standalone.filter(
       (d) =>
         d.restrictionStatus !== 'blocked' &&
         d.perProfileRestrictions.every((r) => r.status !== 'blocked'),
@@ -822,6 +843,7 @@ export function buildPlannedFamilyMeal(params: {
   // Defense-in-depth: never include a dish blocked for ANY family member.
   const safePool = candidates.filter(
     (d) =>
+      !isMenuAddon(d.dish) &&
       d.restrictionStatus !== 'blocked' &&
       d.perProfileRestrictions.every((r) => r.status !== 'blocked'),
   );

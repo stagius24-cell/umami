@@ -270,3 +270,24 @@ describe('deterministic recommendation engine (v3 Section 9)', () => {
     expect(res.familyBundle?.sharedNoConflictDishes.map((d) => d.dish.id)).toEqual(['d-chicken']);
   });
 });
+
+it('keeps toppings and refills in the menu but out of solo and family meal picks', () => {
+  const dishes = [
+    makeDish({ id: 'meat', originalName: '肉増し', translatedName: 'Extra Meat (Topping) - Nikumashi', price: 200 }),
+    makeDish({ id: 'refill', originalName: '替え玉', translatedName: 'Second serving', price: 150 }),
+    makeDish({ id: 'egg', originalName: '味玉', translatedName: 'Egg', menuCategory: 'トッピング', price: 100 }),
+    makeDish({ id: 'bowl', originalName: '塩そば', translatedName: 'Salt soba with extra meat', price: 750 }),
+  ];
+  for (const mode of ['best_match', 'family_match'] as const) {
+    const result = rankDishes({
+      dishes, profiles: mode === 'family_match' ? [makeProfile('a', 'A'), makeProfile('b', 'B', 'child')] : [makeProfile('a', 'A')],
+      explicitMap: { a: makePrefs('a'), b: makePrefs('b') }, learnedMap: { a: [], b: [] },
+      research: null, mode, displayCurrency: 'JPY',
+    });
+    expect(result.rankedDishes).toHaveLength(4);
+    expect(result.topRecommendations.map(d => d.dish.id)).toEqual(['bowl']);
+    if (mode === 'family_match') {
+      expect(result.familyBundle?.sharedNoConflictDishes.map(d => d.dish.id)).toEqual(['bowl']);
+    }
+  }
+});

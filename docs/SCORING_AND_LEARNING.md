@@ -119,3 +119,5 @@ $$\text{learned} = \text{clamp}\left(\frac{\sum (\text{weight} \cdot \text{signa
 ## 5. Discover Scoring & Walking Clusters (`shared/engine/discovery.ts`)
 - Deterministic zero-external-API scoring across all 7 modes (`best_for_me`, `local_favorites`, `hidden_gems`, `family_friendly`, `best_value`, `must_try_regional`, `surprise_me`), using explicit cuisines/dishes, positive learned terms (`weight >= 0.2`), regional specialty rules (JP, KR, VN cities), and user D1 visited history (`restaurants` + `meal_ratings`) for `surprise_me`.
 - Walking-distance clusters: `under_5_min` (`≤ 400 m`), `walk_5_15_min` (`401–1200 m`), `over_15_min` (`> 1200 m`), and `distance_unknown` (`null`), with `estimateWalkingMinutes` at ~80 m/min.
+
+Toppings, refills and portion changes remain in the full menu with restriction checks. Before choosing individual or family recommendations, exclude these modifiers by section and dish name, regardless of score or price.

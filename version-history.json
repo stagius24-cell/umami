@@ -1,5 +1,10 @@
 [
   {
+    "sha": "529d76bb40ca3249cdb4fe5d008115aeabe89f06",
+    "date": "2026-12-25",
+    "summary": "Simplify menu scan requests and retry when Gemini rejects the format"
+  },
+  {
     "sha": "2bf2bf6078be30d91980cc0ebf8e3babbf627c9a",
     "date": "2026-12-25",
     "summary": "Recover incomplete scans with a compact retry and handle menu discounts"
@@ -43,10 +48,5 @@
     "sha": "27b6a20fbfb9537225f505ec509675af891f444b",
     "date": "2026-12-25",
     "summary": "Simplify Food Diary with first-meal actions and compact entries"
-  },
-  {
-    "sha": "b1e4870703836fd84fd9024e3a2030f45b517553",
-    "date": "2026-12-25",
-    "summary": "Simplify Ask AI prompts and keep the composer clear of the conversation"
   }
 ]
