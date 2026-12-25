@@ -261,7 +261,7 @@ test('2. South Korea (kr_seoul) dev fixture, Naver/Kakao links & Korean Waiter C
     await page.emulateMedia({ colorScheme: 'light' });
     await maybeShot(page, 'scan-light.png');
     await page.getByRole('button', { name: 'Seoul BBQ' }).click();
-    await expect(page.getByText('DEV FIXTURE').first()).toBeVisible();
+    await expect(page.getByText('DEV FIXTURE:', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('명동 손칼국수').first()).toBeVisible();
     await expect(page.getByText(/₩/).first()).toBeVisible();
 
@@ -458,6 +458,11 @@ test('4. Discover Place-ID-less Korean branch (Naver Map URL) + Vietnamese UI to
 
     // Switch interface language to Vietnamese
     await clickBottomTab(page, 'My Taste');
+    const history = page.locator('details').filter({ hasText: 'Version history' });
+    await history.locator('summary').click();
+    const links = history.getByRole('link');
+    await expect(links).toHaveCount(10);
+    await expect(links.first()).toHaveAttribute('href', /^https:\/\/github\.com\/stagius24-cell\/umami\/commit\/[a-f0-9]{40}$/);
     await page.locator('#pref-ui-lang').selectOption('vi');
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
     await expect(page.locator('nav')).toHaveAttribute('aria-label', 'Chính');
@@ -516,7 +521,7 @@ test('5. Labeled dev fixture crops a matching photo from the second uploaded pag
     })));
     await expect(page.getByAltText('Menu page 2')).toBeVisible();
     await page.getByRole('button', { name: 'Analyze Menu' }).click();
-    await expect(page.getByText('DEV FIXTURE').first()).toBeVisible();
+    await expect(page.getByText('DEV FIXTURE:', { exact: true }).first()).toBeVisible();
     const photo = page.locator('figure').filter({ hasText: 'Menu photo' }).locator('img').first();
     await expect(photo).toHaveAttribute('alt', fixture.menu.dishes[0].translatedName);
     await photo.scrollIntoViewIfNeeded();

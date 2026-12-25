@@ -29,7 +29,7 @@
 5. **Documentation & Verification**:
    - Keep only the lean 5-file `docs/` tree (`ARCHITECTURE.md`, `SCORING_AND_LEARNING.md`, `API_COST_AND_PROMPTS.md`, `TESTING.md`, `PROGRESS.md`).
    - Run `pnpm typecheck`, `pnpm test`, and commit coherent changes after each major phase.
-   - The Version History in My Taste settings is generated from the latest 10 commits by `vite.config.ts` at build time. Keep commit subjects clear and user-readable: every push is included automatically in the next build, and each entry links to its GitHub commit. Do not maintain a separate manual version list.
+   - The Version History in My Taste settings is generated from the latest 10 commits by `vite.config.ts` at build time. Keep commit subjects clear and user-readable: every push is included automatically in the next build, and each entry links to its GitHub commit. Before every push, run `node version-history.mjs --refresh-history` on the main branch before committing and include version-history.json for shallow builds. Deploy from the pushed commit and verify the live history starts with that commit and contains ten entries.
 
 ## Visual direction for every Umami screen
 

@@ -1,0 +1,52 @@
+[
+  {
+    "sha": "5c13e5ac1567bdbf0dc3a9c9f96ca440f941caf2",
+    "date": "2026-12-25",
+    "summary": "Add automatic version history to settings"
+  },
+  {
+    "sha": "2289ecdb948b56d137cadf067e83fa81e0607aa0",
+    "date": "2026-12-25",
+    "summary": "Apply Impeccable Bolder across Umami and save the project design playbook"
+  },
+  {
+    "sha": "18b3bf533f5c0310b67e7349e7138874e9ca1b5f",
+    "date": "2026-12-25",
+    "summary": "Simplify menu capture and collapse the scanner when viewing results"
+  },
+  {
+    "sha": "27b6a20fbfb9537225f505ec509675af891f444b",
+    "date": "2026-12-25",
+    "summary": "Simplify Food Diary with first-meal actions and compact entries"
+  },
+  {
+    "sha": "b1e4870703836fd84fd9024e3a2030f45b517553",
+    "date": "2026-12-25",
+    "summary": "Simplify Ask AI prompts and keep the composer clear of the conversation"
+  },
+  {
+    "sha": "d3c03d9647f73f8b7549f2f05a9dda0f3ddb2bff",
+    "date": "2026-12-25",
+    "summary": "Streamline mobile Discover, filters and shared navigation"
+  },
+  {
+    "sha": "a0ac829a0947433b64c8579d067ea3ff22da1de0",
+    "date": "2026-12-25",
+    "summary": "Find attributed Commons photographs for top dishes and verify licensed branch candidates during research"
+  },
+  {
+    "sha": "a51ac7289557eab18e308a888fec24c7a5b55dcc",
+    "date": "2026-12-25",
+    "summary": "Show credited example photos for matching Korean and Japanese menu dishes"
+  },
+  {
+    "sha": "62418037d1536c150689cf5afd9a21281baae433",
+    "date": "2026-12-25",
+    "summary": "Crop printed dish photos locally from Gemini menu regions"
+  },
+  {
+    "sha": "61cd08a45c0f184854aae469f63253ccd4e1f583",
+    "date": "2026-12-25",
+    "summary": "docs: add HANDOFF.md continuation guide for Codex"
+  }
+]
