@@ -892,11 +892,14 @@ export function ScanPage() {
       <section aria-labelledby="scan-heading" className="space-y-3">
         <header className="flex min-h-11 items-center justify-between gap-2">
           <h1 id="scan-heading" className="u-title">{t.scan.title}</h1>
-          <div className="flex items-center gap-3 text-xs font-semibold text-[var(--primary)]">
+          <div className="flex items-center gap-0.5 text-xs font-semibold text-[var(--primary)]">
             {recentMenus.length > 0 && !pages.length && (
-              <label className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg focus-within:outline-2">
+              <label
+                title={t.scan.recentScans}
+                className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-[var(--sage)] focus-within:outline-2"
+              >
                 <History className="size-4" aria-hidden="true" />
-                <span className={activeMenu ? 'sr-only' : ''}>{t.scan.recentScans}</span>
+                <span className={activeMenu ? 'sr-only' : 'ml-1.5 pr-1'}>{t.scan.recentScans}</span>
                 <select id="recent-scans-select" aria-label={t.scan.recentScans} value={activeMenu?.id ?? ''}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0" disabled={busy}
                   onChange={e => {
@@ -922,15 +925,20 @@ export function ScanPage() {
                   aria-label={`Delete scan ${activeMenu.title}`}
                   title="Delete this scan"
                   onClick={() => setPendingDeleteMenu({ id: activeMenu.id, title: activeMenu.title })}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
-                <button type="button" disabled={busy} aria-expanded={showScanner}
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-expanded={showScanner}
+                  aria-label={newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
+                  title={newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
                   onClick={() => { setScanError(null); setNewScan(!newScan); }}
-                  className="inline-flex min-h-11 items-center gap-1">
-                  {newScan ? <X className="size-4" /> : <Plus className="size-4" />}
-                  {newScan ? t.common.cancel : pages.length ? t.scan.resume : t.scan.newScan}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-[var(--sage)]"
+                >
+                  {newScan ? <X className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
                 </button>
               </>
             )}

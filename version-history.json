@@ -1,5 +1,10 @@
 [
   {
+    "sha": "ddd9d78b20b387a1958daec2915e57d6f5db5ec4",
+    "date": "2026-12-25",
+    "summary": "Keep specialized dish descriptions for all Top picks and detect romanized Korean menus"
+  },
+  {
     "sha": "6e7b7b307bae405898e65ac1045a2b3111559dcb",
     "date": "2026-12-25",
     "summary": "Keep Workers AI menu prompt concise and retry once on prose output"
@@ -43,10 +48,5 @@
     "sha": "5ae4f96b63851b786d2960fa5349b0ed35c11517",
     "date": "2026-12-25",
     "summary": "Include raw Workers AI preview when 0 dishes are parsed"
-  },
-  {
-    "sha": "3e5bbd87b86d69732a4f5db71ab13f5d59938c7c",
-    "date": "2026-12-25",
-    "summary": "Simplify Workers AI menu prompt and harden JSON parsing"
   }
 ]
