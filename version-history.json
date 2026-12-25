@@ -1,5 +1,10 @@
 [
   {
+    "sha": "73835e2d3222e7c9388c6d31f8fc51aac7c677d2",
+    "date": "2026-12-25",
+    "summary": "Add Reservations tab with D1 storage and personalized dish research"
+  },
+  {
     "sha": "5180a215bea040725bbbd4998994105d7adbdcea",
     "date": "2026-12-25",
     "summary": "Increase dish price font size and weight slightly"
@@ -43,10 +48,5 @@
     "sha": "bfc8510bd1417f68d3bf959ae7ebe50f9abdb489",
     "date": "2026-12-25",
     "summary": "Default menu scan image quality to high detail"
-  },
-  {
-    "sha": "4cbb8a5f4d6f814323664ad364f643b7e69dac84",
-    "date": "2026-12-25",
-    "summary": "Display last 3 recent scans underneath Take photo and Upload buttons"
   }
 ]

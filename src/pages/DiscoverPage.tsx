@@ -5,7 +5,6 @@ import {
   ChevronDown,
   SlidersHorizontal,
   LoaderCircle,
-  ExternalLink,
   LocateFixed,
   MapPin,
   Plus,
@@ -13,6 +12,7 @@ import {
   Sparkles,
   Star,
   Bookmark,
+  Utensils,
 } from 'lucide-react';
 import type { DiscoveryMode, ExternalMapProvider, Restaurant } from '@shared/types/domain';
 import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
@@ -77,6 +77,7 @@ export function DiscoverPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectingId, setSelectingId] = useState<string | null>(null);
+  const [detailPlace, setDetailPlace] = useState<DiscoveryPlace | null>(null);
 
   // Quick-add branch modal (Naver Map, KakaoMap, Google Maps URL, or manual — no Place ID needed)
   const [addOpen, setAddOpen] = useState(false);
@@ -289,12 +290,6 @@ export function DiscoverPage() {
   };
 
   const hasDistanceData = results.some((r) => r.distanceMeters !== null);
-  const clusterCounts: Record<WalkFilter, number> = {
-    all: results.length,
-    under_5_min: results.filter((r) => r.walkingCluster === 'under_5_min').length,
-    walk_5_15_min: results.filter((r) => r.walkingCluster === 'walk_5_15_min').length,
-    over_15_min: results.filter((r) => r.walkingCluster === 'over_15_min').length,
-  };
   const visibleResults =
     walkFilter === 'all' ? results : results.filter((r) => r.walkingCluster === walkFilter);
 
@@ -303,66 +298,113 @@ export function DiscoverPage() {
     <div className="space-y-3">
       <header className="flex items-center justify-between gap-2">
         <h1 className="u-title">{t.discover.title}</h1>
-        <button type="button" onClick={() => setAddOpen(true)}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--primary)]"
+        >
           <Plus className="size-4" aria-hidden="true" />
-          {t.discover.addBranchBtn}
+          <span>Add place</span>
         </button>
       </header>
 
       <search>
-        <form onSubmit={handleSearchSubmit}>
+        <form onSubmit={handleSearchSubmit} className="space-y-2">
           <div className="relative">
-            <label htmlFor="discover-query" className="sr-only">{t.discover.searchPlaceholder}</label>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
-            <input id="discover-query" type="search" enterKeyHint="search"
-              className="u-input h-12 rounded-2xl pl-9 pr-12"
-              placeholder={t.discover.searchPlaceholder} value={query}
-              onChange={(e) => setQuery(e.target.value)} />
-            <button type="submit" disabled={searching} aria-label={searching ? t.common.loading : t.discover.searchBtn}
-              className="absolute right-0.5 top-0.5 grid size-11 place-items-center">
-              <span className="grid size-9 place-items-center rounded-[10px] bg-[var(--primary)] text-[var(--primary-ink)]">
-                {searching ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowRight className="size-5" />}
+            <label htmlFor="discover-query" className="sr-only">
+              Find food or places
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              id="discover-query"
+              type="search"
+              enterKeyHint="search"
+              className="u-input h-12 rounded-2xl border border-[var(--border)] bg-[var(--surface)] pl-10 pr-12 text-sm"
+              placeholder="Find food or places"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={searching}
+              aria-label={searching ? t.common.loading : t.discover.searchBtn}
+              className="absolute right-0.5 top-0.5 grid size-11 place-items-center"
+            >
+              <span className="grid size-9 place-items-center rounded-[10px] bg-[var(--sage)] text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]">
+                {searching ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                )}
               </span>
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-1 text-xs font-semibold">
-            <label className="relative flex min-h-11 min-w-11 focus-within:outline-2 items-center gap-1 text-[var(--primary)]">
-              <span aria-hidden="true" className="truncate">{t.discoveryModes[mode]}</span>
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-              <select aria-label={t.discover.mode} value={mode}
+          <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-b border-[var(--border)] py-1 text-xs font-semibold">
+            <label className="relative flex min-h-11 items-center justify-center gap-1 px-1 text-[var(--primary)] focus-within:outline-2">
+              <span aria-hidden="true" className="truncate">
+                {mode === 'best_for_me' ? 'For you' : t.discoveryModes[mode]}
+              </span>
+              <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+              <select
+                aria-label={t.discover.mode}
+                value={mode}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 onChange={(e) => {
                   const nextMode = e.target.value as DiscoveryMode;
                   setMode(nextMode);
                   if (query.trim() || coords) void runSearch({ nextMode });
-                }}>
-                {DISCOVERY_MODES.map(m => <option value={m} key={m}>{t.discoveryModes[m]}</option>)}
+                }}
+              >
+                {DISCOVERY_MODES.map((m) => (
+                  <option value={m} key={m}>
+                    {m === 'best_for_me' ? 'For you' : t.discoveryModes[m]}
+                  </option>
+                ))}
               </select>
             </label>
-            <button type="button" onClick={handleUseGps} disabled={locating}
-              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2"
-              style={{ color: coords ? 'var(--primary)' : 'var(--ink-muted)' }}>
-              <LocateFixed className="size-4" aria-hidden="true" />
-              {locating ? t.discover.locating : coords ? t.discover.gpsActive : t.discover.useGps}
+
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={locating}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 px-1"
+              style={{ color: coords ? 'var(--primary)' : 'var(--ink-muted)' }}
+            >
+              <LocateFixed className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {locating ? 'Locating…' : 'Nearby'}
+              </span>
             </button>
-            <button type="button" aria-expanded={filtersOpen} aria-controls="discover-filters"
-              onClick={() => setFiltersOpen(v => !v)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 pl-2"
-              style={{ color: filtersOpen || filterCount ? 'var(--primary)' : 'var(--ink-muted)' }}>
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-              {t.discover.filters}
-              {filterCount > 0 && <span className="rounded-full bg-[var(--sage)] px-1.5">{filterCount}</span>}
+
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="discover-filters"
+              onClick={() => setFiltersOpen((v) => !v)}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 px-1"
+              style={{ color: filtersOpen || filterCount ? 'var(--primary)' : 'var(--ink-muted)' }}
+            >
+              <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+              <span>Filters</span>
+              {filterCount > 0 && (
+                <span className="rounded-full bg-[var(--sage)] px-1.5 text-[11px] tabular-nums text-[var(--primary)]">
+                  {filterCount}
+                </span>
+              )}
             </button>
           </div>
 
-          <div id="discover-filters" className={filtersOpen ? 'grid grid-cols-2 gap-2 pt-3' : 'hidden'}>
+          <div id="discover-filters" className={filtersOpen ? 'grid grid-cols-2 gap-2 pt-1' : 'hidden'}>
             <button
               type="button"
               onClick={() => setOpenNow((v) => !v)}
               className="u-chip min-h-11 px-1 text-xs"
-              aria-pressed={openNow} data-active={openNow}
+              aria-pressed={openNow}
+              data-active={openNow}
             >
               {t.discover.openNow}
             </button>
@@ -371,7 +413,8 @@ export function DiscoverPage() {
               type="button"
               onClick={() => setFamilyFriendly((v) => !v)}
               className="u-chip min-h-11 px-1 text-xs"
-              aria-pressed={familyFriendly} data-active={familyFriendly}
+              aria-pressed={familyFriendly}
+              data-active={familyFriendly}
             >
               {t.discover.familyFriendly}
             </button>
@@ -386,7 +429,7 @@ export function DiscoverPage() {
               onChange={(e) => setPriceLevel(e.target.value)}
             >
               <option value="">{t.discover.anyPrice}</option>
-              <option value="PRICE_LEVEL_INEXPENSIVE"> $</option>
+              <option value="PRICE_LEVEL_INEXPENSIVE">$</option>
               <option value="PRICE_LEVEL_MODERATE">$$</option>
               <option value="PRICE_LEVEL_EXPENSIVE">$$$</option>
             </select>
@@ -413,7 +456,7 @@ export function DiscoverPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border px-3.5 py-3 text-xs leading-relaxed"
+          className="rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed"
           style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
         >
           {error}
@@ -421,134 +464,160 @@ export function DiscoverPage() {
       )}
 
       {results.length > 0 && (
-        <section aria-label="Search results" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif-display text-lg font-semibold">
-              {t.discover.matchesHeading} ({visibleResults.length})
-            </h2>
-            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-              {t.discover.metadataNotStored}
-            </span>
-          </div>
+        <section aria-label="Search results" className="space-y-3 pt-1">
+          <h2 className="font-serif-display text-lg font-semibold tabular-nums">
+            {visibleResults.length} {visibleResults.length === 1 ? 'place' : 'places'}
+          </h2>
 
           {hasDistanceData && (
             <div
               role="group"
               aria-label="Walking distance clusters"
-              className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+              className="u-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5"
             >
-              {(['all', 'under_5_min', 'walk_5_15_min', 'over_15_min'] as const).map((clusterId) => (
+              {(
+                [
+                  ['all', 'All'],
+                  ['under_5_min', '≤ 5 min'],
+                  ['walk_5_15_min', '5–15 min'],
+                  ['over_15_min', '15+ min'],
+                ] as const
+              ).map(([clusterId, label]) => (
                 <button
                   key={clusterId}
                   type="button"
                   onClick={() => setWalkFilter(clusterId)}
-                  className="u-chip shrink-0 text-xs"
+                  className="u-chip min-h-10 shrink-0 px-3 text-xs"
                   data-active={walkFilter === clusterId}
                 >
-                  {t.discover.walkClusters[clusterId]} ({clusterCounts[clusterId]})
+                  {label}
                 </button>
               ))}
             </div>
           )}
 
-          {visibleResults.map((place) => {
-            const dist = formatDistance(place.distanceMeters);
-            const priceText = formatPriceLevel(place.priceLevel);
-            const busy = selectingId === place.googlePlaceId;
-            const links = buildDirectionLinks({
-              name: place.name,
-              formattedAddress: place.formattedAddress,
-              countryCode: place.countryCode,
-              googleMapsUri: place.googleMapsUri,
-              latitude: place.latitude,
-              longitude: place.longitude,
-            });
-            return (
-              <article key={place.googlePlaceId} className="u-card-elevated space-y-2.5 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-serif-display text-base font-semibold leading-snug">{place.name}</h3>
-                    <p className="mt-0.5 flex items-start gap-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>{place.shortAddress ?? place.formattedAddress ?? 'Address unavailable'}</span>
-                    </p>
-                  </div>
-                  <div
-                    className="shrink-0 rounded-lg border px-2 py-1 text-right tabular-nums"
-                    style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--sage)' }}
-                  >
-                    <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-                      {t.discover.fitLabel}
-                    </div>
-                    <div className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
-                      {place.compatibilityScore}
-                    </div>
-                  </div>
-                </div>
+          <div className="space-y-2.5">
+            {visibleResults.map((place) => {
+              const dist = formatDistance(place.distanceMeters);
+              const priceText = formatPriceLevel(place.priceLevel);
+              const busy = selectingId === place.googlePlaceId;
+              const links = buildDirectionLinks({
+                name: place.name,
+                formattedAddress: place.formattedAddress,
+                countryCode: place.countryCode,
+                googleMapsUri: place.googleMapsUri,
+                latitude: place.latitude,
+                longitude: place.longitude,
+              });
+              const cuisineLabel = place.primaryCuisine
+                ? place.primaryCuisine.replaceAll('_', ' ')
+                : null;
+              const statusLabel =
+                place.openNow === true
+                  ? t.discover.openNow
+                  : place.openNow === false
+                    ? t.discover.closedLabel
+                    : null;
+              const metaLine = [cuisineLabel, statusLabel].filter(Boolean).join(' · ');
+              const walkLabel = place.walkingMinutes
+                ? `${place.walkingMinutes} min walk`
+                : dist;
 
-                <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  {place.rating !== null && (
-                    <span className="inline-flex items-center gap-1 font-medium tabular-nums" style={{ color: 'var(--ink)' }}>
-                      <Star className="h-3.5 w-3.5" fill="var(--accent)" color="var(--accent)" aria-hidden="true" />
-                      {place.rating.toFixed(1)}
-                      {place.userRatingCount !== null && ` (${place.userRatingCount})`}
-                    </span>
-                  )}
-                  {dist && (
-                    <span className="tabular-nums">
-                      {dist}
-                      {place.walkingMinutes ? ` (~${place.walkingMinutes} ${t.discover.walkMinSuffix})` : ''}
-                    </span>
-                  )}
-                  {priceText && <span>{priceText}</span>}
-                  {place.primaryCuisine && <span>{place.primaryCuisine.replaceAll('_', ' ')}</span>}
-                  {place.openNow === true && (
-                    <span className="font-medium" style={{ color: 'var(--primary)' }}>
-                      {t.discover.openNow}
-                    </span>
-                  )}
-                  {place.openNow === false && <span>{t.discover.closedLabel}</span>}
-                  {place.goodForChildren && <span>{t.discover.familyFriendly}</span>}
-                </div>
-
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  {place.compatibilityReason}
-                </p>
-
-                <div className="flex flex-wrap gap-2 pt-1">
+              return (
+                <article
+                  key={place.googlePlaceId}
+                  className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
+                >
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => handleSelectPlace(place, true)}
-                    className="u-btn-primary flex-1 text-xs"
+                    onClick={() => setDetailPlace(place)}
+                    className="block w-full space-y-1.5 text-left"
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span>{busy ? t.discover.confirming : t.discover.selectAndResearch}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-serif-display truncate text-lg font-semibold leading-snug">
+                        {place.name}
+                      </h3>
+                      <span
+                        className="shrink-0 rounded-lg border px-2 py-0.5 text-xs font-semibold tabular-nums"
+                        style={{
+                          borderColor: 'var(--primary)',
+                          backgroundColor: 'var(--sage)',
+                          color: 'var(--primary)',
+                        }}
+                      >
+                        Match {place.compatibilityScore}
+                      </span>
+                    </div>
+
+                    {metaLine && (
+                      <p className="flex items-center gap-1.5 text-xs capitalize" style={{ color: 'var(--ink-muted)' }}>
+                        <Utensils className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{metaLine}</span>
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                      {place.rating !== null && (
+                        <span className="inline-flex items-center gap-1 font-medium" style={{ color: 'var(--ink)' }}>
+                          <Star className="h-3.5 w-3.5" fill="var(--accent)" color="var(--accent)" aria-hidden="true" />
+                          {place.rating.toFixed(1)}
+                          {place.userRatingCount !== null && ` (${place.userRatingCount.toLocaleString()})`}
+                        </span>
+                      )}
+                      {walkLabel && (
+                        <>
+                          {place.rating !== null && <span aria-hidden="true">·</span>}
+                          <span>{walkLabel}</span>
+                        </>
+                      )}
+                      {priceText && (
+                        <>
+                          {(place.rating !== null || walkLabel) && <span aria-hidden="true">·</span>}
+                          <span>{priceText}</span>
+                        </>
+                      )}
+                    </div>
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleSelectPlace(place, false)}
-                    className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
-                  >
-                    {t.discover.selectBranch}
-                  </button>
-                  {links.map((link) => (
-                    <a
-                      key={link.provider}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-[var(--primary)]"
+
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSelectPlace(place, true)}
+                      className="u-btn-primary min-h-11 flex-1 px-3 text-xs"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{renderDirectionLabel(link.provider, link.label)}</span>
-                    </a>
-                  ))}
-                </div>
-              </article>
-            );
-          })}
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{busy ? t.discover.confirming : 'Research'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSelectPlace(place, false)}
+                      className="inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-semibold text-[var(--primary)]"
+                    >
+                      Use branch
+                    </button>
+                    {links.map((link) => {
+                      const label = renderDirectionLabel(link.provider, link.label);
+                      return (
+                        <a
+                          key={link.provider}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={label}
+                          title={label}
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--canvas)] transition-colors hover:bg-[var(--sage)]"
+                        >
+                          <MapProviderIcon provider={link.provider} className="h-5 w-5" />
+                        </a>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </section>
       )}
 
@@ -763,6 +832,134 @@ export function DiscoverPage() {
             </button>
           </form>
         </div>
+      </ModalDialog>
+
+      <ModalDialog
+        open={detailPlace !== null}
+        onClose={() => setDetailPlace(null)}
+        title={detailPlace?.name ?? ''}
+        subtitle={
+          detailPlace
+            ? [
+                detailPlace.primaryCuisine?.replaceAll('_', ' '),
+                detailPlace.openNow === true
+                  ? t.discover.openNow
+                  : detailPlace.openNow === false
+                    ? t.discover.closedLabel
+                    : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+      >
+        {detailPlace && (() => {
+          const busy = selectingId === detailPlace.googlePlaceId;
+          const links = buildDirectionLinks({
+            name: detailPlace.name,
+            formattedAddress: detailPlace.formattedAddress,
+            countryCode: detailPlace.countryCode,
+            googleMapsUri: detailPlace.googleMapsUri,
+            latitude: detailPlace.latitude,
+            longitude: detailPlace.longitude,
+          });
+          const dist = formatDistance(detailPlace.distanceMeters);
+          const priceText = formatPriceLevel(detailPlace.priceLevel);
+
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                <span
+                  className="rounded-lg border px-2 py-0.5 font-semibold"
+                  style={{
+                    borderColor: 'var(--primary)',
+                    backgroundColor: 'var(--sage)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  Match {detailPlace.compatibilityScore}
+                </span>
+                {detailPlace.rating !== null && (
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Star className="h-3.5 w-3.5" fill="var(--accent)" color="var(--accent)" aria-hidden="true" />
+                    {detailPlace.rating.toFixed(1)}
+                    {detailPlace.userRatingCount !== null && ` (${detailPlace.userRatingCount.toLocaleString()})`}
+                  </span>
+                )}
+                {detailPlace.walkingMinutes ? (
+                  <span style={{ color: 'var(--ink-muted)' }}>{detailPlace.walkingMinutes} min walk</span>
+                ) : dist ? (
+                  <span style={{ color: 'var(--ink-muted)' }}>{dist}</span>
+                ) : null}
+                {priceText && <span style={{ color: 'var(--ink-muted)' }}>{priceText}</span>}
+                {detailPlace.goodForChildren && (
+                  <span style={{ color: 'var(--primary)' }}>{t.discover.familyFriendly}</span>
+                )}
+              </div>
+
+              {(detailPlace.formattedAddress || detailPlace.shortAddress) && (
+                <div className="space-y-1">
+                  <p className="font-semibold">Address</p>
+                  <p className="flex items-start gap-1.5 leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{detailPlace.formattedAddress ?? detailPlace.shortAddress}</span>
+                  </p>
+                </div>
+              )}
+
+              {detailPlace.compatibilityReason && (
+                <div className="space-y-1">
+                  <p className="font-semibold">Why it matches</p>
+                  <p className="leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                    {detailPlace.compatibilityReason}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 border-t border-[var(--border)] pt-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setDetailPlace(null);
+                    void handleSelectPlace(detailPlace, true);
+                  }}
+                  className="u-btn-primary min-h-11 flex-1 px-3 text-xs"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{busy ? t.discover.confirming : 'Research'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setDetailPlace(null);
+                    void handleSelectPlace(detailPlace, false);
+                  }}
+                  className="u-btn-secondary min-h-11 shrink-0 px-3 text-xs"
+                >
+                  Use branch
+                </button>
+                {links.map((link) => {
+                  const label = renderDirectionLabel(link.provider, link.label);
+                  return (
+                    <a
+                      key={link.provider}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={label}
+                      title={label}
+                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--canvas)] transition-colors hover:bg-[var(--sage)]"
+                    >
+                      <MapProviderIcon provider={link.provider} className="h-5 w-5" />
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </ModalDialog>
     </div>
   );
