@@ -97,12 +97,35 @@ recommendationRoutes.post('/rank', async (c) => {
       .all<{ canonical_dish_key: string }>(),
   ]);
 
-  let cuisine = 'japanese';
+  let cuisine = 'other';
   if (menu.restaurant_id) {
-    const rRow = await c.env.DB.prepare('SELECT primary_cuisine FROM restaurants WHERE id = ? AND user_id = ?')
+    const rRow = await c.env.DB.prepare('SELECT primary_cuisine, country_code FROM restaurants WHERE id = ? AND user_id = ?')
       .bind(String(menu.restaurant_id), user.id)
-      .first<{ primary_cuisine: string | null }>();
+      .first<{ primary_cuisine: string | null; country_code: string | null }>();
     if (rRow?.primary_cuisine) cuisine = rRow.primary_cuisine;
+    else if (rRow?.country_code === 'KR') cuisine = 'korean';
+    else if (rRow?.country_code === 'JP') cuisine = 'japanese';
+    else if (rRow?.country_code === 'VN') cuisine = 'vietnamese';
+    else if (rRow?.country_code === 'TH') cuisine = 'thai';
+  }
+  if (cuisine === 'other') {
+    const langLower = String(menu.detected_language ?? '').toLowerCase();
+    const currUpper = String(menu.currency ?? '').toUpperCase();
+    const allText = dishes.map((d) => `${d.originalName} ${d.translatedName}`).join(' ');
+    const hasHangul = /[\uac00-\ud7af]/.test(allText);
+    const hasKana = /[\u3040-\u30ff]/.test(allText);
+    const hasRomanizedKorean = /\b(sundubu|soondubu|jjigae|jiga|doenjang|dinjang|bulgogi|galbi|bibimbap|naengmyeon|samgyeopsal|moksal|gukbap|seolleongtang|bokkeum|tteokbokki|kimchi|haemul|sogogi|yukgaejang|gamjatang|bossam|kalguksu|pajeon|dakdoritang|gonggibap)\b/i.test(allText);
+    const hasRomanizedJapanese = /\b(ramen|udon|soba|tonkatsu|karaage|tempura|gyoza|yakitori|takoyaki|okonomiyaki|donburi|sushi|sashimi|teriyaki|shogayaki|chahan|katsudon|oyakodon)\b/i.test(allText);
+
+    if (langLower.startsWith('ko') || currUpper === 'KRW' || hasHangul || hasRomanizedKorean) {
+      cuisine = 'korean';
+    } else if (langLower.startsWith('vi') || currUpper === 'VND') {
+      cuisine = 'vietnamese';
+    } else if (langLower.startsWith('th') || currUpper === 'THB') {
+      cuisine = 'thai';
+    } else if (langLower.startsWith('ja') || currUpper === 'JPY' || hasKana || hasRomanizedJapanese) {
+      cuisine = 'japanese';
+    }
   }
 
   const researchBundle: ResearchBundle | null = research

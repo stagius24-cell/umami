@@ -62,10 +62,48 @@ export async function commonsSearch(terms: string[], browserSignal?: AbortSignal
   return (data.query?.pages ?? []).map(readPhoto).filter(p => p !== null);
 }
 
+const COMMONS_ALIASES: Array<[RegExp, string]> = [
+  [/sundubu|soondubu|순두부/i, 'sundubu jjigae'],
+  [/doenjang|dinjang|된장\s*찌개/i, 'doenjang jjigae'],
+  [/kimchi\s*(?:jjigae|jigae?|chige|stew)|김치\s*찌개/i, 'kimchi jjigae'],
+  [/bibimbap|비빔밥/i, 'bibimbap'],
+  [/bulgogi|불고기/i, 'bulgogi'],
+  [/galbi\s*tang|갈비탕/i, 'galbitang'],
+  [/galbi|갈비/i, 'galbi'],
+  [/samgyeopsal|삼겹살/i, 'samgyeopsal'],
+  [/mul\s*naengmyeon|mol\s*naengmyeon|물냉면/i, 'mul naengmyeon'],
+  [/naengmyeon|냉면/i, 'naengmyeon'],
+  [/bokkeumbap|bokeumbap|볶음밥/i, 'bokkeumbap'],
+  [/seolleongtang|설렁탕/i, 'seolleongtang'],
+  [/yukgaejang|육개장/i, 'yukgaejang'],
+  [/tteokbokki|떡볶이/i, 'tteokbokki'],
+  [/pajeon|김치전|모듬전|파전/i, 'pajeon'],
+  [/kalguksu|칼국수/i, 'kalguksu'],
+  [/tonkatsu|donkatsu|돈까스|돈가스/i, 'tonkatsu'],
+  [/ramen|ラーメン/i, 'ramen'],
+  [/udon|うどん/i, 'udon'],
+  [/soba|そば/i, 'soba'],
+  [/gyoza|餃子/i, 'gyoza'],
+  [/karaage|唐揚げ/i, 'karaage'],
+  [/tempura|天ぷら/i, 'tempura'],
+];
+
 export async function findExample(original: string, translated: string, browserSignal?: AbortSignal) {
-  for (const name of new Set([photoTerm(original), photoTerm(translated)])) {
-    const match = (await commonsSearch([name], browserSignal)).find(p => p.name === name);
-    if (match) return match.photo;
+  const candidates = new Set<string>();
+  const origTerm = photoTerm(original);
+  const transTerm = photoTerm(translated);
+  if (origTerm) candidates.add(origTerm);
+  if (transTerm) candidates.add(transTerm);
+  const combined = `${original} ${translated}`;
+  for (const [pattern, alias] of COMMONS_ALIASES) {
+    if (pattern.test(combined)) candidates.add(alias);
+  }
+  for (const name of candidates) {
+    const results = await commonsSearch([name], browserSignal);
+    const exact = results.find((p) => p.name === name);
+    if (exact) return exact.photo;
+    const partial = results.find((p) => p.name.includes(name));
+    if (partial) return partial.photo;
   }
   return null;
 }

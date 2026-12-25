@@ -566,10 +566,11 @@ export function ScanPage() {
   const diaryPhoto = (dish: Dish) => diaryPhotoByDish.get(dish.id) ??
     diaryPhotoByDish.get(`name:${dish.originalName.trim().toLowerCase()}`) ??
     diaryPhotoByDish.get(`name:${dish.translatedName.trim().toLowerCase()}`);
-  const lookupDishes = (recommendation?.topRecommendations ?? [])
+  const lookupDishes = (recommendation?.rankedDishes ?? [])
     .filter(({ dish }) => dish.menuScanId === activeMenu?.id && !diaryPhoto(dish) &&
       !menuPhotos.has(dish.id) && !branchMatch(dish) &&
       !(autoMatched[dish.id] && !dismissedAuto[dish.id]))
+    .slice(0, 12)
     .map(({ dish }) => dish);
   const online = useDishPhotos(lookupDishes, searchPhotos ? activeMenu?.id : undefined);
 
@@ -589,11 +590,11 @@ export function ScanPage() {
   const topSummaries = useMemo(
     () =>
       buildBatchRecommendationSummaries(
-        recommendation?.topRecommendations ?? [],
+        recommendation?.rankedDishes ?? [],
         selectedProfiles,
         diaryEntries,
       ),
-    [diaryEntries, recommendation?.topRecommendations, selectedProfiles],
+    [diaryEntries, recommendation?.rankedDishes, selectedProfiles],
   );
 
   const renderDishCard = (item: RankedDish, rankIndex?: number) => {
@@ -758,7 +759,7 @@ export function ScanPage() {
           className="w-full text-left text-xs leading-relaxed"
           style={{ color: 'var(--ink-muted)' }}
         >
-          {(rankIndex !== undefined && topSummaries.get(item.dish.id)) ||
+          {topSummaries.get(item.dish.id) ||
             (compactTags.length > 0
               ? compactTags.join(' · ')
               : item.dish.menuCategory
@@ -787,7 +788,7 @@ export function ScanPage() {
 
         {isExpanded && (
           <div className="space-y-2.5 text-xs">
-            {rankIndex !== undefined && topSummaries.get(item.dish.id) && (
+            {topSummaries.get(item.dish.id) && (
               <p className="leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
                 {topSummaries.get(item.dish.id)}
               </p>

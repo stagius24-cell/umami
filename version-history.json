@@ -1,5 +1,10 @@
 [
   {
+    "sha": "a7ec1dea26d79b3e20aed3c0ac599e0edd55fba1",
+    "date": "2026-12-25",
+    "summary": "Compact Scan header icons and make new scan icon-only"
+  },
+  {
     "sha": "ddd9d78b20b387a1958daec2915e57d6f5db5ec4",
     "date": "2026-12-25",
     "summary": "Keep specialized dish descriptions for all Top picks and detect romanized Korean menus"
@@ -43,10 +48,5 @@
     "sha": "65f812f6456e2a0fd55cd2484a6fe7ee5839bff9",
     "date": "2026-12-25",
     "summary": "Parse OpenAI-style choices[0].message.content from Workers AI"
-  },
-  {
-    "sha": "5ae4f96b63851b786d2960fa5349b0ed35c11517",
-    "date": "2026-12-25",
-    "summary": "Include raw Workers AI preview when 0 dishes are parsed"
   }
 ]
