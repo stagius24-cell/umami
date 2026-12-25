@@ -21,6 +21,10 @@ function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
 
+function isEnglishText(value: string): boolean {
+  return Boolean(value.trim()) && !/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/.test(value);
+}
+
 /**
  * Generates varied, natural 1–2 sentence dish summaries across a batch of recommendations
  * using only verified menu fields, profile preferences, and past diary ratings (zero AI calls).
@@ -69,14 +73,17 @@ export function buildBatchRecommendationSummaries(
     const { dish } = item;
     const sentences: string[] = [];
 
-    const confirmed = dish.confirmedIngredients.filter(Boolean).slice(0, 3);
-    const flavors = dish.flavorAttributes.filter(Boolean).slice(0, 2);
-    const textures = dish.textureAttributes.filter(Boolean).slice(0, 2);
-    const method = dish.cookingMethod?.trim() || null;
-    const protein = dish.protein?.trim() || null;
+    const confirmed = dish.confirmedIngredients.filter(isEnglishText).slice(0, 3);
+    const flavors = dish.flavorAttributes.filter(isEnglishText).slice(0, 2);
+    const textures = dish.textureAttributes.filter(isEnglishText).slice(0, 2);
+    const methodRaw = dish.cookingMethod?.trim() || null;
+    const method = methodRaw && isEnglishText(methodRaw) ? methodRaw : null;
+    const proteinRaw = dish.protein?.trim() || null;
+    const protein = proteinRaw && isEnglishText(proteinRaw) ? proteinRaw : null;
 
     // 1. Lead sentence — vary structure across dishes, prioritize real description or concrete attributes
-    const desc = dish.translatedDescription?.trim();
+    const descRaw = dish.translatedDescription?.trim();
+    const desc = descRaw && isEnglishText(descRaw) ? descRaw : '';
     if (desc) {
       sentences.push(ensurePeriod(desc));
     } else if (confirmed.length > 0 && method) {

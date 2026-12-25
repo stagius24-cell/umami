@@ -1,5 +1,10 @@
 [
   {
+    "sha": "59488155e14d098bc0abaa3c7a6ba1691fe8b16d",
+    "date": "2026-12-25",
+    "summary": "Surface Workers AI error when Gemini fallback hits budget cap"
+  },
+  {
     "sha": "093582fd47dd1bc72ad58ce5a37280420ba7da7d",
     "date": "2026-12-25",
     "summary": "Remove rank number and match pill on Top picks for full-width description"
@@ -43,10 +48,5 @@
     "sha": "58cc58d40c4583cd33b87af1fa63ec66e06b5311",
     "date": "2026-12-25",
     "summary": "Restore last active scanned menu after page refresh"
-  },
-  {
-    "sha": "c723821f3441c315f69ec7ea620c361a3ed6a6a7",
-    "date": "2026-12-25",
-    "summary": "Align dish Japanese name and tags with translated English title"
   }
 ]
