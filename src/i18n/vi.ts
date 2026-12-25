@@ -58,6 +58,7 @@ export const vi: TranslationDict = {
     fullMenu: 'Toàn bộ thực đơn đã dịch',
     searchMenu: 'Tìm món hoặc nguyên liệu…',
     allCategories: 'Tất cả',
+    mapsSearch: 'Tìm trên Google Maps',
     branchHint: 'Nhà hàng hoặc món ăn',
     gpsSearch: 'Tìm gần đây bằng GPS',
     hintHelp: 'Tìm theo tên quán hoặc món ăn. Xóa để tìm mọi quán gần đây. Hãy kiểm tra địa chỉ trước khi chọn.',

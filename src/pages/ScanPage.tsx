@@ -1466,6 +1466,11 @@ export function ScanPage() {
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 <span>{t.scan.gpsSearch}</span>
               </button>
+              <a className="flex min-h-11 items-center justify-center gap-2 text-sm underline"
+                target="_blank" rel="noreferrer"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branchQuery.trim() || 'restaurants')}`}>
+                {t.scan.mapsSearch}<ExternalLink className="size-4" />
+              </a>
             </div>
           )}
 

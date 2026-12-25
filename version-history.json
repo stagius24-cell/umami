@@ -1,5 +1,10 @@
 [
   {
+    "sha": "4505ce8971595696b11e223f28ed10daaa143348",
+    "date": "2026-12-25",
+    "summary": "Compact dish cards and find branch photos using menu clues and GPS"
+  },
+  {
     "sha": "14dd784f58b607fe3ae090419e7215b075f1cea1",
     "date": "2026-12-25",
     "summary": "Start menu scans with Flash-Lite and use Helium for difficult menus"
@@ -43,10 +48,5 @@
     "sha": "5c13e5ac1567bdbf0dc3a9c9f96ca440f941caf2",
     "date": "2026-12-25",
     "summary": "Add automatic version history to settings"
-  },
-  {
-    "sha": "2289ecdb948b56d137cadf067e83fa81e0607aa0",
-    "date": "2026-12-25",
-    "summary": "Apply Impeccable Bolder across Umami and save the project design playbook"
   }
 ]

@@ -56,6 +56,7 @@ export const en = {
     fullMenu: 'Full Translated Menu',
     searchMenu: 'Search dishes or ingredients…',
     allCategories: 'All',
+    mapsSearch: 'Search on Google Maps',
     branchHint: 'Restaurant or dish',
     gpsSearch: 'Search near me with GPS',
     hintHelp: 'Use the menu name or dish as a clue. Clear it to find all nearby restaurants. Confirm the address before selecting.',

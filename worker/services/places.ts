@@ -11,6 +11,15 @@ import { inferCountryCodeFromAddress } from '../../shared/data/mapLinks';
 const PLACES_BASE = 'https://places.googleapis.com/v1';
 
 // Tiered field masks for strict Places API (New) cost control.
+async function placesSearchError(response: Response) {
+  const data = await response.json().catch(() => null) as {
+    error?: { details?: Array<{ reason?: string }> };
+  } | null;
+  const reason = data?.error?.details?.find(d => d.reason)?.reason;
+  const code = reason && /^[A-Z_]{1,64}$/.test(reason) ? reason : 'UNKNOWN';
+  return new Error(`Google Places search failed (${response.status}, ${code})`);
+}
+
 const DISCOVERY_FIELD_MASK = [
   'places.id',
   'places.displayName',
@@ -191,7 +200,7 @@ export async function searchNearbyPlaces(
       status: res.ok ? 'settled' : 'error',
     });
 
-    if (!res.ok) throw new Error(`Google Places nearby search failed (${res.status})`);
+    if (!res.ok) throw await placesSearchError(res);
     const data = (await res.json()) as { places?: RawPlace[] };
     return (data.places ?? []).map(mapRawPlace).filter((p) => p.googlePlaceId);
   } catch (err) {
@@ -259,7 +268,7 @@ export async function searchTextPlaces(
       status: res.ok ? 'settled' : 'error',
     });
 
-    if (!res.ok) throw new Error(`Google Places text search failed (${res.status})`);
+    if (!res.ok) throw await placesSearchError(res);
     const data = (await res.json()) as { places?: RawPlace[] };
     return (data.places ?? []).map(mapRawPlace).filter((p) => p.googlePlaceId);
   } catch (err) {
