@@ -1,5 +1,10 @@
 [
   {
+    "sha": "a394ceb007ea7ed8bac0b52e16bbf21f5fdc383e",
+    "date": "2026-12-25",
+    "summary": "Exclude non-dining venues and American food from Discover results"
+  },
+  {
     "sha": "dbb0ce6cfa6805ec526808d0286d19a589eeec82",
     "date": "2026-12-25",
     "summary": "Disable in-app pinch and double-tap zoom"
@@ -43,10 +48,5 @@
     "sha": "b21c177ad417b7238412dbcdb083c54f673c9038",
     "date": "2026-12-25",
     "summary": "Always translate menuCategory to English during Gemini menu scan"
-  },
-  {
-    "sha": "9fa94dba582bee4f96b5b474d7c2a7de1e95be1d",
-    "date": "2026-12-25",
-    "summary": "Translate Japanese and Korean menu category chips to English"
   }
 ]

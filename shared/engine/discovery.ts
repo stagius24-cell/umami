@@ -235,6 +235,15 @@ export function scoreDiscoveryCandidate(
     reasons.push(`Aligns with learned taste (${matchedLearned})`);
   }
 
+  const hasTastePrefs =
+    ctx.favoriteCuisines.some((c) => c.trim().length > 0) ||
+    (ctx.favoriteDishes ?? []).some((d) => d.trim().length > 0) ||
+    (ctx.positiveLearnedTerms ?? []).some((term) => term.trim().length >= 3);
+  if (hasTastePrefs && !matchedCuisine && !matchedDish && !matchedLearned) {
+    score -= 18;
+    reasons.push('Outside your saved taste preferences');
+  }
+
   if (candidate.rating !== null) {
     score += Math.round((candidate.rating - 3.5) * 12);
   }

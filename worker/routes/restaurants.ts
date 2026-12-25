@@ -125,7 +125,7 @@ restaurantRoutes.get('/search', async (c) => {
       ].map(normalizeToken),
     );
 
-    const NON_DINING_OR_EXCLUDED = [
+    const NON_DINING_TYPES = [
       'movie_theater',
       'movie theater',
       'cinema',
@@ -148,13 +148,10 @@ restaurantRoutes.get('/search', async (c) => {
       'stadium',
       'event_venue',
       'concert_hall',
-      'american_restaurant',
-      'american restaurant',
-      'new_american_restaurant',
     ];
     const filteredPlaces = rawPlaces.filter((p) => {
       const cuisine = (p.primaryCuisine ?? '').toLowerCase();
-      return !NON_DINING_OR_EXCLUDED.some((term) => cuisine.includes(term));
+      return !NON_DINING_TYPES.some((term) => cuisine.includes(term));
     });
 
     let results = filteredPlaces.map((p) =>
