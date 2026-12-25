@@ -12,7 +12,6 @@ import { ModalDialog } from './ModalDialog';
 const LANG_OPTIONS = [
   { code: 'ja', label: '日本語' },
   { code: 'ko', label: '한국어' },
-  { code: 'vi', label: 'Tiếng Việt' },
   { code: 'en', label: 'English' },
 ] as const;
 
@@ -67,6 +66,10 @@ export function WaiterCardModal({
   ];
   const translatedRestrictions = restrictions.map((r) => translateRestrictionForWaiter(r, selectedLang));
 
+  const availableLangs = LANG_OPTIONS.filter(
+    (opt) => opt.code === 'en' || opt.code === resolvedDefault,
+  );
+
   return (
     <ModalDialog
       open={open}
@@ -75,19 +78,21 @@ export function WaiterCardModal({
       subtitle={`${t.modals.waiterSubtitleLead} ${phrases.languageName} ${t.modals.waiterSubtitleTail}`}
     >
       <div className="space-y-3">
-        <div className="u-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Ordering card language">
-          {LANG_OPTIONS.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              onClick={() => setSelectedLang(opt.code)}
-              className="u-chip px-3 text-xs"
-              data-active={selectedLang === opt.code}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        {availableLangs.length > 1 && (
+          <div className="u-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Ordering card language">
+            {availableLangs.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => setSelectedLang(opt.code)}
+                className="u-chip px-3 text-xs"
+                data-active={selectedLang === opt.code}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="u-waiter-sheet space-y-5 rounded-xl p-5">
           <p className="text-base font-medium leading-relaxed">{phrases.greeting}</p>

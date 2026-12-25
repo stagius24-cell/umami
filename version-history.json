@@ -1,5 +1,10 @@
 [
   {
+    "sha": "b5847d7bd287f0d801043ac44cff7593d9a2f828",
+    "date": "2026-12-25",
+    "summary": "Replace map text links with Google, Naver, and KakaoMap icon buttons"
+  },
+  {
     "sha": "bfc8510bd1417f68d3bf959ae7ebe50f9abdb489",
     "date": "2026-12-25",
     "summary": "Default menu scan image quality to high detail"
@@ -43,10 +48,5 @@
     "sha": "6adf4660cbf2cdc6c07995b41da2d1a09ae9de28",
     "date": "2026-12-25",
     "summary": "Make only API budget caps collapsible and remove provider status badges"
-  },
-  {
-    "sha": "0761c0465967b874ac19a4bae935474fcdb7458e",
-    "date": "2026-12-25",
-    "summary": "Make API usage collapsible and remove default Gemini model badge"
   }
 ]
