@@ -84,7 +84,7 @@ export function ScanPage() {
   } = useApp();
 
   const [newScan, setNewScan] = useState(false);
-  const [quality, setQuality] = useState<CompressionProfile>('standard');
+  const [quality, setQuality] = useState<CompressionProfile>('dense');
   const [pages, setPages] = useState<CompressedImage[]>([]);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);

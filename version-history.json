@@ -1,5 +1,10 @@
 [
   {
+    "sha": "4cbb8a5f4d6f814323664ad364f643b7e69dac84",
+    "date": "2026-12-25",
+    "summary": "Display last 3 recent scans underneath Take photo and Upload buttons"
+  },
+  {
     "sha": "fc9ae4c36b48884a4d141f5d7b7c5cd34dfa3fd4",
     "date": "2026-12-25",
     "summary": "Modernize Saved places layout and resize Use this branch button"
@@ -43,10 +48,5 @@
     "sha": "364b14070a8b265cdcd927e88410d89021a763cb",
     "date": "2026-12-25",
     "summary": "Add interactive 1-minute Taste Quiz with progress bar for first-time users"
-  },
-  {
-    "sha": "df08a50343da7bffb999358a477b935b0e570dc8",
-    "date": "2026-12-25",
-    "summary": "Simplify preferences layout and default the app to English"
   }
 ]
