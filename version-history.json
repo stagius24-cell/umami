@@ -1,5 +1,10 @@
 [
   {
+    "sha": "364b14070a8b265cdcd927e88410d89021a763cb",
+    "date": "2026-12-25",
+    "summary": "Add interactive 1-minute Taste Quiz with progress bar for first-time users"
+  },
+  {
     "sha": "df08a50343da7bffb999358a477b935b0e570dc8",
     "date": "2026-12-25",
     "summary": "Simplify preferences layout and default the app to English"
@@ -43,10 +48,5 @@
     "sha": "2bf2bf6078be30d91980cc0ebf8e3babbf627c9a",
     "date": "2026-12-25",
     "summary": "Recover incomplete scans with a compact retry and handle menu discounts"
-  },
-  {
-    "sha": "a043a638fe64c529106fcaf197c9bca047ce6ee5",
-    "date": "2026-12-25",
-    "summary": "Allow longer menu scans and explain incomplete results without blaming photo quality"
   }
 ]

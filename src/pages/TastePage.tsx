@@ -559,12 +559,18 @@ export function TastePage() {
       </section>
 
       {/* API Usage & Budget Ledger */}
-      <section className="space-y-3 border-t border-[var(--border)] pt-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <span>{t.taste.budgetSection}</span>
-        </h2>
+      <details className="group border-t border-[var(--border)] pt-5">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-lg font-semibold">
+          <span className="flex items-center gap-2">
+            <Wallet className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+            <span>{t.taste.budgetSection}</span>
+          </span>
+          <span className="text-xs font-normal tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+            ${dailyTotal.toFixed(3)} / ${(usage?.dailyBudgetUsd ?? settings.dailyBudgetUsd).toFixed(2)}
+          </span>
+        </summary>
 
+        <div className="space-y-3 pt-3">
         <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div className="space-y-1">
             <div className="flex justify-between font-medium tabular-nums">
@@ -665,12 +671,10 @@ export function TastePage() {
             >
               Places: {providers.placesConfigured ? 'Configured' : t.common.notConfigured}
             </span>
-            <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}>
-              Default: {providers.models.default}
-            </span>
           </div>
         )}
-      </section>
+        </div>
+      </details>
 
       {/* Preferences & Privacy */}
       <section className="space-y-3 border-t border-[var(--border)] pt-5 text-xs">

@@ -283,7 +283,7 @@ export const vi: TranslationDict = {
     overrideBtn: 'Ghi đè',
     weightsSection: 'Trọng số gợi ý',
     weightsReset: 'Đặt lại 50/25/15/10',
-    budgetSection: 'Mức dùng API & Hạn mức',
+    budgetSection: 'Mức dùng API',
     settingsSection: 'Cài đặt & Riêng tư',
     versionHistory: 'Lịch sử phiên bản',
     versionHistoryHint: 'Các thay đổi gần đây của Umami',

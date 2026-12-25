@@ -281,7 +281,7 @@ export const en = {
     overrideBtn: 'Override',
     weightsSection: 'Recommendation Weights',
     weightsReset: 'Reset 50/25/15/10',
-    budgetSection: 'API Usage & Budget Caps',
+    budgetSection: 'API usage',
     settingsSection: 'Preferences & Privacy',
     versionHistory: 'Version history',
     versionHistoryHint: 'Recent changes to Umami',
