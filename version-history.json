@@ -1,5 +1,10 @@
 [
   {
+    "sha": "d70f6774e238f2147603d11883dba4334e60e2f8",
+    "date": "2026-12-25",
+    "summary": "Auto-run recommendation ranking when activeMenu and profiles finish loading"
+  },
+  {
     "sha": "1242aa1e7bb9c3d4bf10754b24779d39a5700f7c",
     "date": "2026-12-25",
     "summary": "Fix D1 bind error by setting overallConfidence on Workers AI scans"
@@ -43,10 +48,5 @@
     "sha": "75984e7a7255a9ddaba770408b9b50e8483ea12a",
     "date": "2026-12-25",
     "summary": "Inline rank badge, move Credits into photo, and show dish summary"
-  },
-  {
-    "sha": "1e3020c90098b6a432c1c39efd8eb677ae613ba5",
-    "date": "2026-12-25",
-    "summary": "Fall back to Gemini if Workers AI menu scan fails"
   }
 ]

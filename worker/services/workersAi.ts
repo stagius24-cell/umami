@@ -16,6 +16,37 @@ export function isWorkersAiConfigured(env: WorkerEnv): boolean {
   return getAiBinding(env) !== null;
 }
 
+function extractWorkersAiText(res: Record<string, unknown> | undefined): string {
+  if (!res) return '';
+  if (typeof res.description === 'string') return res.description;
+  if (typeof res.response === 'string') return res.response;
+  const choices = Array.isArray(res.choices) ? res.choices : [];
+  const firstChoice = choices[0] as { message?: { content?: unknown } } | undefined;
+  if (typeof firstChoice?.message?.content === 'string') {
+    return firstChoice.message.content;
+  }
+  return '';
+}
+
+function parsePriceValue(raw: unknown, currency: string): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().replace(/[^0-9.,]/g, '');
+  if (!cleaned) return null;
+  // For KRW/JPY/VND (zero-decimal currencies), dots/commas are thousands separators (e.g., "10.000" or "9,000")
+  const upper = currency.toUpperCase();
+  let normalized = cleaned;
+  if (upper === 'KRW' || upper === 'JPY' || upper === 'VND') {
+    normalized = cleaned.replace(/[.,]/g, '');
+  } else {
+    normalized = cleaned.replace(/,/g, '');
+  }
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * Runs Ask AI chat using Cloudflare Workers AI free daily neuron tier.
  */
@@ -113,10 +144,12 @@ export async function extractMenuWithWorkersAi(
   }
 
   const prompt = [
-    `Read this restaurant menu photo and list every dish you can see, translated into ${targetLanguage === 'vi' ? 'Vietnamese' : 'English'}.`,
-    'Always translate menuCategory into concise English (e.g., "Soups", "Rice", "Noodles", "Meat", "Drinks").',
+    `Read this restaurant menu photo carefully and extract every dish with its exact price, translated into ${targetLanguage === 'vi' ? 'Vietnamese' : 'English'}.`,
+    'Give each dish its own accurate English name based on the original text (never repeat the same generic name for different dishes).',
+    'Read the exact numeric price shown next to each dish (remove commas/symbols, e.g. 9000 for 9,000). Use null only if no price is visible.',
+    'Always translate menuCategory into concise English (e.g., "Soups", "Stews", "Rice Bowls", "Noodles", "Grilled", "Sides", "Drinks").',
     'Output ONLY a single JSON object (no markdown, no explanation):',
-    '{"title":"Menu","detectedLanguage":"ja|ko|en|other","currency":"JPY|KRW|USD|VND","dishes":[{"originalName":"...","translatedName":"...","price":null,"currency":"KRW","menuCategory":"..."}]}',
+    '{"title":"Menu","detectedLanguage":"ja|ko|en|other","currency":"JPY|KRW|USD|VND","dishes":[{"originalName":"...","translatedName":"...","price":9000,"currency":"KRW","menuCategory":"Soups"}]}',
   ].join(' ');
 
   const res = await ai.run(VISION_MODEL, {
@@ -125,18 +158,6 @@ export async function extractMenuWithWorkersAi(
     max_tokens: 1800,
     temperature: 0.1,
   });
-
-function extractWorkersAiText(res: Record<string, unknown> | undefined): string {
-  if (!res) return '';
-  if (typeof res.description === 'string') return res.description;
-  if (typeof res.response === 'string') return res.response;
-  const choices = Array.isArray(res.choices) ? res.choices : [];
-  const firstChoice = choices[0] as { message?: { content?: unknown } } | undefined;
-  if (typeof firstChoice?.message?.content === 'string') {
-    return firstChoice.message.content;
-  }
-  return '';
-}
 
   const rawText = extractWorkersAiText(res);
 
@@ -172,7 +193,7 @@ function extractWorkersAiText(res: Record<string, unknown> | undefined): string 
       translatedName: String(d.translatedName ?? d.englishName ?? d.originalName ?? d.name ?? 'Dish'),
       originalDescription: d.originalDescription ? String(d.originalDescription) : null,
       translatedDescription: d.translatedDescription ? String(d.translatedDescription) : null,
-      price: typeof d.price === 'number' && Number.isFinite(d.price) ? d.price : null,
+      price: parsePriceValue(d.price, defaultCurrency),
       currency: typeof d.currency === 'string' ? d.currency : defaultCurrency,
       menuCategory: d.menuCategory ? String(d.menuCategory) : null,
       confirmedIngredients: Array.isArray(d.confirmedIngredients) ? d.confirmedIngredients.map(String) : [],
