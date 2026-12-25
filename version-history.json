@@ -1,5 +1,10 @@
 [
   {
+    "sha": "fc9ae4c36b48884a4d141f5d7b7c5cd34dfa3fd4",
+    "date": "2026-12-25",
+    "summary": "Modernize Saved places layout and resize Use this branch button"
+  },
+  {
     "sha": "052999e6172bd299f5ccb337e1900b204f1d5d0f",
     "date": "2026-12-25",
     "summary": "Remove Try a sample menu section from Scan page"
@@ -43,10 +48,5 @@
     "sha": "df08a50343da7bffb999358a477b935b0e570dc8",
     "date": "2026-12-25",
     "summary": "Simplify preferences layout and default the app to English"
-  },
-  {
-    "sha": "49ed00e5ceead50ee841574bc115a262d242f805",
-    "date": "2026-12-25",
-    "summary": "Remove Gemini Neon and cap escalation at Gemini Helium"
   }
 ]

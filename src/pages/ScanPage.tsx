@@ -939,6 +939,38 @@ export function ScanPage() {
               </div>
             )}
 
+            {!pages.length && recentMenus.length > 0 && (
+              <div className="mx-auto max-w-sm space-y-2 border-t border-[var(--border)] pt-4">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
+                  <History className="size-3.5" aria-hidden="true" />
+                  <span>{t.scan.recentScans}</span>
+                </p>
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                  {recentMenus.slice(0, 3).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setNewScan(false);
+                        setScanError(null);
+                        void loadMenuById(m.id);
+                      }}
+                      className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--sage)]"
+                    >
+                      <span className="truncate font-medium">
+                        {m.isDevFixture ? `[${t.scan.fixtureBadge}] ` : ''}
+                        {m.title}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-[var(--ink-muted)]">
+                        {m.dishCount} {t.ask.dishesCount}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {pages.length > 0 && (
               <div className="space-y-2.5">
                 <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
