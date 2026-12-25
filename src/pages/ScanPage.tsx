@@ -32,6 +32,7 @@ import {
   type CompressedImage,
   type CompressionProfile,
 } from '@/lib/imageCompression';
+import { translateMenuCategory } from '@/lib/menuCategories';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from '@/components/ModalDialog';
 import { WaiterCardModal } from '@/components/WaiterCardModal';
@@ -1453,7 +1454,7 @@ export function ScanPage() {
                   className="u-chip text-xs"
                   data-active={selectedCategory === cat}
                 >
-                  {cat === 'all' ? t.scan.allCategories : cat}
+                  {cat === 'all' ? t.scan.allCategories : translateMenuCategory(cat)}
                 </button>
               ))}
             </div>
