@@ -1,4 +1,4 @@
-import { IncompleteMenuError, parseMenuOutput } from '@worker/services/gemini';
+import { IncompleteMenuError, parseMenuOutput, routeMenuScan } from '@worker/services/gemini';
 import { describe, it, expect } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { reserveBudget, settleBudgetReservation, markReservationUncertain } from '@worker/services/usage';
@@ -862,4 +862,39 @@ it('keeps the Japanese dish when a half-portion discount is returned as a negati
     { originalName: '半麺', translatedName: 'Half noodles', price: -100 },
   ] }));
   expect(menu.dishes.map(d => d.price)).toEqual([750, null]);
+});
+
+describe('menu model routing', () => {
+  const menu = (model: string, overallConfidence: number, refs = ['page-1']) => ({
+    model,
+    data: parseMenuOutput(JSON.stringify({ overallConfidence, dishes: refs.map(sourceImageRef => ({
+      originalName: '塩そば', translatedName: 'Salt ramen', sourceImageRef,
+    })) })),
+  });
+
+  it('stops at Lite for a complete scan and escalates for missing pages or low confidence', async () => {
+    for (const [confidence, pages, expected] of [[0.55, 1, 'lite'], [0.54, 1, 'helium'], [0.99, 2, 'helium']] as const) {
+      const refs = ['page-1', 'page-2'].slice(0, pages);
+      const calls: string[] = [];
+      const result = await routeMenuScan('lite', 'helium', refs, async model => {
+        calls.push(model);
+        return model === 'lite' ? menu(model, confidence) : menu(model, 0.9, refs);
+      });
+      expect(result.model).toBe(expected);
+      expect(calls).toEqual(expected === 'lite' ? ['lite'] : ['lite', 'helium']);
+    }
+  });
+
+  it('retries invalid output once and keeps valid Lite data if escalation fails', async () => {
+    const recovered = await routeMenuScan('lite', 'helium', ['page-1'], async model => {
+      if (model === 'lite') throw new IncompleteMenuError();
+      return menu(model, 0.9);
+    });
+    expect(recovered.model).toBe('helium');
+    const retained = await routeMenuScan('lite', 'helium', ['page-1'], async model => {
+      if (model === 'helium') throw new Error('Unavailable');
+      return menu(model, 0.4);
+    });
+    expect(retained.model).toBe('lite');
+  });
 });

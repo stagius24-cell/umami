@@ -338,36 +338,51 @@ export async function extractMenuFromImages(
     }
   };
 
-  const defaultModel = highAccuracy
-    ? env.GEMINI_MODEL_PRO || 'gemini-4-neon'
-    : env.GEMINI_MODEL_DEFAULT || 'gemini-helium';
+  return routeMenuScan(
+    env.GEMINI_MODEL_LITE || 'gemini-3.5-flash-lite',
+    env.GEMINI_MODEL_DEFAULT || 'gemini-helium',
+    images.map(image => image.ref),
+    runExtraction,
+  );
+}
 
-  let result;
+type MenuScan = { data: ReturnType<typeof parseMenuOutput>; model: string };
+
+export async function routeMenuScan(
+  lite: string,
+  helium: string,
+  pages: string[],
+  scan: (model: string, compact: boolean) => Promise<MenuScan>,
+): Promise<MenuScan> {
+  let first: MenuScan;
   try {
-    result = await runExtraction(defaultModel);
+    first = await scan(lite, false);
   } catch (err) {
-    // Some models reject complex response schemas before returning any text.
-    const rejectedRequest = err instanceof Error && 'status' in err && err.status === 400;
-    if (!(err instanceof IncompleteMenuError) && !rejectedRequest) throw err;
-    // Separate reservation, and return directly so there is never a third call.
-    return runExtraction(env.GEMINI_MODEL_LITE || 'gemini-3.5-flash-lite', true);
+    const rejected = err instanceof Error && 'status' in err && err.status === 400;
+    if (lite === helium || (!(err instanceof IncompleteMenuError) && !rejected)) throw err;
+    // Retry a rejected schema in compact form. Preserve photo boxes for other retries.
+    return scan(helium, rejected);
   }
 
-  const proModel = env.GEMINI_MODEL_PRO || 'gemini-4-neon';
-  if (!highAccuracy && result.data.overallConfidence < 0.55 && result.model !== proModel) {
-    try {
-      const retry = await runExtraction(proModel);
-      if (retry.data.overallConfidence >= result.data.overallConfidence) {
-        result = retry;
-      }
-    } catch (err) {
-      if (!(err instanceof BudgetExceededError)) {
-        console.error(JSON.stringify({ message: 'pro escalation skipped', err: err instanceof Error ? err.message : String(err) }));
-      }
+  const coverage = (result: MenuScan) => pages.length === 1 ? 1 :
+    pages.filter(ref => result.data.dishes.some(d => d.sourceImageRef === ref)).length;
+  const covered = coverage(first);
+  if (lite === helium || (covered === pages.length && first.data.overallConfidence >= 0.55)) {
+    return first;
+  }
+
+  // Both attempts reserve budget independently. Keep usable results if escalation fails.
+  try {
+    const second = await scan(helium, false);
+    const retryCoverage = coverage(second);
+    if (retryCoverage > covered ||
+        (retryCoverage === covered && second.data.overallConfidence >= first.data.overallConfidence)) {
+      return second;
     }
+  } catch (err) {
+    console.warn('Menu escalation skipped', err instanceof Error ? err.name : 'unknown');
   }
-
-  return result;
+  return first;
 }
 
 export async function identifyStorefrontFromImage(
