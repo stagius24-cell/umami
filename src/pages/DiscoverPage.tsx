@@ -109,6 +109,8 @@ export function DiscoverPage() {
   const [editCountry, setEditCountry] = useState('US');
   const [editAddress, setEditAddress] = useState('');
   const [editBusy, setEditBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // Plan a visit -> integrates with Book (/api/reservations)
   const [planTarget, setPlanTarget] = useState<Restaurant | null>(null);
@@ -368,14 +370,22 @@ export function DiscoverPage() {
     }
   };
 
-  const handleDeleteSaved = async (rest: Restaurant) => {
-    if (!window.confirm(`Remove "${rest.name}" from Saved places?`)) return;
+  const handleDeleteSaved = (rest: Restaurant) => {
+    setDeleteTarget(rest);
+  };
+
+  const confirmDeleteSaved = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
     try {
-      await api.restaurants.remove(rest.id);
+      await api.restaurants.remove(deleteTarget.id);
       await refreshRestaurants();
-      showToast(`Removed ${rest.name}.`);
+      showToast(`Removed ${deleteTarget.name}.`);
+      setDeleteTarget(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not remove saved place.');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -1382,6 +1392,41 @@ export function DiscoverPage() {
               <span>{planBusy ? 'Adding…' : 'Add to Book'}</span>
             </button>
           </form>
+        )}
+      </ModalDialog>
+
+      {/* Themed remove saved place confirmation dialog */}
+      <ModalDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="Remove saved place?"
+        subtitle={deleteTarget?.name}
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-sm">
+            <p className="leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              Remove <strong style={{ color: 'var(--ink)' }}>{deleteTarget.name}</strong> from your Saved places shortlist?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteTarget(null)}
+                className="u-btn-secondary min-h-11 px-4 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => void confirmDeleteSaved()}
+                className="inline-flex min-h-11 items-center justify-center rounded-[10px] px-4 text-xs font-semibold text-white transition-opacity disabled:opacity-60"
+                style={{ backgroundColor: 'var(--danger)' }}
+              >
+                {deleteBusy ? 'Removing…' : 'Remove'}
+              </button>
+            </div>
+          </div>
         )}
       </ModalDialog>
     </div>

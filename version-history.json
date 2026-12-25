@@ -1,5 +1,10 @@
 [
   {
+    "sha": "de7dbc03273e1a5471f2668eaf00608b50bb871d",
+    "date": "2026-12-25",
+    "summary": "Fix US research queries, simplify citations, and redesign Saved Places with Plan visit"
+  },
+  {
     "sha": "54bb68b83c70bc10a1dc1e39124b38dd14d0c954",
     "date": "2026-12-25",
     "summary": "Stop linking unrelated scans when picking a different restaurant from Discover"
@@ -43,10 +48,5 @@
     "sha": "0502621e2899c4d949e0468e74094d1af907bb18",
     "date": "2026-12-25",
     "summary": "Persist Discover search results in sessionStorage across tab switches"
-  },
-  {
-    "sha": "c859f3f855544eab86abc1596f117d6e855ecbc8",
-    "date": "2026-12-25",
-    "summary": "Redesign Discover page with compact cards and restaurant detail modal"
   }
 ]
