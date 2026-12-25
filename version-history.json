@@ -1,5 +1,10 @@
 [
   {
+    "sha": "4c32b8eaa3c5a940c0ce0ee8cd0e3579882e3e4d",
+    "date": "2026-12-25",
+    "summary": "Convert Preferences & Privacy checkboxes to toggle switches"
+  },
+  {
     "sha": "7de38120da8912f1313b83fb9d581ae636f3a322",
     "date": "2026-12-25",
     "summary": "Streamline My Taste profile card and hide single-profile switcher pill"
@@ -43,10 +48,5 @@
     "sha": "b959ff804f60d379312aa1e24281665d02bf9aac",
     "date": "2026-12-25",
     "summary": "Automatically match Google Maps branch photos to menu dishes"
-  },
-  {
-    "sha": "2ab28e51726f37ae54b296c433fcc86db8fa06cc",
-    "date": "2026-12-25",
-    "summary": "Let diners open a menu search directly in Google Maps"
   }
 ]

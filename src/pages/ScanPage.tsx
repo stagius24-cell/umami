@@ -87,7 +87,6 @@ export function ScanPage() {
   const [quality, setQuality] = useState<CompressionProfile>('standard');
   const [pages, setPages] = useState<CompressedImage[]>([]);
   const [scanning, setScanning] = useState(false);
-  const [fixtureLoading, setFixtureLoading] = useState<'jp_izakaya' | 'kr_seoul' | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [menuQuery, setMenuQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -325,21 +324,6 @@ export function ScanPage() {
       }
     } finally {
       setScanning(false);
-    }
-  };
-
-  const handleLoadFixture = async (preset: 'jp_izakaya' | 'kr_seoul') => {
-    setScanError(null);
-    setFixtureLoading(preset);
-    try {
-      const bundle = await api.menus.loadDevFixture(settings.translationLanguage, preset);
-      setActiveMenuBundle(bundle);
-      setNewScan(false);
-      showToast(preset === 'kr_seoul' ? t.toasts.loadedFixtureKr : t.toasts.loadedFixtureJp);
-    } catch (err) {
-      setScanError(err instanceof Error ? err.message : 'Could not load dev fixture.');
-    } finally {
-      setFixtureLoading(null);
     }
   };
 
@@ -872,7 +856,7 @@ export function ScanPage() {
   };
 
   const showScanner = !activeMenu || newScan;
-  const busy = scanning || fixtureLoading !== null;
+  const busy = scanning;
 
   return (
     <div className="space-y-4">
@@ -999,21 +983,6 @@ export function ScanPage() {
                 style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
               >
                 {scanError}
-              </div>
-            )}
-
-            {(!pages.length || scanError) && (
-              <div className="mx-auto max-w-sm border-t border-[var(--border)] pt-4 text-center">
-                <p className="text-xs font-medium text-[var(--ink-muted)]">{t.scan.samples}</p>
-                <div className="flex items-center justify-center gap-3 text-sm font-semibold text-[var(--primary)]">
-                  {(['jp_izakaya', 'kr_seoul'] as const).map(preset => (
-                    <button key={preset} type="button" onClick={() => void handleLoadFixture(preset)}
-                      disabled={busy} className="inline-flex min-h-11 items-center gap-2 px-1">
-                      <FlaskConical className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                      {fixtureLoading === preset ? t.common.loading : preset === 'jp_izakaya' ? t.scan.fixtureCta : t.scan.fixtureKrCta}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
           </>
