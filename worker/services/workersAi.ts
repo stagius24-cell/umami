@@ -224,9 +224,29 @@ export async function extractMenuWithWorkersAi(
     console.warn('Workers AI raw output preview (0 dishes parsed):', rawText.slice(0, 300));
   }
 
-  const combinedText = dishes.map((d) => `${d.originalName} ${d.translatedName}`).join(' ');
+  // Global 2nd-stage enrichment using free text model (far stronger at JSON, translation & cuisine detection than 11B vision).
+  // Works for any cuisine/language without hardcoded dish lists.
+  let enrichedDishes = dishes;
+  let enrichedLanguage: string | null = null;
+  if (dishes.length > 0) {
+    try {
+      const enrichRes = await enrichDishesWithWorkersAi(ai, dishes, targetLanguage);
+      if (enrichRes) {
+        enrichedDishes = enrichRes.dishes;
+        enrichedLanguage = enrichRes.detectedLanguage;
+      }
+    } catch (enrichErr) {
+      console.warn(
+        'Workers AI text enrichment skipped:',
+        enrichErr instanceof Error ? enrichErr.message : String(enrichErr),
+      );
+    }
+  }
+
+  const combinedText = enrichedDishes.map((d) => `${d.originalName} ${d.translatedName}`).join(' ');
   const inferredLanguage =
-    typeof parsed.detectedLanguage === 'string' && parsed.detectedLanguage.trim()
+    enrichedLanguage ||
+    (typeof parsed.detectedLanguage === 'string' && parsed.detectedLanguage.trim()
       ? parsed.detectedLanguage.trim().toLowerCase()
       : defaultCurrency.toUpperCase() === 'KRW' || /[\uac00-\ud7af]/.test(combinedText)
         ? 'ko'
@@ -234,14 +254,108 @@ export async function extractMenuWithWorkersAi(
           ? 'vi'
           : /[\u3040-\u30ff]/.test(combinedText) || defaultCurrency.toUpperCase() === 'JPY'
             ? 'ja'
-            : 'en';
+            : 'en');
 
   return {
     title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'Scanned Menu',
     detectedLanguage: inferredLanguage,
     currency: defaultCurrency,
-    dishes,
+    dishes: enrichedDishes,
     model: VISION_MODEL,
-    rawPreview: dishes.length === 0 ? (rawText.trim().slice(0, 180) || JSON.stringify(res ?? {}).slice(0, 180)) : undefined,
+    rawPreview: enrichedDishes.length === 0 ? (rawText.trim().slice(0, 180) || JSON.stringify(res ?? {}).slice(0, 180)) : undefined,
   };
+}
+
+async function enrichDishesWithWorkersAi(
+  ai: AiBinding,
+  dishes: WorkersAiExtractedDish[],
+  targetLanguage: 'en' | 'vi',
+): Promise<{ dishes: WorkersAiExtractedDish[]; detectedLanguage: string | null } | null> {
+  const langName = targetLanguage === 'vi' ? 'Vietnamese' : 'English';
+  const inputList = dishes.map((d, i) => ({
+    i,
+    originalName: d.originalName,
+    translatedName: d.translatedName,
+  }));
+
+  const systemPrompt = [
+    `You are a culinary menu translator specializing in global cuisines. Translate and describe each menu item into ${langName}.`,
+    'Correct misspelled romanizations when obvious (e.g., "Selrengtang" -> "Ox Bone Soup (Seolleongtang)", "Congbijji" -> "Ground Soybean Stew (Kongbiji-jjigae)", "Bukikuk" -> "Dried Pollock Soup").',
+    'Write a natural, specific 1-sentence translatedDescription describing what the dish typically is, its cooking style, and key flavor/texture notes. Never just repeat the category name.',
+    'Identify the menu detectedLanguage as a 2-letter ISO code (e.g., "ko", "ja", "vi", "th", "zh", "fr", "it", "es", "en").',
+    'Put typical/expected ingredients in inferredIngredients (NOT confirmedIngredients, since the menu text does not explicitly list ingredients).',
+    'Return ONLY valid JSON with no markdown or prose:',
+    '{"detectedLanguage":"ko","dishes":[{"i":0,"translatedName":"...","translatedDescription":"...","menuCategory":"Soups & Stews","protein":"beef","cookingMethod":"boiled","flavorAttributes":["savory"],"textureAttributes":["tender"],"inferredIngredients":["beef bone broth","scallions"]}]}',
+  ].join(' ');
+
+  const res = await ai.run(TEXT_MODEL, {
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: JSON.stringify(inputList) },
+    ],
+    max_tokens: 1800,
+    temperature: 0.15,
+  });
+
+  const rawText = extractWorkersAiText(res);
+  const stripped = rawText.replace(/```(?:json)?/gi, '').trim();
+  const objMatch = stripped.match(/\{[\s\S]*\}/);
+  if (!objMatch) return null;
+
+  const parsed = JSON.parse(objMatch[0]) as {
+    detectedLanguage?: unknown;
+    dishes?: Array<Record<string, unknown>>;
+  };
+  if (!Array.isArray(parsed.dishes) || parsed.dishes.length === 0) return null;
+
+  const byIndex = new Map<number, Record<string, unknown>>();
+  for (const item of parsed.dishes) {
+    if (item && typeof item === 'object' && typeof item.i === 'number') {
+      byIndex.set(item.i, item);
+    }
+  }
+
+  const merged = dishes.map((d, i) => {
+    const e = byIndex.get(i);
+    if (!e) return d;
+    return {
+      ...d,
+      translatedName:
+        typeof e.translatedName === 'string' && e.translatedName.trim()
+          ? e.translatedName.trim()
+          : d.translatedName,
+      translatedDescription:
+        typeof e.translatedDescription === 'string' && e.translatedDescription.trim()
+          ? e.translatedDescription.trim()
+          : d.translatedDescription,
+      menuCategory:
+        typeof e.menuCategory === 'string' && e.menuCategory.trim()
+          ? e.menuCategory.trim()
+          : d.menuCategory,
+      protein:
+        typeof e.protein === 'string' && e.protein.trim()
+          ? e.protein.trim().toLowerCase()
+          : d.protein,
+      cookingMethod:
+        typeof e.cookingMethod === 'string' && e.cookingMethod.trim()
+          ? e.cookingMethod.trim().toLowerCase()
+          : d.cookingMethod,
+      flavorAttributes: Array.isArray(e.flavorAttributes) && e.flavorAttributes.length > 0
+        ? e.flavorAttributes.map((x) => String(x).trim().toLowerCase()).filter(Boolean)
+        : d.flavorAttributes,
+      textureAttributes: Array.isArray(e.textureAttributes) && e.textureAttributes.length > 0
+        ? e.textureAttributes.map((x) => String(x).trim().toLowerCase()).filter(Boolean)
+        : d.textureAttributes,
+      inferredIngredients: Array.isArray(e.inferredIngredients) && e.inferredIngredients.length > 0
+        ? e.inferredIngredients.map((x) => String(x).trim().toLowerCase()).filter(Boolean)
+        : d.inferredIngredients,
+    };
+  });
+
+  const detectedLanguage =
+    typeof parsed.detectedLanguage === 'string' && /^[a-z]{2}(?:-[a-z]{2})?$/i.test(parsed.detectedLanguage.trim())
+      ? parsed.detectedLanguage.trim().toLowerCase()
+      : null;
+
+  return { dishes: merged, detectedLanguage };
 }
