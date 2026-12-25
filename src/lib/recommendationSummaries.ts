@@ -25,6 +25,69 @@ function isEnglishText(value: string): boolean {
   return Boolean(value.trim()) && !/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/.test(value);
 }
 
+const DISH_NAME_DESCRIPTIONS: Array<[RegExp, string]> = [
+  // Korean soups, stews & hot dishes
+  [/된장\s*찌개|doen\s*jang|d[ie]n\s*jang\s*(?:jjigae|pige|chige|jigae)/i, 'Savory Korean stew made with fermented soybean paste, typically served bubbling hot with tofu and vegetables.'],
+  [/김치\s*찌개|kim\s*chi\s*(?:jjigae|stew|jigae|chige)/i, 'Bold, tangy Korean stew simmered with aged kimchi in a spicy, savory broth.'],
+  [/순두부|sun\s*du\s*bu|soon\s*du\s*bu|soft tofu stew/i, 'Silky, spicy soft-tofu stew typically served piping hot in a stone pot.'],
+  [/부대\s*찌개|bu\s*dae\s*jjigae|army stew/i, 'Hearty Korean hot pot combining kimchi, broth, and savory meats with a rich, spicy finish.'],
+  [/갈비\s*탕|gal\s*bi\s*tang|short rib soup/i, 'Clear, deeply savory beef short rib soup traditionally simmered low and slow until tender.'],
+  [/설렁탕|seol\s*leong\s*tang|ox bone soup/i, 'Milky, slow-simmered beef bone broth known for its mild, comforting richness.'],
+  [/육개장|yuk\s*gae\s*jang/i, 'Fiery, aromatic shredded beef soup layered with chili oil and savory broth.'],
+  [/돼지\s*국밥|dwae\s*ji\s*guk\s*bap|pork soup/i, 'Comforting Korean pork and rice soup in a rich, savory bone broth.'],
+  [/국밥|guk\s*bap/i, 'Warm Korean soup served with rice soaked directly into a savory broth.'],
+  [/삼계탕|sam\s*gye\s*tang|ginseng chicken/i, 'Delicate Korean herbal chicken soup slow-simmered for a light, restorative broth.'],
+  [/감자탕|gam\s*ja\s*tang|pork bone stew/i, 'Rich, peppery pork-bone stew typically simmered with potatoes and leafy greens.'],
+  [/닭\s*도리탕|닭\s*볶음탕|dak\s*dori\s*tang|dak\s*bok\s*keum/i, 'Braised Korean chicken stew coated in a glossy, spicy-savory chili sauce.'],
+  [/해장국|hae\s*jang\s*guk|hangover soup/i, 'Robust, savory Korean broth soup designed to be hearty and restorative.'],
+  [/전골|jeon\s*gol|hot pot/i, 'Tabletop Korean hot pot simmered in savory broth and meant for sharing.'],
+  // Korean BBQ & mains
+  [/삼겹살|sam\s*gyeop\s*sal|pork belly/i, 'Thick-cut grilled pork belly with crisp, rendered edges and juicy, savory bite.'],
+  [/목살|mok\s*sal|pork neck|pork shoulder/i, 'Meaty, marbled pork neck cut grilled for a balanced, juicy texture without excess fattiness.'],
+  [/불고기|bul\s*go\s*gi/i, 'Thinly sliced marinated meat cooked until tender with a savory, lightly sweet glaze.'],
+  [/제육|je\s*yuk|spicy pork/i, 'Stir-fried pork glazed in a punchy, sweet-spicy Korean chili sauce.'],
+  [/오징어\s*볶음|o\s*jing\s*eo|spicy squid/i, 'Tender squid stir-fried in a vibrant, spicy-savory Korean chili paste glaze.'],
+  [/갈비|gal\s*bi/i, 'Marinated grilled ribs known for smoky char and tender, savory-sweet meat.'],
+  [/보쌈|bo\s*ssam/i, 'Tender boiled pork slices traditionally served with crisp wraps and savory condiments.'],
+  [/돈까스|돈가스|don\s*katsu|ton\s*katsu|pork cutlet/i, 'Crispy panko-breaded pork cutlet fried golden and sliced for dipping.'],
+  // Korean rice & noodles
+  [/볶음밥|bok\s*k?eum\s*ba[bp]|fried rice/i, 'Savory pan-fried rice tossed over high heat for lightly toasted edges and rich aroma.'],
+  [/비빔밥|bi\s*bim\s*ba[bp]/i, 'Mixed Korean rice bowl topped with seasoned vegetables and savory-spicy sauce.'],
+  [/물\s*냉면|m[ou]l\s*naeng\s*myeon|cold noodle/i, 'Springy chilled buckwheat noodles served in a refreshing, tangy icy broth.'],
+  [/비빔\s*냉면|bi\s*bim\s*naeng\s*myeon/i, 'Chewy chilled noodles tossed in a bright, sweet-spicy red chili sauce.'],
+  [/냉면|naeng\s*myeon/i, 'Chilled Korean buckwheat noodles known for their snappy, refreshing bite.'],
+  [/칼국수|kal\s*guk\s*su|knife[- ]?cut noodle/i, 'Hand-cut wheat noodles served steaming in a savory, comforting broth.'],
+  [/떡볶이|tteok\s*bok\s*ki/i, 'Chewy rice cakes simmered in a bold, sweet-spicy gochujang sauce.'],
+  [/모듬전|김치전|파전|pajeon|kimchi\s*jeon|jeon\b|pancake/i, 'Pan-fried savory Korean pancake with crispy golden edges.'],
+  [/계란말이|gye\s*ran\s*mari|rolled omelette/i, 'Soft, savory rolled egg omelette sliced into bite-sized pieces.'],
+  // Korean drinks
+  [/소주|soju/i, 'Clean, crisp Korean distilled spirit traditionally served chilled.'],
+  [/막걸리|mak\s*geol\s*li/i, 'Lightly sparkling, velvety Korean fermented rice wine.'],
+  // Japanese staples
+  [/ラーメン|らーめん|ramen/i, 'Springy wheat noodles served in a rich, aromatic savory broth.'],
+  [/うどん|udon/i, 'Thick, chewy wheat noodles in a warm, comforting dashi-based broth.'],
+  [/そば|蕎麦|soba/i, 'Earthy buckwheat noodles with a delicate, nutty finish.'],
+  [/唐揚げ|からあげ|karaage/i, 'Juicy bite-sized fried chicken with a crisp, seasoned coating.'],
+  [/天ぷら|てんぷら|tempura/i, 'Lightly battered and crisp-fried to keep the inside tender.'],
+  [/カレー|curry/i, 'Rich, comforting curry sauce simmered with savory depth and gentle spice.'],
+  [/餃子|ぎょうざ|gyoza/i, 'Thin-skinned dumplings seared crisp on one side with a juicy filling.'],
+  [/丼|donburi|rice bowl/i, 'Savory toppings served warm over a bowl of steamed rice.'],
+  [/焼き鳥|焼鳥|yakitori/i, 'Charcoal-grilled skewers with a smoky finish.'],
+  [/刺身|さしみ|sashimi/i, 'Chilled, thinly sliced raw fish served to highlight its clean texture.'],
+  [/寿司|すし|sushi/i, 'Seasoned vinegared rice paired with fresh seafood or savory toppings.'],
+  [/味噌|miso/i, 'Deeply savory fermented soybean paste adding rich umami warmth.'],
+  [/生姜焼き|しょうが焼き|shogayaki|ginger pork/i, 'Pan-seared sliced pork glazed in a fragrant soy and ginger sauce.'],
+  [/チャーハン|炒飯|chahan/i, 'High-heat wok-fried rice with lightly toasted grains and savory seasoning.'],
+];
+
+function describeDishFromName(originalName: string, translatedName: string): string | null {
+  const combined = `${originalName} ${translatedName}`;
+  for (const [pattern, description] of DISH_NAME_DESCRIPTIONS) {
+    if (pattern.test(combined)) return description;
+  }
+  return null;
+}
+
 /**
  * Generates varied, natural 1–2 sentence dish summaries across a batch of recommendations
  * using only verified menu fields, profile preferences, and past diary ratings (zero AI calls).
@@ -118,6 +181,9 @@ export function buildBatchRecommendationSummaries(
       sentences.push(patterns[index % patterns.length]);
     } else if (protein && method) {
       sentences.push(`${method.charAt(0).toUpperCase() + method.slice(1)} ${protein.toLowerCase()}.`);
+    } else {
+      const fromName = describeDishFromName(dish.originalName, dish.translatedName);
+      if (fromName) sentences.push(fromName);
     }
 
     // Deduplicate identical opening sentences across the batch

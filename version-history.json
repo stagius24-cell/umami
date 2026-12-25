@@ -1,5 +1,10 @@
 [
   {
+    "sha": "129db0c2a83dd61340349fd896a66c69bfc991ee",
+    "date": "2026-12-25",
+    "summary": "Add option to delete old scanned menus"
+  },
+  {
     "sha": "eac5ab1173670898fbb379265c7fba6bd4c2f313",
     "date": "2026-12-25",
     "summary": "Fix Korean cuisine detection and exclude plain rice/sari add-ons from Top picks"
@@ -43,10 +48,5 @@
     "sha": "bf55027ab47083ac76d7dd6cd8c0ce8b60afca65",
     "date": "2026-12-25",
     "summary": "Filter untranslated CJK/Korean terms from English dish summaries"
-  },
-  {
-    "sha": "59488155e14d098bc0abaa3c7a6ba1691fe8b16d",
-    "date": "2026-12-25",
-    "summary": "Surface Workers AI error when Gemini fallback hits budget cap"
   }
 ]
