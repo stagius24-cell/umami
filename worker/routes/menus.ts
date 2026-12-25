@@ -175,19 +175,60 @@ menuRoutes.post('/scan', async (c) => {
     }
   }
 
+  const scanSettings = await getUserSettings(c.env.DB, user.id, c.env);
   let extraction;
   try {
-    extraction = await extractMenuFromImages(
-      c.env,
-      user.id,
-      validatedImages.map((img, i) => ({
-        base64: img.base64,
-        mimeType: img.mimeType,
-        ref: `page-${i + 1}`,
-      })),
-      targetLanguage,
-      highAccuracy,
-    );
+    const preferredProvider = scanSettings.menuScanProvider ?? 'workers_ai';
+    const { extractMenuWithWorkersAi, isWorkersAiConfigured } = await import('../services/workersAi');
+    if (preferredProvider === 'workers_ai' && isWorkersAiConfigured(c.env)) {
+      const freeRes = await extractMenuWithWorkersAi(
+        c.env,
+        validatedImages.map((img) => ({ base64: img.base64, mimeType: img.mimeType })),
+        targetLanguage,
+      );
+      extraction = {
+        data: {
+          detectedLanguage: freeRes.detectedLanguage,
+          detectedRestaurantName: freeRes.title,
+          detectedCurrency: freeRes.currency,
+          dishes: freeRes.dishes.map((d) => ({
+            originalName: d.originalName,
+            translatedName: d.translatedName,
+            originalDescription: d.originalDescription,
+            translatedDescription: d.translatedDescription,
+            price: d.price,
+            currency: d.currency,
+            menuCategory: d.menuCategory,
+            portionInfo: null,
+            confirmedIngredients: d.confirmedIngredients,
+            inferredIngredients: d.inferredIngredients,
+            protein: d.protein,
+            cookingMethod: d.cookingMethod,
+            flavorAttributes: d.flavorAttributes,
+            textureAttributes: d.textureAttributes,
+            possibleAllergens: d.possibleAllergens,
+            dietaryCompatibility: [],
+            extractionConfidence: d.extractionConfidence,
+            sourceImageRef: 'page-1',
+            imageRegion: null,
+          })),
+        },
+        model: freeRes.model,
+        escalated: false,
+      };
+    } else {
+      extraction = await extractMenuFromImages(
+        c.env,
+        user.id,
+        validatedImages.map((img, i) => ({
+          base64: img.base64,
+          mimeType: img.mimeType,
+          ref: `page-${i + 1}`,
+        })),
+        targetLanguage,
+        highAccuracy,
+      );
+    }
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {
       return c.json({ error: err.message, code: err.code }, 503);

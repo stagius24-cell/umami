@@ -33,6 +33,9 @@
       "bucket_name": "umami-media"
     }
   ],
+  "ai": {
+    "binding": "AI"
+  },
   "vars": {
     "APP_ENV": "production",
     "GEMINI_MODEL_LITE": "gemini-3.5-flash-lite",

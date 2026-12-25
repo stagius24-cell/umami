@@ -12,6 +12,7 @@ const updateSettingsSchema = z.object({
   theme: themeSchema.optional(),
   enableRestaurantResearch: z.boolean().optional(),
   storeMenuImagesR2: z.boolean().optional(),
+  menuScanProvider: z.enum(['workers_ai', 'gemini']).optional(),
   weights: z
     .object({
       taste: z.number().min(0).max(1),
@@ -81,6 +82,7 @@ settingsRoutes.put('/', async (c) => {
     theme: d.theme ?? current.theme,
     enableRestaurantResearch: d.enableRestaurantResearch ?? current.enableRestaurantResearch,
     storeMenuImagesR2: d.storeMenuImagesR2 ?? current.storeMenuImagesR2,
+    menuScanProvider: d.menuScanProvider ?? current.menuScanProvider ?? 'workers_ai',
     weights: nextWeights,
     dailyBudgetUsd: d.dailyBudgetUsd ?? current.dailyBudgetUsd,
     monthlyBudgetUsd: d.monthlyBudgetUsd ?? current.monthlyBudgetUsd,

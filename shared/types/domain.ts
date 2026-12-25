@@ -147,6 +147,7 @@ export interface AppSettings {
   theme: ThemeMode;
   enableRestaurantResearch: boolean;
   storeMenuImagesR2: boolean;
+  menuScanProvider?: 'workers_ai' | 'gemini';
   weights: ScoringWeights;
   dailyBudgetUsd: number;
   monthlyBudgetUsd: number;

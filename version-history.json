@@ -1,5 +1,10 @@
 [
   {
+    "sha": "58cc58d40c4583cd33b87af1fa63ec66e06b5311",
+    "date": "2026-12-25",
+    "summary": "Restore last active scanned menu after page refresh"
+  },
+  {
     "sha": "c723821f3441c315f69ec7ea620c361a3ed6a6a7",
     "date": "2026-12-25",
     "summary": "Align dish Japanese name and tags with translated English title"
@@ -43,10 +48,5 @@
     "sha": "5671bf24b6bcef56393b9193cb89aa6672fd7dee",
     "date": "2026-12-25",
     "summary": "Downrank non-matching cuisines in Discover instead of hardcoding exclusions"
-  },
-  {
-    "sha": "a394ceb007ea7ed8bac0b52e16bbf21f5fdc383e",
-    "date": "2026-12-25",
-    "summary": "Exclude non-dining venues and American food from Discover results"
   }
 ]

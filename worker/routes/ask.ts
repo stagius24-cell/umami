@@ -129,11 +129,21 @@ askRoutes.post('/', async (c) => {
   }
 
   try {
+    const contextText = contextSections.join('\n\n');
+    const { askFoodConciergeWorkersAi, isWorkersAiConfigured } = await import('../services/workersAi');
+    if (isWorkersAiConfigured(c.env)) {
+      const freeReply = await askFoodConciergeWorkersAi(c.env, parsed.data.question, contextText);
+      return c.json({
+        answer: freeReply.answer,
+        model: freeReply.model,
+        contextUsed: contextSummary,
+      });
+    }
     const reply = await askFoodConcierge(
       c.env,
       user.id,
       parsed.data.question,
-      contextSections.join('\n\n'),
+      contextText,
       settings.uiLanguage,
     );
     return c.json({

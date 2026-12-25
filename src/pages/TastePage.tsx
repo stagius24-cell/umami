@@ -698,6 +698,34 @@ export function TastePage() {
               />
             </button>
           </div>
+
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-3 text-sm leading-snug">
+            <span>Menu scan model</span>
+            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--canvas)] p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => void updateSettings({ menuScanProvider: 'workers_ai' })}
+                className="min-h-9 rounded-md px-2.5 transition-colors"
+                style={{
+                  backgroundColor: (settings.menuScanProvider ?? 'workers_ai') === 'workers_ai' ? 'var(--primary)' : 'transparent',
+                  color: (settings.menuScanProvider ?? 'workers_ai') === 'workers_ai' ? 'var(--primary-ink)' : 'var(--ink-muted)',
+                }}
+              >
+                Free (Workers AI)
+              </button>
+              <button
+                type="button"
+                onClick={() => void updateSettings({ menuScanProvider: 'gemini' })}
+                className="min-h-9 rounded-md px-2.5 transition-colors"
+                style={{
+                  backgroundColor: settings.menuScanProvider === 'gemini' ? 'var(--primary)' : 'transparent',
+                  color: settings.menuScanProvider === 'gemini' ? 'var(--primary-ink)' : 'var(--ink-muted)',
+                }}
+              >
+                Gemini
+              </button>
+            </div>
+          </div>
         </div>
 
         {installPromptEvent && (
