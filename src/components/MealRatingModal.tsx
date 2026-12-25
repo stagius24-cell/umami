@@ -32,13 +32,37 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
     showToast,
   } = useApp();
 
+  const inferCountry = (curr: string): string => {
+    switch (curr.toUpperCase()) {
+      case 'KRW': return 'KR';
+      case 'JPY': return 'JP';
+      case 'VND': return 'VN';
+      case 'THB': return 'TH';
+      case 'USD': return 'US';
+      default: return '';
+    }
+  };
+
+  const inferCuisine = (curr: string, text: string): string => {
+    if (restaurant?.primaryCuisine) return restaurant.primaryCuisine;
+    if (dish?.normalizedAttributes?.cuisine && dish.normalizedAttributes.cuisine !== 'other') {
+      return dish.normalizedAttributes.cuisine;
+    }
+    if (/[\uac00-\ud7af]/.test(text) || curr.toUpperCase() === 'KRW') return 'korean';
+    if (/[\u3040-\u30ff]/.test(text) || curr.toUpperCase() === 'JPY') return 'japanese';
+    if (curr.toUpperCase() === 'VND') return 'vietnamese';
+    if (curr.toUpperCase() === 'THB') return 'thai';
+    return 'other';
+  };
+
   const [profileId, setProfileId] = useState(selectedProfileIds[0] ?? profiles[0]?.id ?? '');
   const [dishName, setDishName] = useState('');
   const [nativeDishName, setNativeDishName] = useState('');
   const [restaurantName, setRestaurantName] = useState('');
-  const [city, setCity] = useState('Tokyo');
+  const [city, setCity] = useState('');
+  const [countryCode, setCountryCode] = useState('');
   const [price, setPrice] = useState('');
-  const [currency, setCurrency] = useState('JPY');
+  const [currency, setCurrency] = useState('USD');
   const [rating, setRating] = useState(4);
   const [wouldOrderAgain, setWouldOrderAgain] = useState(true);
   const [serviceOnlyIssue, setServiceOnlyIssue] = useState(false);
@@ -57,7 +81,8 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
       setDishName(editingEntry.dishName);
       setNativeDishName(editingEntry.nativeDishName ?? '');
       setRestaurantName(editingEntry.restaurantName ?? '');
-      setCity(editingEntry.city ?? 'Tokyo');
+      setCity(editingEntry.city ?? '');
+      setCountryCode(editingEntry.countryCode ?? '');
       setPrice(editingEntry.price === null ? '' : String(editingEntry.price));
       setCurrency(editingEntry.currency);
       setRating(editingEntry.rating);
@@ -70,7 +95,8 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
       setDishName(dish.translatedName);
       setNativeDishName(dish.originalName);
       setRestaurantName(restaurant?.name ?? '');
-      setCity(restaurant?.city ?? 'Tokyo');
+      setCity(restaurant?.city ?? '');
+      setCountryCode(restaurant?.countryCode ?? inferCountry(dish.currency));
       setPrice(dish.price === null ? '' : String(dish.price));
       setCurrency(dish.currency);
       setRating(4);
@@ -82,10 +108,11 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
       setProfileId(selectedProfileIds[0] ?? profiles[0]?.id ?? '');
       setDishName('');
       setNativeDishName('');
-      setRestaurantName('');
-      setCity('Tokyo');
+      setRestaurantName(restaurant?.name ?? '');
+      setCity(restaurant?.city ?? '');
+      setCountryCode(restaurant?.countryCode ?? '');
       setPrice('');
-      setCurrency('JPY');
+      setCurrency('USD');
       setRating(4);
       setWouldOrderAgain(false);
       setServiceOnlyIssue(false);
@@ -125,6 +152,8 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
         });
         showToast('Meal rating updated & taste memory recalculated.');
       } else {
+        const resolvedCountry = countryCode.trim().toUpperCase() || restaurant?.countryCode || inferCountry(currency) || null;
+        const resolvedCuisine = inferCuisine(currency, `${dishName} ${nativeDishName}`);
         const res = await submitMealCreate({
           profileId,
           restaurantId: restaurant?.id ?? null,
@@ -133,9 +162,9 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
           dishName: dishName.trim(),
           nativeDishName: nativeDishName.trim() || null,
           restaurantName: restaurantName.trim() || null,
-          cuisine: restaurant?.primaryCuisine ?? 'japanese',
+          cuisine: resolvedCuisine,
           city: city.trim() || null,
-          countryCode: restaurant?.countryCode ?? 'JP',
+          countryCode: resolvedCountry,
           price: price.trim() === '' ? null : Number(price),
           currency,
           notes: notes.trim() || null,
@@ -314,8 +343,23 @@ export function MealRatingModal({ open, onClose, dish, restaurant, editingEntry 
                 id="rate-city"
                 type="text"
                 className="u-input"
+                placeholder="e.g. Seoul, San Jose, Tokyo"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <label htmlFor="rate-country" className="block text-xs font-semibold">
+                Country code
+              </label>
+              <input
+                id="rate-country"
+                type="text"
+                maxLength={2}
+                className="u-input uppercase"
+                placeholder="e.g. KR, US, JP"
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
               />
             </div>
           </div>

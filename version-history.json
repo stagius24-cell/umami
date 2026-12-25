@@ -1,5 +1,10 @@
 [
   {
+    "sha": "96892a81c771d12bf37d55f15c1d68adc61c0daa",
+    "date": "2026-12-25",
+    "summary": "Add free Workers AI text enrichment step for global menu translation and descriptions"
+  },
+  {
     "sha": "5499c3541dc529df0d0ea1c9421fad1da18cc447",
     "date": "2026-12-25",
     "summary": "Fix hardcoded japanese cuisine, show descriptions in full menu, and broaden dish photo matching"
@@ -43,10 +48,5 @@
     "sha": "d70f6774e238f2147603d11883dba4334e60e2f8",
     "date": "2026-12-25",
     "summary": "Auto-run recommendation ranking when activeMenu and profiles finish loading"
-  },
-  {
-    "sha": "1242aa1e7bb9c3d4bf10754b24779d39a5700f7c",
-    "date": "2026-12-25",
-    "summary": "Fix D1 bind error by setting overallConfidence on Workers AI scans"
   }
 ]
