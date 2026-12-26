@@ -1,5 +1,10 @@
 [
   {
+    "sha": "1a28112f5de7ef89bacaac2e4565a63d0763cfb8",
+    "date": "2026-12-25",
+    "summary": "Remove hardcoded Tokyo/JP/japanese defaults from MealRatingModal"
+  },
+  {
     "sha": "96892a81c771d12bf37d55f15c1d68adc61c0daa",
     "date": "2026-12-25",
     "summary": "Add free Workers AI text enrichment step for global menu translation and descriptions"
@@ -43,10 +48,5 @@
     "sha": "d65fe7b344806946d98f66808e9b4d3765f4baf8",
     "date": "2026-12-25",
     "summary": "Extract and parse prices accurately in Workers AI menu scan"
-  },
-  {
-    "sha": "d70f6774e238f2147603d11883dba4334e60e2f8",
-    "date": "2026-12-25",
-    "summary": "Auto-run recommendation ranking when activeMenu and profiles finish loading"
   }
 ]

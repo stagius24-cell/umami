@@ -946,6 +946,99 @@ export function ScanPage() {
           </div>
         </header>
 
+        {!activeMenu && activeRestaurant && (researchLoading || activeResearch || researchError) && (
+          <section className="u-card space-y-2.5 p-3.5 text-xs" aria-label={`Research for ${activeRestaurant.name}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <MapPin className="size-3.5 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                  <span className="truncate">{activeRestaurant.name}</span>
+                </p>
+                {activeRestaurant.formattedAddress && (
+                  <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {activeRestaurant.formattedAddress}
+                  </p>
+                )}
+              </div>
+              {activeResearch && (
+                <span className="shrink-0 rounded-full bg-[var(--sage)] px-2 py-0.5 text-[10px] font-semibold capitalize text-[var(--primary)]">
+                  {activeResearch.researchConfidence} confidence
+                </span>
+              )}
+            </div>
+
+            {researchLoading && (
+              <p className="flex items-center gap-2 font-medium" style={{ color: 'var(--primary)' }}>
+                <Search className="size-3.5 animate-pulse" aria-hidden="true" />
+                <span>Researching specialties and popular dishes…</span>
+              </p>
+            )}
+
+            {researchError && (
+              <div
+                role="alert"
+                className="rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
+              >
+                {researchError}
+              </div>
+            )}
+
+            {activeResearch && (
+              <div className="space-y-2.5">
+                {(() => {
+                  const dishes = Array.from(
+                    new Set([
+                      ...activeResearch.signatureDishes,
+                      ...activeResearch.recommendedDishes,
+                      ...activeResearch.specialties,
+                      ...activeResearch.localSpecialties,
+                    ]),
+                  );
+                  return dishes.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p className="font-semibold text-[var(--primary)]">Popular &amp; signature dishes</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {dishes.slice(0, 12).map((d) => (
+                          <span
+                            key={d}
+                            className="rounded-full bg-[var(--sage)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary)]"
+                          >
+                            {d}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{ color: 'var(--ink-muted)' }}>
+                      {activeResearch.evidenceLimitations ?? 'Limited dish-specific review evidence was found for this branch.'}
+                    </p>
+                  );
+                })()}
+
+                {(activeResearch.valueObservations || activeResearch.portionObservations) && (
+                  <div className="space-y-1 border-t border-[var(--border)] pt-2" style={{ color: 'var(--ink-muted)' }}>
+                    {activeResearch.valueObservations && (
+                      <p><strong style={{ color: 'var(--ink)' }}>Value:</strong> {activeResearch.valueObservations}</p>
+                    )}
+                    {activeResearch.portionObservations && (
+                      <p><strong style={{ color: 'var(--ink)' }}>Portions:</strong> {activeResearch.portionObservations}</p>
+                    )}
+                  </div>
+                )}
+
+                {activeResearch.sources.length > 0 && (
+                  <SourceCitations research={activeResearch} />
+                )}
+
+                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  Take or upload a photo of the menu below to rank specific dishes for your taste profile.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+
         {showScanner && (
           <>
             {!pages.length && (
