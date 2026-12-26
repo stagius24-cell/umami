@@ -88,7 +88,7 @@ export async function executeRestaurantResearch(
   options: { targetLanguage: 'en' | 'vi'; dishNamesHint?: string[] },
 ): Promise<ResearchBundle> {
   const fetchedAt = new Date().toISOString();
-  const country = (restaurant.countryCode ?? 'JP').toUpperCase();
+  const country = inferEffectiveCountry(restaurant);
   const { language, queries } = buildNativeSearchQueries(restaurant);
   const sources: ResearchSource[] = [];
   let placesSampleSummary = '';
@@ -142,7 +142,9 @@ export async function executeRestaurantResearch(
       ? 'Prioritize public Korean review/food sources such as Naver Place, KakaoMap, CatchTable, and Korean food blogs where indexed.'
       : country === 'JP'
         ? 'Prioritize public Japanese review/food sources such as Tabelog, Retty, Gurunavi, and Japanese food blogs where indexed.'
-        : '';
+        : country === 'US'
+          ? 'Prioritize public English review/food sources such as Yelp, Reddit, Tripadvisor, Eater, Infatuation, and local food blogs. Do NOT search Japanese sites like Tabelog.'
+          : 'Prioritize well-known local review platforms, Reddit, Tripadvisor, and local food blogs matching the restaurant country.';
 
   const externalRef =
     restaurant.externalMapProvider && restaurant.externalMapUri

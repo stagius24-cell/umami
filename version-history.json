@@ -1,5 +1,10 @@
 [
   {
+    "sha": "0753cb7c68ff77d2803716756f1699b2db62e415",
+    "date": "2026-12-26",
+    "summary": "Improve restaurant research dish extraction and add Photos/claims to standalone card"
+  },
+  {
     "sha": "364f70d4af5244a549f55aaa50953ede96728037",
     "date": "2026-12-26",
     "summary": "Show researched dishes in branch card and stop hijacking unlinked scans from Discover"
@@ -43,10 +48,5 @@
     "sha": "94e5b44614185f6652e257638c4a8b2805ccab14",
     "date": "2026-12-25",
     "summary": "Show descriptive 1-sentence dish summaries instead of bare category names"
-  },
-  {
-    "sha": "129db0c2a83dd61340349fd896a66c69bfc991ee",
-    "date": "2026-12-25",
-    "summary": "Add option to delete old scanned menus"
   }
 ]
