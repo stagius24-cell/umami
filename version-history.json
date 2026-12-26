@@ -1,5 +1,10 @@
 [
   {
+    "sha": "74e2681bc5a85c6ebc98d89724de554c2787df81",
+    "date": "2026-12-26",
+    "summary": "Show restaurant research card on Scan tab when no menu scan is loaded"
+  },
+  {
     "sha": "1a28112f5de7ef89bacaac2e4565a63d0763cfb8",
     "date": "2026-12-25",
     "summary": "Remove hardcoded Tokyo/JP/japanese defaults from MealRatingModal"
@@ -43,10 +48,5 @@
     "sha": "eac5ab1173670898fbb379265c7fba6bd4c2f313",
     "date": "2026-12-25",
     "summary": "Fix Korean cuisine detection and exclude plain rice/sari add-ons from Top picks"
-  },
-  {
-    "sha": "d65fe7b344806946d98f66808e9b4d3765f4baf8",
-    "date": "2026-12-25",
-    "summary": "Extract and parse prices accurately in Workers AI menu scan"
   }
 ]

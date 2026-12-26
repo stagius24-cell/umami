@@ -394,7 +394,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveRestaurant(restaurant);
 
       let hints: string[] | undefined;
-      if (activeMenu && (sameRestaurant || unlinkedMenu)) {
+      if (activeMenu && (sameRestaurant || (unlinkedMenu && !runResearch))) {
         try {
           const updated = await api.menus.linkRestaurant(activeMenu.id, restaurant.id);
           setActiveMenu(updated.menu);
@@ -404,7 +404,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           showToast(err instanceof Error ? err.message : 'Could not link branch.');
         }
       } else {
-        // Switching to a different restaurant: do not overwrite an unrelated scan's restaurantId.
+        // Switching to a different restaurant (or researching from Discover): keep unrelated scans separate.
         setActiveMenu(null);
         setRecommendation(null);
       }

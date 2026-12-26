@@ -1351,6 +1351,50 @@ export function ScanPage() {
               </div>
             )}
 
+            {activeResearch && (() => {
+              const researchedDishes = Array.from(
+                new Set([
+                  ...activeResearch.signatureDishes,
+                  ...activeResearch.recommendedDishes,
+                  ...activeResearch.specialties,
+                  ...activeResearch.localSpecialties,
+                ]),
+              );
+              return (
+                <div className="space-y-2 border-t pt-2.5 text-xs" style={{ borderColor: 'var(--border)' }}>
+                  {researchedDishes.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p className="font-semibold text-[var(--primary)]">Popular &amp; signature dishes</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {researchedDishes.slice(0, 12).map((d) => (
+                          <span
+                            key={d}
+                            className="rounded-full bg-[var(--sage)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary)]"
+                          >
+                            {d}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{ color: 'var(--ink-muted)' }}>
+                      {activeResearch.evidenceLimitations ?? 'Limited dish-specific review evidence was found for this branch.'}
+                    </p>
+                  )}
+                  {(activeResearch.valueObservations || activeResearch.portionObservations) && (
+                    <div className="space-y-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      {activeResearch.valueObservations && (
+                        <p><strong style={{ color: 'var(--ink)' }}>Value:</strong> {activeResearch.valueObservations}</p>
+                      )}
+                      {activeResearch.portionObservations && (
+                        <p><strong style={{ color: 'var(--ink)' }}>Portions:</strong> {activeResearch.portionObservations}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {recommendation && (
               <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {recommendation.provisional ? t.scan.provisionalNote : t.scan.enrichedNote}
