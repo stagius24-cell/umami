@@ -164,6 +164,7 @@ export async function executeRestaurantResearch(
     placesSampleSummary
       ? `Limited ephemeral Google Places review sample:\n${wrapUntrustedData('places_sample', placesSampleSummary, 2500)}`
       : '',
+    'Extract every concrete dish name praised or frequently mentioned in the web search results OR the Google Places review sample above into signatureDishes, recommendedDishes, specialties, and claims. Only set researchConfidence="insufficient" if neither source mentions any dishes or food details.',
     `Respond in ${options.targetLanguage === 'vi' ? 'Vietnamese' : 'English'} for summaries while preserving original dish names.`,
   ]
     .filter(Boolean)

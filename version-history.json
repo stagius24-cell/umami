@@ -1,5 +1,10 @@
 [
   {
+    "sha": "364f70d4af5244a549f55aaa50953ede96728037",
+    "date": "2026-12-26",
+    "summary": "Show researched dishes in branch card and stop hijacking unlinked scans from Discover"
+  },
+  {
     "sha": "74e2681bc5a85c6ebc98d89724de554c2787df81",
     "date": "2026-12-26",
     "summary": "Show restaurant research card on Scan tab when no menu scan is loaded"
@@ -43,10 +48,5 @@
     "sha": "129db0c2a83dd61340349fd896a66c69bfc991ee",
     "date": "2026-12-25",
     "summary": "Add option to delete old scanned menus"
-  },
-  {
-    "sha": "eac5ab1173670898fbb379265c7fba6bd4c2f313",
-    "date": "2026-12-25",
-    "summary": "Fix Korean cuisine detection and exclude plain rice/sari add-ons from Top picks"
   }
 ]
