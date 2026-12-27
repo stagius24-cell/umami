@@ -12,7 +12,15 @@ import type {
   Restaurant,
   UserAccount,
 } from '@shared/types/domain';
-import { ApiError, api, type CreateMealPayload, type MenuListItem, type SettingsPayload, type UpdateMealPayload } from '@/lib/api';
+import {
+  ApiError,
+  api,
+  type CreateMealPayload,
+  type MenuListItem,
+  type PlacePhotoMeta,
+  type SettingsPayload,
+  type UpdateMealPayload,
+} from '@/lib/api';
 import { getTranslations, type TranslationDict } from '@/i18n';
 import { applyTheme, readStoredTheme } from '@/lib/theme';
 import {
@@ -51,6 +59,7 @@ interface AppContextValue {
   activeMenu: MenuScanRecord | null;
   activeRestaurant: Restaurant | null;
   activeResearch: ResearchBundle | null;
+  activePlacePhotos: PlacePhotoMeta[];
   branchPhotos: ReadonlyMap<string, DishPhoto>;
   researchLoading: boolean;
   researchError: string | null;
@@ -132,6 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Ephemeral request-memory research — never persisted to IndexedDB/D1!
   const [branchPhotos, setBranchPhotos] = useState<ReadonlyMap<string, DishPhoto>>(new Map());
   const [activeResearch, setActiveResearch] = useState<ResearchBundle | null>(null);
+  const [activePlacePhotos, setActivePlacePhotos] = useState<PlacePhotoMeta[]>([]);
   const [researchLoading, setResearchLoading] = useState(false);
   const [researchError, setResearchError] = useState<string | null>(null);
   const [rankingMode, setRankingMode] = useState<RecommendationMode>('best_match');
@@ -140,6 +150,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [diaryEntries, setDiaryEntries] = useState<MealRatingRecord[]>([]);
 
   const researchAbortRef = useRef<AbortController | null>(null);
+  const activeResearchTargetRef = useRef<string | null>(null);
+  const activeMenuRef = useRef<MenuScanRecord | null>(null);
+  activeMenuRef.current = activeMenu;
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -153,6 +166,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       researchAbortRef.current.abort();
       researchAbortRef.current = null;
     }
+    activeResearchTargetRef.current = null;
     setResearchLoading(false);
   }, []);
 
@@ -284,8 +298,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const runParallelResearch = useCallback(
     async (restaurant: Restaurant, dishNamesHint?: string[]) => {
+      if (researchAbortRef.current && activeResearchTargetRef.current === restaurant.id) {
+        return;
+      }
       cancelActiveResearch();
       setResearchError(null);
+      setActiveResearch((prev) => (prev?.restaurantId === restaurant.id ? prev : null));
+      setActivePlacePhotos((prev) => (activeResearch?.restaurantId === restaurant.id ? prev : []));
       if (!settings.enableRestaurantResearch) {
         setResearchError('Web research is disabled in My Taste > Settings. Menu-only ranking remains active.');
         return;
@@ -293,19 +312,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const controller = new AbortController();
       researchAbortRef.current = controller;
+      activeResearchTargetRef.current = restaurant.id;
       setResearchLoading(true);
 
       try {
-        const { research, photos } = await api.restaurants.research(
+        const { research, photos, placePhotos } = await api.restaurants.research(
           restaurant.id,
           { targetLanguage: settings.translationLanguage, dishNamesHint },
           controller.signal,
         );
         if (controller.signal.aborted) return;
         setBranchPhotos(new Map(photos?.map(({ dish, photo }) => [dish, photo])));
+        setActivePlacePhotos(placePhotos ?? []);
         setActiveResearch(research);
-        if (activeMenu) {
-          await rerunRanking({ menu: activeMenu, research });
+        const currentMenu = activeMenuRef.current;
+        if (currentMenu && (!currentMenu.restaurantId || currentMenu.restaurantId === restaurant.id)) {
+          await rerunRanking({ menu: currentMenu, research });
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -317,11 +339,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } finally {
         if (researchAbortRef.current === controller) {
           researchAbortRef.current = null;
+          activeResearchTargetRef.current = null;
           setResearchLoading(false);
         }
       }
     },
-    [activeMenu, cancelActiveResearch, rerunRanking, settings.enableRestaurantResearch, settings.translationLanguage],
+    [activeResearch?.restaurantId, cancelActiveResearch, rerunRanking, settings.enableRestaurantResearch, settings.translationLanguage],
   );
 
   const setActiveMenuBundle = useCallback(
@@ -330,7 +353,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setMenuPhotos(bundle.photos ?? new Map());
       setActiveMenu(bundle.menu);
       setActiveRestaurant(bundle.restaurant);
-      if (bundle.research !== activeResearch) setBranchPhotos(new Map());
+      if (bundle.research !== activeResearch) {
+        setBranchPhotos(new Map());
+        setActivePlacePhotos([]);
+      }
       setActiveResearch(bundle.research);
       setResearchError(null);
       try {
@@ -356,6 +382,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setMenuPhotos(new Map());
           setActiveMenu(cached);
           setActiveResearch(null);
+          setActivePlacePhotos([]);
           showToast('Loaded cached menu offline.');
         }
       }
@@ -373,6 +400,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setActiveMenu(null);
         setActiveRestaurant(null);
         setActiveResearch(null);
+        setActivePlacePhotos([]);
         setRecommendation(null);
         setResearchError(null);
         try {
@@ -391,7 +419,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (restaurant: Restaurant, runResearch = false) => {
       const sameRestaurant = activeMenu?.restaurantId === restaurant.id;
       const unlinkedMenu = Boolean(activeMenu && !activeMenu.restaurantId);
+      const switchingBranch = activeRestaurant?.id !== restaurant.id;
       setActiveRestaurant(restaurant);
+      if (switchingBranch) {
+        setActiveResearch(null);
+        setActivePlacePhotos([]);
+        setBranchPhotos(new Map());
+        setResearchError(null);
+      }
 
       let hints: string[] | undefined;
       if (activeMenu && (sameRestaurant || (unlinkedMenu && !runResearch))) {
@@ -406,6 +441,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         // Switching to a different restaurant (or researching from Discover): keep unrelated scans separate.
         setActiveMenu(null);
+        activeMenuRef.current = null;
         setRecommendation(null);
       }
 
@@ -413,7 +449,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         void runParallelResearch(restaurant, hints);
       }
     },
-    [activeMenu, runParallelResearch, showToast],
+    [activeMenu, activeRestaurant?.id, runParallelResearch, showToast],
   );
 
   const toggleProfileSelection = useCallback(
@@ -705,6 +741,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveMenu(null);
     setActiveRestaurant(null);
     setActiveResearch(null);
+    setActivePlacePhotos([]);
     setRecommendation(null);
     setDiaryEntries([]);
     setRecentMenus([]);
@@ -800,6 +837,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activeRestaurant,
         branchPhotos,
         activeResearch,
+        activePlacePhotos,
         researchLoading,
         researchError,
         rankingMode,

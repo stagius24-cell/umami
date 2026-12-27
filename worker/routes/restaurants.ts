@@ -29,6 +29,7 @@ import {
   identifyStorefrontFromImage,
 } from '../services/gemini';
 import { executeRestaurantResearch } from '../services/research';
+import { inferCityFromAddress, inferCountryCodeFromAddress } from '../../shared/data/mapLinks';
 import { decodeBase64ToBytes, validateImageMagicBytes } from '../services/media';
 import { sanitizeExternalUrl } from '../middleware/security';
 import { checkRateLimit } from '../middleware/rateLimit';
@@ -268,6 +269,37 @@ restaurantRoutes.post('/', async (c) => {
     return c.json({ error: 'Invalid restaurant data', issues: parsed.error.issues }, 400);
   }
   const d = parsed.data;
+  const resolvedCountry = inferCountryCodeFromAddress(d.formattedAddress) ?? d.countryCode ?? null;
+  const resolvedCity = d.city?.trim() || inferCityFromAddress(d.formattedAddress) || null;
+  const healExistingIfNeeded = async (existing: Record<string, unknown>) => {
+    const nextCountry =
+      resolvedCountry && existing.country_code !== resolvedCountry
+        ? resolvedCountry
+        : (existing.country_code as string | null);
+    const nextCity = resolvedCity && !existing.city ? resolvedCity : (existing.city as string | null);
+    const nextAddress =
+      d.formattedAddress && !existing.formatted_address
+        ? d.formattedAddress
+        : (existing.formatted_address as string | null);
+    if (
+      nextCountry !== existing.country_code ||
+      nextCity !== existing.city ||
+      nextAddress !== existing.formatted_address
+    ) {
+      await c.env.DB.prepare(
+        `UPDATE restaurants
+         SET country_code = ?, city = ?, formatted_address = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+        .bind(nextCountry, nextCity, nextAddress, new Date().toISOString(), existing.id, user.id)
+        .run();
+      const refreshed = await c.env.DB.prepare('SELECT * FROM restaurants WHERE id = ? AND user_id = ?')
+        .bind(existing.id, user.id)
+        .first<Record<string, unknown>>();
+      if (refreshed) return mapRestaurantRow(refreshed);
+    }
+    return mapRestaurantRow(existing);
+  };
 
   if (d.googlePlaceId) {
     const existing = await c.env.DB.prepare(
@@ -276,7 +308,7 @@ restaurantRoutes.post('/', async (c) => {
       .bind(user.id, d.googlePlaceId)
       .first<Record<string, unknown>>();
     if (existing) {
-      return c.json({ restaurant: mapRestaurantRow(existing) });
+      return c.json({ restaurant: await healExistingIfNeeded(existing) });
     }
   } else if (d.externalPlaceId) {
     const existingExt = await c.env.DB.prepare(
@@ -285,7 +317,7 @@ restaurantRoutes.post('/', async (c) => {
       .bind(user.id, d.externalPlaceId)
       .first<Record<string, unknown>>();
     if (existingExt) {
-      return c.json({ restaurant: mapRestaurantRow(existingExt) });
+      return c.json({ restaurant: await healExistingIfNeeded(existingExt) });
     }
   }
 
@@ -309,8 +341,8 @@ restaurantRoutes.post('/', async (c) => {
       d.nativeName ?? null,
       d.branchLabel ?? null,
       d.formattedAddress ?? null,
-      d.city ?? null,
-      d.countryCode ?? 'JP',
+      resolvedCity,
+      resolvedCountry,
       d.primaryCuisine ?? null,
       d.priceLevel ?? null,
       sanitizeExternalUrl(d.googleMapsUri),
@@ -354,14 +386,32 @@ restaurantRoutes.post('/:id/research', async (c) => {
 
   try {
     const restaurant = mapRestaurantRow(rRow);
+    const inferredCountry = inferCountryCodeFromAddress(restaurant.formattedAddress);
+    const inferredCity = !restaurant.city ? inferCityFromAddress(restaurant.formattedAddress) : null;
+    if ((inferredCountry && inferredCountry !== restaurant.countryCode) || inferredCity) {
+      if (inferredCountry) restaurant.countryCode = inferredCountry;
+      if (inferredCity) restaurant.city = inferredCity;
+      await c.env.DB.prepare(
+        'UPDATE restaurants SET country_code = ?, city = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      )
+        .bind(restaurant.countryCode, restaurant.city, new Date().toISOString(), restaurant.id, user.id)
+        .run();
+    }
+
     // Ephemeral request-memory ResearchBundle — zero third-party D1 persistence by default.
-    const research = await executeRestaurantResearch(c.env, user.id, restaurant, {
+    const researchPromise = executeRestaurantResearch(c.env, user.id, restaurant, {
       targetLanguage: body.targetLanguage ?? settings.translationLanguage,
       dishNamesHint: body.dishNamesHint,
     });
+    try {
+      c.executionCtx.waitUntil(researchPromise.catch(() => undefined));
+    } catch {
+      // non-worker test environment without executionCtx
+    }
+    const { research, placePhotos } = await researchPromise;
     const photos = await branchPhotos(c.env, user.id, restaurant, body.dishNamesHint)
       .catch(() => null);
-    return c.json({ research, photos, ephemeral: true });
+    return c.json({ research, photos, placePhotos, ephemeral: true });
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {
       return c.json({ error: err.message, code: err.code }, 503);

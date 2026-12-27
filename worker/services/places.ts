@@ -56,6 +56,7 @@ const DETAILS_FIELD_MASK = [
   'websiteUri',
   'editorialSummary',
   'reviews',
+  'photos',
   'goodForChildren',
   'goodForGroups',
   'servesVegetarianFood',
@@ -80,6 +81,7 @@ export interface PlaceCandidate {
   goodForGroups: boolean | null;
   servesVegetarianFood: boolean | null;
   editorialSummary: string | null;
+  photos?: PlacePhotoMeta[];
   reviewSample: Array<{
     authorName?: string;
     rating?: number;
@@ -87,6 +89,33 @@ export interface PlaceCandidate {
     relativePublishTimeDescription?: string;
     languageCode?: string;
   }>;
+}
+
+interface RawPlacePhoto {
+  name?: string;
+  widthPx?: number;
+  heightPx?: number;
+  authorAttributions?: Array<{ displayName?: string; uri?: string }>;
+}
+
+const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,2048}$/;
+
+function mapRawPlacePhotos(rawPhotos: RawPlacePhoto[] | undefined, maxPhotos = 8): PlacePhotoMeta[] {
+  return (rawPhotos ?? [])
+    .filter((p): p is RawPlacePhoto & { name: string } => Boolean(p.name && PLACES_PHOTO_NAME_RE.test(p.name)))
+    .slice(0, Math.min(10, Math.max(1, maxPhotos)))
+    .map((p) => ({
+      name: p.name,
+      widthPx: typeof p.widthPx === 'number' ? p.widthPx : null,
+      heightPx: typeof p.heightPx === 'number' ? p.heightPx : null,
+      authorAttributions: (p.authorAttributions ?? [])
+        .filter((a) => typeof a.displayName === 'string' && a.displayName.trim().length > 0)
+        .map((a) => ({
+          displayName: a.displayName!.trim(),
+          uri: typeof a.uri === 'string' && a.uri.startsWith('https://') ? a.uri : null,
+        })),
+      proxyUrl: `/api/restaurants/photo-media?name=${encodeURIComponent(p.name)}`,
+    }));
 }
 
 interface RawPlace {
@@ -107,6 +136,7 @@ interface RawPlace {
   goodForGroups?: boolean;
   servesVegetarianFood?: boolean;
   editorialSummary?: { text?: string };
+  photos?: RawPlacePhoto[];
   reviews?: Array<{
     authorAttribution?: { displayName?: string };
     rating?: number;
@@ -135,6 +165,7 @@ function mapRawPlace(p: RawPlace): PlaceCandidate {
     goodForGroups: typeof p.goodForGroups === 'boolean' ? p.goodForGroups : null,
     servesVegetarianFood: typeof p.servesVegetarianFood === 'boolean' ? p.servesVegetarianFood : null,
     editorialSummary: p.editorialSummary?.text ?? null,
+    photos: p.photos ? mapRawPlacePhotos(p.photos, 8) : undefined,
     reviewSample: (p.reviews ?? [])
       .map((rev) => ({
         authorName: rev.authorAttribution?.displayName,
@@ -172,6 +203,7 @@ export async function searchNearbyPlaces(
   if (!reservationRes.allowed) throw new BudgetExceededError(reservationRes.reason);
 
   const started = Date.now();
+  let settled = false;
   try {
     const res = await fetch(`${PLACES_BASE}/places:searchNearby`, {
       method: 'POST',
@@ -199,12 +231,13 @@ export async function searchNearbyPlaces(
       latencyMs: Date.now() - started,
       status: res.ok ? 'settled' : 'error',
     });
+    settled = true;
 
     if (!res.ok) throw await placesSearchError(res);
     const data = (await res.json()) as { places?: RawPlace[] };
     return (data.places ?? []).map(mapRawPlace).filter((p) => p.googlePlaceId);
   } catch (err) {
-    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    if (!settled) {
       await markReservationUncertain(env.DB, reservationRes.reservation, Date.now() - started);
     }
     throw err;
@@ -250,6 +283,7 @@ export async function searchTextPlaces(
   }
 
   const started = Date.now();
+  let settled = false;
   try {
     const res = await fetch(`${PLACES_BASE}/places:searchText`, {
       method: 'POST',
@@ -267,12 +301,13 @@ export async function searchTextPlaces(
       latencyMs: Date.now() - started,
       status: res.ok ? 'settled' : 'error',
     });
+    settled = true;
 
     if (!res.ok) throw await placesSearchError(res);
     const data = (await res.json()) as { places?: RawPlace[] };
     return (data.places ?? []).map(mapRawPlace).filter((p) => p.googlePlaceId);
   } catch (err) {
-    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    if (!settled) {
       await markReservationUncertain(env.DB, reservationRes.reservation, Date.now() - started);
     }
     throw err;
@@ -297,6 +332,7 @@ export async function getPlaceDetails(
 
   const safeId = encodeURIComponent(placeId.replace(/^places\//, ''));
   const started = Date.now();
+  let settled = false;
   try {
     const res = await fetch(
       `${PLACES_BASE}/places/${safeId}?languageCode=${encodeURIComponent(languageCode)}`,
@@ -315,12 +351,13 @@ export async function getPlaceDetails(
       latencyMs: Date.now() - started,
       status: res.ok ? 'settled' : 'error',
     });
+    settled = true;
 
     if (!res.ok) throw new Error(`Google Places details failed (${res.status})`);
     const data = (await res.json()) as RawPlace;
     return mapRawPlace(data);
   } catch (err) {
-    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    if (!settled) {
       await markReservationUncertain(env.DB, reservationRes.reservation, Date.now() - started);
     }
     throw err;
@@ -571,8 +608,6 @@ export interface PlacePhotoMeta {
   proxyUrl: string;
 }
 
-const PLACES_PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{4,180}\/photos\/[A-Za-z0-9_-]{4,2048}$/;
-
 export function isValidPlacePhotoName(photoName: string): boolean {
   return PLACES_PHOTO_NAME_RE.test(photoName);
 }
@@ -603,6 +638,7 @@ export async function getPlacePhotos(
   if (!reservationRes.allowed) throw new BudgetExceededError(reservationRes.reason);
 
   const started = Date.now();
+  let settled = false;
   try {
     const res = await fetch(`${PLACES_BASE}/places/${encodeURIComponent(googlePlaceId)}`, {
       method: 'GET',
@@ -618,36 +654,13 @@ export async function getPlacePhotos(
       latencyMs: Date.now() - started,
       status: res.ok ? 'settled' : 'error',
     });
+    settled = true;
 
     if (!res.ok) throw new Error(`Google Places photos lookup failed (${res.status})`);
-    const data = (await res.json()) as {
-      photos?: Array<{
-        name?: string;
-        widthPx?: number;
-        heightPx?: number;
-        authorAttributions?: Array<{ displayName?: string; uri?: string }>;
-      }>;
-    };
-
-    return (data.photos ?? [])
-      .filter((p): p is { name: string; widthPx?: number; heightPx?: number; authorAttributions?: Array<{ displayName?: string; uri?: string }> } =>
-        Boolean(p.name && PLACES_PHOTO_NAME_RE.test(p.name)),
-      )
-      .slice(0, Math.min(10, Math.max(1, maxPhotos)))
-      .map((p) => ({
-        name: p.name,
-        widthPx: typeof p.widthPx === 'number' ? p.widthPx : null,
-        heightPx: typeof p.heightPx === 'number' ? p.heightPx : null,
-        authorAttributions: (p.authorAttributions ?? [])
-          .filter((a) => typeof a.displayName === 'string' && a.displayName.trim().length > 0)
-          .map((a) => ({
-            displayName: a.displayName!.trim(),
-            uri: typeof a.uri === 'string' && a.uri.startsWith('https://') ? a.uri : null,
-          })),
-        proxyUrl: `/api/restaurants/photo-media?name=${encodeURIComponent(p.name)}`,
-      }));
+    const data = (await res.json()) as { photos?: RawPlacePhoto[] };
+    return mapRawPlacePhotos(data.photos, maxPhotos);
   } catch (err) {
-    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    if (!settled) {
       await markReservationUncertain(env.DB, reservationRes.reservation, Date.now() - started);
     }
     throw err;

@@ -132,12 +132,20 @@ askRoutes.post('/', async (c) => {
     const contextText = contextSections.join('\n\n');
     const { askFoodConciergeWorkersAi, isWorkersAiConfigured } = await import('../services/workersAi');
     if (isWorkersAiConfigured(c.env)) {
-      const freeReply = await askFoodConciergeWorkersAi(c.env, parsed.data.question, contextText);
-      return c.json({
-        answer: freeReply.answer,
-        model: freeReply.model,
-        contextUsed: contextSummary,
-      });
+      try {
+        const freeReply = await askFoodConciergeWorkersAi(c.env, parsed.data.question, contextText);
+        return c.json({
+          answer: freeReply.answer,
+          model: freeReply.model,
+          contextUsed: contextSummary,
+        });
+      } catch (aiErr) {
+        const msg = aiErr instanceof Error ? aiErr.message : String(aiErr);
+        if (!msg.includes('needs to be run remotely')) {
+          throw aiErr;
+        }
+        // Local dev / test environment without remote Workers AI proxy — fall through to Gemini (or 503 if unconfigured).
+      }
     }
     const reply = await askFoodConcierge(
       c.env,

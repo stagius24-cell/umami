@@ -1,13 +1,18 @@
-import { ExternalLink, FlaskConical, Info } from 'lucide-react';
+import { ChevronRight, ExternalLink, FlaskConical, Info } from 'lucide-react';
 import type { ResearchBundle } from '@shared/types/domain';
 import { useApp } from '@/context/AppContext';
 
+const CONFIDENCE_TEXT: Record<ResearchBundle['researchConfidence'], string> = {
+  high: 'Strong picks',
+  medium: 'Good picks',
+  low: 'Early notes',
+  insufficient: 'Limited info',
+};
+
 export function SourceCitations({ research }: { research: ResearchBundle }) {
   const { t } = useApp();
-  const hasDetails = Boolean(
-    research.evidenceLimitations ||
-      research.placesReviewSampleNote ||
-      research.queriesExecuted.length > 0,
+  const hasNotes = Boolean(
+    research.evidenceLimitations || research.placesReviewSampleNote,
   );
   return (
     <div className="u-card space-y-2.5 p-3 text-xs">
@@ -18,17 +23,16 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
           ) : (
             <Info className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
           )}
-          <span>{research.isDevFixture ? 'Sample research' : 'Branch research'}</span>
+          <span>{research.isDevFixture ? 'Sample research' : 'Sources & notes'}</span>
         </div>
         <span
-          className="rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize"
+          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
           style={{
-            borderColor: 'var(--border)',
             backgroundColor: 'var(--sage)',
             color: 'var(--primary)',
           }}
         >
-          {research.researchConfidence} confidence
+          {CONFIDENCE_TEXT[research.researchConfidence]}
         </span>
       </div>
 
@@ -45,9 +49,9 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
             <li key={`${c.dishName}-${idx}`} className="flex flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-semibold">{c.dishName}</span>
-                <span style={{ color: 'var(--ink-muted)' }}>
-                  ({c.isOfficialClaim ? 'official claim' : c.sourceType.replaceAll('_', ' ')})
-                </span>
+                {c.isOfficialClaim && (
+                  <span style={{ color: 'var(--ink-muted)' }}>(official claim)</span>
+                )}
               </div>
               <span style={{ color: 'var(--ink-muted)' }}>{c.summary}</span>
             </li>
@@ -65,7 +69,7 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
                   href={src.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 underline underline-offset-2"
+                  className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2"
                   style={{ color: 'var(--primary)' }}
                 >
                   <span>{src.title}</span>
@@ -77,20 +81,21 @@ export function SourceCitations({ research }: { research: ResearchBundle }) {
         </div>
       )}
 
-      {hasDetails && (
-        <details className="border-t pt-2" style={{ borderColor: 'var(--border)' }}>
-          <summary className="cursor-pointer list-none font-medium" style={{ color: 'var(--ink-muted)' }}>
-            Research details
+      {hasNotes && (
+        <details className="group border-t pt-1" style={{ borderColor: 'var(--border)' }}>
+          <summary
+            className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            <ChevronRight
+              className="size-3.5 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90"
+              aria-hidden="true"
+            />
+            <span>About these notes</span>
           </summary>
-          <div className="mt-2 space-y-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {research.evidenceLimitations && <p>{research.evidenceLimitations}</p>}
+          <div className="space-y-1.5 pb-1 pl-5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {research.placesReviewSampleNote && <p>{research.placesReviewSampleNote}</p>}
-            {research.queriesExecuted.length > 0 && (
-              <p>
-                <span className="font-medium">Queries ({research.language}): </span>
-                {research.queriesExecuted.slice(0, 5).join(' · ')}
-              </p>
-            )}
+            {research.evidenceLimitations && <p>{research.evidenceLimitations}</p>}
           </div>
         </details>
       )}

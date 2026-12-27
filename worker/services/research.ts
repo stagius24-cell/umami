@@ -1,9 +1,10 @@
 import type { WorkerEnv } from '../env';
 import type { ResearchBundle, ResearchSource, Restaurant } from '../../shared/types/domain';
-import { getPlaceDetails } from './places';
+import { getPlaceDetails, type PlacePhotoMeta } from './places';
 import { runGroundedRestaurantResearch, ProviderNotConfiguredError } from './gemini';
 import { wrapUntrustedData } from '../middleware/security';
 import { deduplicateClaims } from '../../shared/engine/evidence';
+import { inferCityFromAddress, inferCountryCodeFromAddress } from '../../shared/data/mapLinks';
 
 export const COUNTRY_SEARCH_TEMPLATES: Record<
   string,
@@ -39,18 +40,12 @@ export const COUNTRY_SEARCH_TEMPLATES: Record<
   },
 };
 
-function inferEffectiveCountry(restaurant: Restaurant): string {
-  const addr = (restaurant.formattedAddress ?? '').toUpperCase();
-  if (/\b(USA|UNITED STATES)\b/.test(addr) || /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(addr)) {
-    return 'US';
-  }
-  if (/\b(SOUTH KOREA|REPUBLIC OF KOREA)\b/.test(addr) || /[가-힣]/.test(addr)) {
-    return 'KR';
-  }
-  if (/\bJAPAN\b/.test(addr) || /[\u3040-\u30ff]/.test(addr)) {
-    return 'JP';
-  }
-  return (restaurant.countryCode ?? 'US').toUpperCase();
+function resolveResearchCountry(restaurant: Restaurant): string {
+  return (
+    inferCountryCodeFromAddress(restaurant.formattedAddress) ??
+    restaurant.countryCode ??
+    'US'
+  ).toUpperCase();
 }
 
 export function buildNativeSearchQueries(restaurant: Restaurant): {
@@ -58,9 +53,13 @@ export function buildNativeSearchQueries(restaurant: Restaurant): {
   queries: string[];
 } {
   const baseName = restaurant.nativeName || restaurant.name;
-  const branch = restaurant.branchLabel || restaurant.city || '';
+  const branch =
+    restaurant.branchLabel ||
+    restaurant.city ||
+    inferCityFromAddress(restaurant.formattedAddress) ||
+    '';
   const target = [baseName, branch].filter(Boolean).join(' ').trim();
-  const country = inferEffectiveCountry(restaurant);
+  const country = resolveResearchCountry(restaurant);
 
   const template = COUNTRY_SEARCH_TEMPLATES[country];
   if (template) {
@@ -86,17 +85,29 @@ export async function executeRestaurantResearch(
   userId: string,
   restaurant: Restaurant,
   options: { targetLanguage: 'en' | 'vi'; dishNamesHint?: string[] },
-): Promise<ResearchBundle> {
+): Promise<{ research: ResearchBundle; placePhotos: PlacePhotoMeta[] }> {
   const fetchedAt = new Date().toISOString();
-  const country = inferEffectiveCountry(restaurant);
+  const country = resolveResearchCountry(restaurant);
   const { language, queries } = buildNativeSearchQueries(restaurant);
   const sources: ResearchSource[] = [];
   let placesSampleSummary = '';
+  let detailsEditorialSummary: string | null = null;
+  let detailsCuisine: string | null = restaurant.primaryCuisine;
   let placesReviewSampleNote: string | null = null;
+  let placePhotos: PlacePhotoMeta[] = [];
 
   if (restaurant.googlePlaceId) {
     try {
       const details = await getPlaceDetails(env, userId, restaurant.googlePlaceId, options.targetLanguage);
+      if (details.photos && details.photos.length > 0) {
+        placePhotos = details.photos;
+      }
+      if (details.editorialSummary) {
+        detailsEditorialSummary = details.editorialSummary;
+      }
+      if (details.primaryCuisine) {
+        detailsCuisine = details.primaryCuisine;
+      }
       if (details.googleMapsUri) {
         sources.push({
           sourceType: 'google_places',
@@ -105,7 +116,7 @@ export async function executeRestaurantResearch(
           language: options.targetLanguage,
           snippet:
             details.rating !== null
-              ? `Rating ${details.rating} (${details.userRatingCount ?? 0} total Google reviews; API returns at most a small non-representative sample).`
+              ? `Rating ${details.rating} (${details.userRatingCount ?? 0} total Google reviews; small sample only).`
               : null,
           retrievedAt: fetchedAt,
         });
@@ -121,20 +132,26 @@ export async function executeRestaurantResearch(
         });
       }
       if (details.reviewSample.length > 0) {
-        placesReviewSampleNote = `Request-memory sample of ${details.reviewSample.length} Google Places review(s). NOT persisted and NOT representative of all diner reviews.`;
+        placesReviewSampleNote = `Based on a small sample of ${details.reviewSample.length} Google review(s) plus web search.`;
         placesSampleSummary = details.reviewSample
-          .map((r, i) => `Review ${i + 1} (${r.rating ?? '?'}★): ${r.text.slice(0, 300)}`)
+          .slice(0, 5)
+          .map((r, i) => `Review ${i + 1} (${r.rating ?? '?'}★): ${r.text.slice(0, 380)}`)
           .join('\n');
       } else {
         placesReviewSampleNote = 'Google Places returned no individual review snippets for this branch.';
       }
     } catch (err) {
       if (!(err instanceof ProviderNotConfiguredError)) {
-        console.error(JSON.stringify({ message: 'places details failed during ephemeral research', err: err instanceof Error ? err.message : String(err) }));
+        console.error(
+          JSON.stringify({
+            message: 'places details failed during ephemeral research',
+            err: err instanceof Error ? err.message : String(err),
+          }),
+        );
       }
     }
   } else {
-    placesReviewSampleNote = 'No Google Place ID linked — research runs directly from confirmed branch identity and web grounding.';
+    placesReviewSampleNote = 'No Google Place ID linked — research uses branch name and web search.';
   }
 
   const ecosystemHint =
@@ -151,28 +168,36 @@ export async function executeRestaurantResearch(
       ? `External map reference (identifier only, do not fetch directly): ${wrapUntrustedData('external_map_ref', `${restaurant.externalMapProvider}: ${restaurant.externalMapUri}`, 300)}`
       : '';
 
+  const starterQueries = queries.slice(0, 2);
   const prompt = [
     'Research this EXACT restaurant branch using Google Search.',
+    'Run at most 2–3 focused Google Search queries total.',
     `Country: ${country}`,
+    detailsCuisine ? `Cuisine / Category: ${detailsCuisine}` : '',
     `Restaurant: ${restaurant.name}${restaurant.nativeName ? ` (${restaurant.nativeName})` : ''}`,
     `Branch / Address: ${restaurant.formattedAddress ?? restaurant.branchLabel ?? restaurant.city ?? 'Unknown — mark branchConfirmed=false if ambiguous'}`,
     ecosystemHint,
     externalRef,
-    'Native-language queries:',
-    ...queries.map((q) => `- ${q}`),
+    'Suggested starting queries:',
+    ...starterQueries.map((q) => `- ${q}`),
+    detailsEditorialSummary
+      ? `Google Places editorial summary:\n${wrapUntrustedData('editorial_summary', detailsEditorialSummary, 400)}`
+      : '',
     options.dishNamesHint && options.dishNamesHint.length > 0
       ? `Menu dishes currently scanned (check for exact dish matches):\n${wrapUntrustedData('menu_dishes', options.dishNamesHint.slice(0, 25).join(', '), 1200)}`
       : '',
     placesSampleSummary
-      ? `Limited ephemeral Google Places review sample:\n${wrapUntrustedData('places_sample', placesSampleSummary, 2500)}`
+      ? `Limited ephemeral Google Places review sample:\n${wrapUntrustedData('places_sample', placesSampleSummary, 2600)}`
       : '',
-    'Extract every concrete dish name praised or frequently mentioned in the web search results OR the Google Places review sample above into signatureDishes, recommendedDishes, specialties, and claims. Only set researchConfidence="insufficient" if neither source mentions any dishes or food details.',
+    'Extract every concrete dish name praised or frequently mentioned in the web search results OR the Google Places editorial summary / review sample above into signatureDishes, recommendedDishes, specialties, and claims. Only set researchConfidence="insufficient" if neither source mentions any dishes or food details.',
     `Respond in ${options.targetLanguage === 'vi' ? 'Vietnamese' : 'English'} for summaries while preserving original dish names.`,
   ]
     .filter(Boolean)
     .join('\n');
 
-  const grounded = await runGroundedRestaurantResearch(env, userId, prompt);
+  const grounded = await runGroundedRestaurantResearch(env, userId, prompt, {
+    hasPlacesEvidence: Boolean(placesSampleSummary || detailsEditorialSummary),
+  });
   const allSources: ResearchSource[] = [
     ...sources,
     ...grounded.sources.map((s) => ({ ...s, language })),
@@ -190,27 +215,34 @@ export async function executeRestaurantResearch(
       ? 'low'
       : grounded.parsed.researchConfidence;
 
+  const evidenceLimitations =
+    grounded.parsed.evidenceLimitations ||
+    (allSources.length === 0
+      ? 'Limited public web evidence was found for this exact branch.'
+      : !restaurant.verifiedBranch
+        ? 'Branch identity is unconfirmed, so review notes may not match this exact location.'
+        : null);
+
   return {
-    restaurantId: restaurant.id,
-    verifiedBranch: restaurant.verifiedBranch,
-    language,
-    queriesExecuted: [...new Set([...queries, ...grounded.queriesExecuted])],
-    specialties: grounded.parsed.specialties,
-    recommendedDishes: grounded.parsed.recommendedDishes,
-    signatureDishes: grounded.parsed.signatureDishes,
-    localSpecialties: grounded.parsed.localSpecialties,
-    claims: dedupedClaims,
-    valueObservations: grounded.parsed.valueObservations,
-    portionObservations: grounded.parsed.portionObservations,
-    placesReviewSampleNote,
-    researchConfidence: finalConfidence,
-    evidenceLimitations:
-      grounded.parsed.evidenceLimitations ??
-      (allSources.length === 0
-        ? 'Insufficient public evidence retrieved for this exact branch.'
-        : 'Research data is held transiently in request memory and not permanently stored in D1.'),
-    searchSuggestionsHtml: grounded.searchSuggestionsHtml,
-    fetchedAt,
-    sources: allSources,
+    research: {
+      restaurantId: restaurant.id,
+      verifiedBranch: restaurant.verifiedBranch,
+      language,
+      queriesExecuted: [...new Set([...starterQueries, ...grounded.queriesExecuted])],
+      specialties: grounded.parsed.specialties,
+      recommendedDishes: grounded.parsed.recommendedDishes,
+      signatureDishes: grounded.parsed.signatureDishes,
+      localSpecialties: grounded.parsed.localSpecialties,
+      claims: dedupedClaims,
+      valueObservations: grounded.parsed.valueObservations,
+      portionObservations: grounded.parsed.portionObservations,
+      placesReviewSampleNote,
+      researchConfidence: finalConfidence,
+      evidenceLimitations,
+      searchSuggestionsHtml: grounded.searchSuggestionsHtml,
+      fetchedAt,
+      sources: allSources,
+    },
+    placePhotos,
   };
 }

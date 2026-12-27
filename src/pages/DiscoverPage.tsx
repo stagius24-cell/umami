@@ -20,7 +20,12 @@ import {
   Utensils,
 } from 'lucide-react';
 import type { DiscoveryMode, ExternalMapProvider, Restaurant } from '@shared/types/domain';
-import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
+import {
+  buildDirectionLinks,
+  detectLanguageFromScript,
+  inferCityFromAddress,
+  inferCountryCodeFromAddress,
+} from '@shared/data/mapLinks';
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from '@/components/ModalDialog';
@@ -140,7 +145,7 @@ export function DiscoverPage() {
   // Quick-add branch modal (Naver Map, KakaoMap, Google Maps URL, or manual — no Place ID needed)
   const [addOpen, setAddOpen] = useState(false);
   const [mapUrl, setMapUrl] = useState('');
-  const [addCountry, setAddCountry] = useState('JP');
+  const [addCountry, setAddCountry] = useState('US');
   const [addName, setAddName] = useState('');
   const [addNativeName, setAddNativeName] = useState('');
   const [addCity, setAddCity] = useState('');
@@ -235,7 +240,8 @@ export function DiscoverPage() {
         externalMapProvider: 'google_maps',
         name: place.name,
         formattedAddress: place.formattedAddress,
-        countryCode: place.countryCode,
+        city: inferCityFromAddress(place.formattedAddress),
+        countryCode: place.countryCode ?? inferCountryCodeFromAddress(place.formattedAddress),
         primaryCuisine: place.primaryCuisine,
         priceLevel: place.priceLevel,
         googleMapsUri: place.googleMapsUri,

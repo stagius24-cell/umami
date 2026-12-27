@@ -37,6 +37,7 @@ import { WaiterCardModal } from '@/components/WaiterCardModal';
 import { DishCorrectionModal } from '@/components/DishCorrectionModal';
 import { MealRatingModal } from '@/components/MealRatingModal';
 import { SourceCitations } from '@/components/SourceCitations';
+import { ResearchSummaryCard } from '@/components/ResearchSummaryCard';
 import { DishPhotoCarousel, type CarouselPhotoItem } from '@/components/DishPhotoCarousel';
 
 const ALL_MODES: RecommendationMode[] = [
@@ -65,6 +66,7 @@ export function ScanPage() {
     activeMenu,
     activeRestaurant,
     activeResearch,
+    activePlacePhotos,
     branchPhotos,
     researchLoading,
     researchError,
@@ -144,7 +146,7 @@ export function ScanPage() {
   const [branchBusy, setBranchBusy] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualNativeName, setManualNativeName] = useState('');
-  const [manualCountry, setManualCountry] = useState('JP');
+  const [manualCountry, setManualCountry] = useState('US');
   const [manualCity, setManualCity] = useState('');
   const [manualAddress, setManualAddress] = useState('');
   const [parsedMapMeta, setParsedMapMeta] = useState<{
@@ -947,183 +949,46 @@ export function ScanPage() {
         </header>
 
         {!activeMenu && activeRestaurant && (researchLoading || activeResearch || researchError) && (
-          <section className="u-card space-y-2.5 p-3.5 text-xs" aria-label={`Research for ${activeRestaurant.name}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 font-semibold">
-                  <MapPin className="size-3.5 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-                  <span className="truncate">{activeRestaurant.name}</span>
-                </p>
-                {activeRestaurant.formattedAddress && (
-                  <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {activeRestaurant.formattedAddress}
-                  </p>
-                )}
-              </div>
-              {activeResearch && (
-                <span className="shrink-0 rounded-full bg-[var(--sage)] px-2 py-0.5 text-[10px] font-semibold capitalize text-[var(--primary)]">
-                  {activeResearch.researchConfidence} confidence
-                </span>
-              )}
-            </div>
-
-            {researchLoading && (
-              <p className="flex items-center gap-2 font-medium" style={{ color: 'var(--primary)' }}>
-                <Search className="size-3.5 animate-pulse" aria-hidden="true" />
-                <span>Researching specialties and popular dishes…</span>
-              </p>
-            )}
-
-            {researchError && (
-              <div
-                role="alert"
-                className="rounded-lg border px-3 py-2 text-xs leading-relaxed"
-                style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-              >
-                {researchError}
-              </div>
-            )}
-
-                {activeResearch && (
-                  <div className="space-y-2.5">
-                    {activeRestaurant.googlePlaceId && (
-                      <button
-                        type="button"
-                        onClick={() => void handleTogglePhotos()}
-                        disabled={photosLoading}
-                        className="u-btn-secondary min-h-10 text-xs"
-                        data-active={showPhotos}
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{photosLoading ? t.scan.loadingPhotos : t.scan.restaurantPhotosBtn}</span>
-                      </button>
-                    )}
-
-                    {showPhotos && activeRestaurant.googlePlaceId && (
-                      <div className="space-y-2 border-t pt-2" style={{ borderColor: 'var(--border)' }}>
-                        {photosError && (
-                          <p
-                            className="rounded-lg border px-2.5 py-2 text-xs"
-                            style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-                          >
-                            {photosError}
-                          </p>
-                        )}
-                        {!photosLoading && !photosError && placePhotos.length === 0 && (
-                          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                            {t.scan.noPhotosFound}
-                          </p>
-                        )}
-                        {placePhotos.length > 0 && (
-                          <div className="u-no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
-                            {placePhotos.map((photo) => {
-                              const attr = photo.authorAttributions[0];
-                              return (
-                                <figure
-                                  key={photo.name}
-                                  className="w-36 shrink-0 overflow-hidden rounded-lg border"
-                                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--elevated)' }}
-                                >
-                                  <img
-                                    src={photo.proxyUrl}
-                                    alt={activeRestaurant.name}
-                                    loading="lazy"
-                                    className="h-24 w-36 object-cover"
-                                  />
-                                  {attr && (
-                                    <figcaption
-                                      className="truncate px-2 py-1 text-[10px]"
-                                      style={{ color: 'var(--ink-muted)' }}
-                                    >
-                                      {attr.uri ? (
-                                        <a href={attr.uri} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                                          {attr.displayName}
-                                        </a>
-                                      ) : (
-                                        attr.displayName
-                                      )}
-                                    </figcaption>
-                                  )}
-                                </figure>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {(() => {
-                      const dishes = Array.from(
-                        new Set([
-                          ...activeResearch.signatureDishes,
-                          ...activeResearch.recommendedDishes,
-                          ...activeResearch.specialties,
-                          ...activeResearch.localSpecialties,
-                        ]),
-                      );
-                      return dishes.length > 0 ? (
-                        <div className="space-y-1.5">
-                          <p className="font-semibold text-[var(--primary)]">Popular &amp; signature dishes</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {dishes.slice(0, 12).map((d) => (
-                              <span
-                                key={d}
-                                className="rounded-full bg-[var(--sage)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary)]"
-                              >
-                                {d}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="rounded-lg border px-2.5 py-2 text-[11px] leading-relaxed" style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}>
-                          No specific popular dishes were returned by web search for this branch yet. Scan the menu below for personalized picks, or tap <strong>Photos</strong> to browse restaurant photos.
-                        </p>
-                      );
-                    })()}
-
-                    {activeResearch.claims.length > 0 && (
-                      <ul className="space-y-1.5 border-t border-[var(--border)] pt-2">
-                        {activeResearch.claims.slice(0, 5).map((claim, idx) => (
-                          <li key={idx} className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                            <strong style={{ color: 'var(--ink)' }}>{claim.dishName}:</strong> {claim.summary}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {(activeResearch.valueObservations || activeResearch.portionObservations) && (
-                      <div className="space-y-1 border-t border-[var(--border)] pt-2" style={{ color: 'var(--ink-muted)' }}>
-                        {activeResearch.valueObservations && (
-                          <p><strong style={{ color: 'var(--ink)' }}>Value:</strong> {activeResearch.valueObservations}</p>
-                        )}
-                        {activeResearch.portionObservations && (
-                          <p><strong style={{ color: 'var(--ink)' }}>Portions:</strong> {activeResearch.portionObservations}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {activeResearch.sources.length > 0 && (
-                      <SourceCitations research={activeResearch} />
-                    )}
-
-                    <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                      Take or upload a photo of the menu below to rank specific dishes for your taste profile.
-                    </p>
-                  </div>
-                )}
-          </section>
+          <ResearchSummaryCard
+            restaurant={activeRestaurant}
+            research={
+              activeResearch && activeResearch.restaurantId === activeRestaurant.id
+                ? activeResearch
+                : null
+            }
+            loading={researchLoading}
+            error={researchError}
+            profiles={selectedProfiles}
+            placePhotos={activePlacePhotos}
+            onRefresh={() => void runParallelResearch(activeRestaurant)}
+            onRetry={() => void runParallelResearch(activeRestaurant)}
+            showNextStepHint
+          />
         )}
 
         {showScanner && (
           <>
-            {!pages.length && (
-              <div className="flex flex-col items-center pt-[clamp(1rem,7dvh,5rem)] pb-3 text-center [@media(max-height:650px)]:pt-1">
-                <MenuIllustration />
-                <h2 className="mt-5 u-display">{t.scan.intro}</h2>
-                <p className="mt-1 text-sm text-[var(--ink-muted)]">{t.scan.hint}</p>
-              </div>
-            )}
+            {!pages.length &&
+              !(
+                !activeMenu &&
+                activeRestaurant &&
+                (researchLoading || activeResearch || researchError)
+              ) && (
+                <div className="flex flex-col items-center pt-[clamp(1rem,7dvh,5rem)] pb-3 text-center [@media(max-height:650px)]:pt-1">
+                  <MenuIllustration />
+                  <h2 className="mt-5 u-display">{t.scan.intro}</h2>
+                  <p className="mt-1 text-sm text-[var(--ink-muted)]">{t.scan.hint}</p>
+                </div>
+              )}
+
+            {!pages.length &&
+              !activeMenu &&
+              activeRestaurant &&
+              (researchLoading || activeResearch || researchError) && (
+                <p className="pt-1 text-center text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+                  Scan or upload the menu
+                </p>
+              )}
 
             {pages.length < 4 && (
               <div className="mx-auto grid max-w-sm grid-cols-2 gap-2.5">

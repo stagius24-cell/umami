@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { WorkerEnv, AppVariables } from '../env';
 import type { Reservation, ReservationStatus, Restaurant } from '../../shared/types/domain';
 import { mapRestaurantRow } from '../services/db';
+import { inferCityFromAddress, inferCountryCodeFromAddress } from '../../shared/data/mapLinks';
 
 const createReservationSchema = z.object({
   restaurantId: z.string().trim().min(1).max(120).nullable().optional(),
@@ -10,7 +11,7 @@ const createReservationSchema = z.object({
   nativeName: z.string().trim().max(200).nullable().optional(),
   address: z.string().trim().max(400).nullable().optional(),
   city: z.string().trim().max(120).nullable().optional(),
-  countryCode: z.string().trim().min(2).max(10).default('JP'),
+  countryCode: z.string().trim().min(2).max(10).optional(),
   reservationAt: z.string().trim().min(1).max(60),
   partySize: z.number().int().min(1).max(50).default(2),
   confirmationCode: z.string().trim().max(120).nullable().optional(),
@@ -39,7 +40,7 @@ function mapReservationRow(row: Record<string, unknown>): Reservation {
     nativeName: row.native_name ? String(row.native_name) : null,
     address: row.address ? String(row.address) : null,
     city: row.city ? String(row.city) : null,
-    countryCode: String(row.country_code || 'JP'),
+    countryCode: String(row.country_code || 'US'),
     reservationAt: String(row.reservation_at),
     partySize: Number(row.party_size || 2),
     confirmationCode: row.confirmation_code ? String(row.confirmation_code) : null,
@@ -73,6 +74,8 @@ reservationRoutes.post('/', async (c) => {
   }
 
   const input = parsed.data;
+  const resolvedCountry = (inferCountryCodeFromAddress(input.address) ?? input.countryCode ?? 'US').toUpperCase();
+  const resolvedCity = input.city?.trim() || inferCityFromAddress(input.address) || null;
   const now = new Date().toISOString();
   let linkedRestaurant: Restaurant | null = null;
   let restaurantId: string | null = input.restaurantId ?? null;
@@ -111,8 +114,8 @@ reservationRoutes.post('/', async (c) => {
           userId,
           input.restaurantName,
           input.nativeName ?? null,
-          input.countryCode.toUpperCase(),
-          input.city ?? null,
+          resolvedCountry,
+          resolvedCity,
           input.address ?? null,
           now,
           now,
@@ -143,8 +146,8 @@ reservationRoutes.post('/', async (c) => {
       input.restaurantName,
       input.nativeName ?? null,
       input.address ?? null,
-      input.city ?? null,
-      input.countryCode.toUpperCase(),
+      resolvedCity,
+      resolvedCountry,
       input.reservationAt,
       input.partySize,
       input.confirmationCode ?? null,

@@ -15,6 +15,7 @@ export default defineConfig({
       const migrations = await readD1Migrations(migrationsPath);
 
       return {
+        remoteBindings: false,
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
           bindings: {

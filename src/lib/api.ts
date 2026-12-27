@@ -104,6 +104,14 @@ export interface DiscoveryPlace {
   compatibilityReason: string;
 }
 
+export interface PlacePhotoMeta {
+  name: string;
+  widthPx: number | null;
+  heightPx: number | null;
+  authorAttributions: Array<{ displayName: string; uri: string | null }>;
+  proxyUrl: string;
+}
+
 export interface MenuListItem {
   id: string;
   restaurantId: string | null;
@@ -315,19 +323,18 @@ export const api = {
       body: { targetLanguage: 'en' | 'vi'; dishNamesHint?: string[] },
       signal?: AbortSignal,
     ) =>
-      apiRequest<{ research: ResearchBundle; photos: Array<{ dish: string; photo: DishPhoto }> | null; ephemeral: boolean }>(
+      apiRequest<{
+        research: ResearchBundle;
+        photos: Array<{ dish: string; photo: DishPhoto }> | null;
+        placePhotos?: PlacePhotoMeta[];
+        ephemeral: boolean;
+      }>(
         `/api/restaurants/${restaurantId}/research`,
         { method: 'POST', body: JSON.stringify(body), signal },
       ),
     getPhotos: (restaurantId: string) =>
       apiRequest<{
-        photos: Array<{
-          name: string;
-          widthPx: number | null;
-          heightPx: number | null;
-          authorAttributions: Array<{ displayName: string; uri: string | null }>;
-          proxyUrl: string;
-        }>;
+        photos: PlacePhotoMeta[];
         ephemeral: boolean;
         reason?: string;
       }>(`/api/restaurants/${restaurantId}/photos`),

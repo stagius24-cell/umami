@@ -1,5 +1,5 @@
 // Umami Service Worker — Versioned App Shell Cache + Offline Navigation Fallback
-const CACHE_NAME = 'umami-shell-v2';
+const CACHE_NAME = 'umami-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -39,8 +39,14 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', clone));
+          if (response.ok) {
+            const cloneRoot = response.clone();
+            const cloneIndex = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              void cache.put('/', cloneRoot);
+              void cache.put('/index.html', cloneIndex);
+            });
+          }
           return response;
         })
         .catch(() => caches.match('/index.html').then((r) => r || Response.error())),

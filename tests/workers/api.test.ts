@@ -984,3 +984,55 @@ it('guards POST /api/restaurants/:id/match-photos across auth, ownership, settin
   expect(disabledRes.status).toBe(403);
   expect(((await disabledRes.json()) as { code: string }).code).toBe('research_disabled');
 });
+
+it('infers US country and city on POST /api/restaurants and auto-heals stale JP rows on re-confirm', async () => {
+  const { cookie } = await registerAndGetCookie('us-infer@example.com', 'USInfer');
+  const headers = { Cookie: cookie, 'Content-Type': 'application/json' };
+  const gpId = 'ChIJTestBoilingCrabSanJose';
+
+  const createRes = await SELF.fetch('https://example.com/api/restaurants', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      googlePlaceId: gpId,
+      externalMapProvider: 'google_maps',
+      name: 'The Boiling Crab',
+      formattedAddress: '1631 E Capitol Expy, San Jose, CA 95121, USA',
+      countryCode: null,
+      verifiedBranch: true,
+    }),
+  });
+  expect(createRes.status).toBe(201);
+  const created = (await createRes.json()) as {
+    restaurant: { id: string; countryCode: string | null; city: string | null };
+  };
+  expect(created.restaurant.countryCode).toBe('US');
+  expect(created.restaurant.city).toBe('San Jose');
+
+  // Simulate legacy row saved with stale JP country_code and NULL city
+  await workerEnv.DB.prepare(
+    `UPDATE restaurants SET country_code = 'JP', city = NULL WHERE id = ?`,
+  )
+    .bind(created.restaurant.id)
+    .run();
+
+  const healRes = await SELF.fetch('https://example.com/api/restaurants', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      googlePlaceId: gpId,
+      externalMapProvider: 'google_maps',
+      name: 'The Boiling Crab',
+      formattedAddress: '1631 E Capitol Expy, San Jose, CA 95121, USA',
+      countryCode: null,
+      verifiedBranch: true,
+    }),
+  });
+  expect(healRes.status).toBe(200);
+  const healed = (await healRes.json()) as {
+    restaurant: { id: string; countryCode: string | null; city: string | null };
+  };
+  expect(healed.restaurant.countryCode).toBe('US');
+  expect(healed.restaurant.city).toBe('San Jose');
+});
+

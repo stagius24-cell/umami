@@ -8,16 +8,46 @@ export const evidenceSourceTypeSchema = z.enum([
   'official_claim',
 ]);
 
+const cleanStringList = z.preprocess(
+  (value) => {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim().slice(0, 160))
+      .filter((item) => item.length > 0)
+      .slice(0, 20);
+  },
+  z.array(z.string().min(1).max(160)).max(20).default([]),
+);
+
+const nullableNote = (maxLen: number) =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => {
+      const t = v?.trim();
+      return t ? t.slice(0, maxLen) : null;
+    });
+
 export const researchClaimSchema = z.object({
-  dishName: z.string().trim().min(1).max(160),
-  branchConfirmed: z.boolean().default(true),
-  sourceType: evidenceSourceTypeSchema.default('vague_mention'),
-  sentiment: z.number().min(0).max(100).default(50),
-  summary: z.string().trim().min(1).max(400),
-  sourceUrl: z.string().url().optional(),
-  sourceTitle: z.string().max(160).optional(),
-  isOfficialClaim: z.boolean().default(false),
-  isExactDishMatch: z.boolean().default(true),
+  dishName: z.string().trim().min(1).transform((s) => s.slice(0, 160)),
+  branchConfirmed: z.boolean().nullish().transform((v) => v ?? true),
+  sourceType: evidenceSourceTypeSchema.catch('vague_mention'),
+  sentiment: z.number().min(0).max(100).catch(50),
+  summary: z.string().trim().min(1).transform((s) => s.slice(0, 400)),
+  sourceUrl: z.preprocess(
+    (v) => (typeof v === 'string' && /^https?:\/\//i.test(v.trim()) ? v.trim() : undefined),
+    z.string().url().optional(),
+  ),
+  sourceTitle: z
+    .string()
+    .nullish()
+    .transform((v) => {
+      const t = v?.trim();
+      return t ? t.slice(0, 160) : undefined;
+    }),
+  isOfficialClaim: z.boolean().nullish().transform((v) => v ?? false),
+  isExactDishMatch: z.boolean().nullish().transform((v) => v ?? true),
 });
 
 export const researchSourceSchema = z.object({
@@ -30,15 +60,18 @@ export const researchSourceSchema = z.object({
 });
 
 export const structuredResearchSchema = z.object({
-  specialties: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
-  recommendedDishes: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
-  signatureDishes: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
-  localSpecialties: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
-  claims: z.array(researchClaimSchema).max(40).default([]),
-  valueObservations: z.string().max(500).nullable().default(null),
-  portionObservations: z.string().max(500).nullable().default(null),
-  researchConfidence: z.enum(['high', 'medium', 'low', 'insufficient']).default('insufficient'),
-  evidenceLimitations: z.string().max(500).nullable().default(null),
+  specialties: cleanStringList,
+  recommendedDishes: cleanStringList,
+  signatureDishes: cleanStringList,
+  localSpecialties: cleanStringList,
+  claims: z.preprocess(
+    (value) => (Array.isArray(value) ? value.slice(0, 40) : []),
+    z.array(researchClaimSchema).max(40).default([]),
+  ),
+  valueObservations: nullableNote(500),
+  portionObservations: nullableNote(500),
+  researchConfidence: z.enum(['high', 'medium', 'low', 'insufficient']).catch('insufficient'),
+  evidenceLimitations: nullableNote(500),
 });
 
 export const ephemeralResearchBundleSchema = structuredResearchSchema.extend({

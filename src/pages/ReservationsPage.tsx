@@ -9,12 +9,12 @@ import {
   Users,
 } from 'lucide-react';
 import type { Reservation, ResearchBundle, Restaurant } from '@shared/types/domain';
-import { buildDirectionLinks } from '@shared/data/mapLinks';
-import { api } from '@/lib/api';
+import { buildDirectionLinks, inferCityFromAddress, inferCountryCodeFromAddress } from '@shared/data/mapLinks';
+import { api, type PlacePhotoMeta } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 import { ModalDialog } from '@/components/ModalDialog';
 import { MapProviderIcon } from '@/components/MapProviderIcon';
-import { SourceCitations } from '@/components/SourceCitations';
+import { ResearchSummaryCard } from '@/components/ResearchSummaryCard';
 
 function defaultDateTimeLocal(): string {
   const d = new Date();
@@ -40,6 +40,7 @@ export function ReservationsPage() {
   const {
     profiles,
     selectedProfileIds,
+    savedRestaurants,
     settings,
     providers,
     refreshRestaurants,
@@ -52,6 +53,7 @@ export function ReservationsPage() {
   const [saving, setSaving] = useState(false);
   const [researchingId, setResearchingId] = useState<string | null>(null);
   const [researchByResId, setResearchByResId] = useState<Record<string, ResearchBundle>>({});
+  const [placePhotosByResId, setPlacePhotosByResId] = useState<Record<string, PlacePhotoMeta[]>>({});
   const [researchErrorByResId, setResearchErrorByResId] = useState<Record<string, string>>({});
 
   // Form state
@@ -59,7 +61,8 @@ export function ReservationsPage() {
   const [nativeName, setNativeName] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
-  const [countryCode, setCountryCode] = useState('JP');
+  const [countryCode, setCountryCode] = useState('US');
+  const [countryTouched, setCountryTouched] = useState(false);
   const [reservationAt, setReservationAt] = useState(defaultDateTimeLocal());
   const [partySize, setPartySize] = useState(2);
   const [confirmationCode, setConfirmationCode] = useState('');
@@ -88,7 +91,8 @@ export function ReservationsPage() {
     setNativeName('');
     setAddress('');
     setCity('');
-    setCountryCode('JP');
+    setCountryCode('US');
+    setCountryTouched(false);
     setReservationAt(defaultDateTimeLocal());
     setPartySize(2);
     setConfirmationCode('');
@@ -133,6 +137,9 @@ export function ReservationsPage() {
         targetLanguage: 'en',
       });
       setResearchByResId((prev) => ({ ...prev, [res.id]: result.research }));
+      if (result.placePhotos) {
+        setPlacePhotosByResId((prev) => ({ ...prev, [res.id]: result.placePhotos ?? [] }));
+      }
       showToast(`Found dish picks for ${res.restaurantName}.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Research failed.';
@@ -149,14 +156,18 @@ export function ReservationsPage() {
       return;
     }
 
+    const inferredCountry = inferCountryCodeFromAddress(address);
+    const resolvedCountry = inferredCountry && !countryTouched ? inferredCountry : countryCode;
+    const resolvedCity = city.trim() || inferCityFromAddress(address) || null;
+
     setSaving(true);
     try {
       const { reservation, restaurant } = await api.reservations.create({
         restaurantName: restaurantName.trim(),
         nativeName: nativeName.trim() || null,
         address: address.trim() || null,
-        city: city.trim() || null,
-        countryCode,
+        city: resolvedCity,
+        countryCode: resolvedCountry,
         reservationAt: new Date(reservationAt).toISOString(),
         partySize,
         confirmationCode: confirmationCode.trim() || null,
@@ -189,18 +200,6 @@ export function ReservationsPage() {
       showToast(err instanceof Error ? err.message : 'Could not delete reservation.');
     }
   };
-
-  const tasteSummary =
-    selectedProfiles.length > 0
-      ? selectedProfiles
-          .flatMap((p) => [
-            ...p.explicit.favoriteCuisines.slice(0, 2),
-            ...p.explicit.preferredProteins.slice(0, 2),
-          ])
-          .filter(Boolean)
-          .slice(0, 4)
-          .join(', ')
-      : '';
 
   return (
     <div className="space-y-4">
@@ -240,9 +239,27 @@ export function ReservationsPage() {
       ) : (
         <div className="space-y-3">
           {reservations.map((res) => {
-            const research = researchByResId[res.id];
-            const resErr = researchErrorByResId[res.id];
+            const research = researchByResId[res.id] ?? null;
+            const resErr = researchErrorByResId[res.id] ?? null;
             const isResearching = researchingId === res.id;
+            const linkedRest = savedRestaurants.find((r) => r.id === res.restaurantId);
+            const cardRestaurant: Restaurant = linkedRest ?? {
+              id: res.restaurantId ?? res.id,
+              googlePlaceId: null,
+              name: res.restaurantName,
+              nativeName: res.nativeName,
+              branchLabel: null,
+              formattedAddress: res.address,
+              city: res.city,
+              countryCode: res.countryCode,
+              primaryCuisine: null,
+              priceLevel: null,
+              googleMapsUri: null,
+              websiteUri: null,
+              verifiedBranch: true,
+              createdAt: res.createdAt,
+              updatedAt: res.updatedAt,
+            };
             const links = buildDirectionLinks({
               name: res.restaurantName,
               nativeName: res.nativeName,
@@ -341,63 +358,18 @@ export function ReservationsPage() {
                   ))}
                 </div>
 
-                {resErr && (
-                  <p
-                    className="rounded-lg border px-3 py-2 text-xs"
-                    style={{ borderColor: 'var(--warning)', backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}
-                  >
-                    {resErr}
-                  </p>
-                )}
-
-                {research && (
-                  <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[var(--primary)]">
-                        Recommended dishes {tasteSummary ? `for ${tasteSummary}` : ''}
-                      </span>
-                      <span className="rounded-full bg-[var(--sage)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--primary)]">
-                        {research.researchConfidence} confidence
-                      </span>
-                    </div>
-
-                    {research.signatureDishes.length > 0 && (
-                      <div>
-                        <p className="font-semibold">Signature dishes</p>
-                        <ul className="mt-1 space-y-1" style={{ color: 'var(--ink-muted)' }}>
-                          {research.signatureDishes.slice(0, 5).map((d, i) => (
-                            <li key={i}>• {d}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {research.recommendedDishes.length > 0 && (
-                      <div>
-                        <p className="font-semibold">Frequently recommended</p>
-                        <ul className="mt-1 space-y-1" style={{ color: 'var(--ink-muted)' }}>
-                          {research.recommendedDishes.slice(0, 5).map((d, i) => (
-                            <li key={i}>• {d}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {research.valueObservations && (
-                      <div>
-                        <p className="font-semibold">Good to know</p>
-                        <p className="mt-1" style={{ color: 'var(--ink-muted)' }}>
-                          {research.valueObservations}
-                        </p>
-                      </div>
-                    )}
-
-                    {research.sources.length > 0 && (
-                      <div className="pt-1">
-                        <SourceCitations research={research} />
-                      </div>
-                    )}
-                  </div>
+                {(isResearching || research || resErr) && (
+                  <ResearchSummaryCard
+                    compact
+                    restaurant={cardRestaurant}
+                    research={research}
+                    loading={isResearching}
+                    error={resErr}
+                    profiles={selectedProfiles}
+                    placePhotos={placePhotosByResId[res.id] ?? []}
+                    onRefresh={() => void runResearchForReservation(res, linkedRest)}
+                    onRetry={() => void runResearchForReservation(res, linkedRest)}
+                  />
                 )}
               </article>
             );
@@ -448,7 +420,14 @@ export function ReservationsPage() {
               className="u-input text-sm"
               placeholder="Street, district, or landmark"
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setAddress(next);
+                if (!countryTouched) {
+                  const inferred = inferCountryCodeFromAddress(next);
+                  if (inferred) setCountryCode(inferred);
+                }
+              }}
             />
           </div>
 
@@ -460,7 +439,7 @@ export function ReservationsPage() {
               <input
                 id="res-city"
                 className="u-input text-sm"
-                placeholder="Tokyo"
+                placeholder="San Jose"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
@@ -473,11 +452,14 @@ export function ReservationsPage() {
                 id="res-country"
                 className="u-input text-sm"
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
+                onChange={(e) => {
+                  setCountryTouched(true);
+                  setCountryCode(e.target.value);
+                }}
               >
+                <option value="US">United States (US)</option>
                 <option value="JP">Japan (JP)</option>
                 <option value="KR">South Korea (KR)</option>
-                <option value="US">United States (US)</option>
                 <option value="VN">Vietnam (VN)</option>
                 <option value="OTHER">Other</option>
               </select>
