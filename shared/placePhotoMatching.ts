@@ -1,6 +1,18 @@
 import { z } from 'zod';
 
 export const PLACE_PHOTO_MATCH_MIN_CONFIDENCE = 0.8;
+export const PLACE_PHOTO_STRICT_MIN_CONFIDENCE = 0.85;
+
+export const placePhotoCategorySchema = z.enum([
+  'single_dish',
+  'multi_dish_spread',
+  'interior_or_exterior',
+  'menu_or_sign',
+  'drink',
+  'other',
+]);
+
+export type PlacePhotoCategory = z.infer<typeof placePhotoCategorySchema>;
 
 export const matchPhotoDishSchema = z.object({
   id: z.string().min(1).max(120),
@@ -9,13 +21,15 @@ export const matchPhotoDishSchema = z.object({
   menuCategory: z.string().max(120).nullable().optional(),
   protein: z.string().max(80).nullable().optional(),
   cookingMethod: z.string().max(80).nullable().optional(),
+  translatedDescription: z.string().max(240).nullable().optional(),
+  confirmedIngredients: z.array(z.string().max(80)).max(8).optional(),
 });
 
 export type MatchPhotoDishInput = z.infer<typeof matchPhotoDishSchema>;
 
 export const matchPlacePhotosRequestSchema = z.object({
-  dishes: z.array(matchPhotoDishSchema).min(1).max(10),
-  photoNames: z.array(z.string().min(10).max(2200)).max(8).optional(),
+  dishes: z.array(matchPhotoDishSchema).min(1).max(30),
+  photoNames: z.array(z.string().min(10).max(2200)).max(10).optional(),
 });
 
 export const placePhotoMatchItemSchema = z.object({
@@ -23,6 +37,7 @@ export const placePhotoMatchItemSchema = z.object({
   photoIndex: z.number().int().min(0),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(180).default(''),
+  photoCategory: placePhotoCategorySchema.optional(),
 });
 
 export const placePhotoMatchOutputSchema = z.object({
@@ -39,12 +54,23 @@ export const placePhotoMatchJsonSchema = {
       type: 'array',
       items: {
         type: 'object',
-        required: ['dishId', 'photoIndex', 'confidence', 'reason'],
+        required: ['dishId', 'photoIndex', 'confidence', 'reason', 'photoCategory'],
         properties: {
           dishId: { type: 'string' },
           photoIndex: { type: 'integer' },
           confidence: { type: 'number' },
           reason: { type: 'string' },
+          photoCategory: {
+            type: 'string',
+            enum: [
+              'single_dish',
+              'multi_dish_spread',
+              'interior_or_exterior',
+              'menu_or_sign',
+              'drink',
+              'other',
+            ],
+          },
         },
       },
     },
@@ -70,7 +96,10 @@ export function selectValidatedPlacePhotoMatches(
         m.photoIndex >= 0 &&
         m.photoIndex < photoCount &&
         Number.isFinite(m.confidence) &&
-        m.confidence >= minConfidence,
+        m.confidence >= minConfidence &&
+        (m.photoCategory === undefined ||
+          m.photoCategory === 'single_dish' ||
+          m.photoCategory === 'drink'),
     )
     .sort((a, b) => b.confidence - a.confidence || a.photoIndex - b.photoIndex);
 

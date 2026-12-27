@@ -470,7 +470,7 @@ restaurantRoutes.get('/:id/photos', async (c) => {
   if (!allowed) return c.json({ error: 'Too many photo requests. Please wait a minute.' }, 429);
 
   try {
-    const photos = await getPlacePhotos(c.env, user.id, restaurant.googlePlaceId, 8);
+    const photos = await getPlacePhotos(c.env, user.id, restaurant.googlePlaceId, 10);
     return c.json({ photos, ephemeral: true });
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {

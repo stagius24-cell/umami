@@ -1,5 +1,5 @@
 // Umami Service Worker — Versioned App Shell Cache + Offline Navigation Fallback
-const CACHE_NAME = 'umami-shell-v3';
+const CACHE_NAME = 'umami-shell-v4';
 const APP_SHELL = [
   '/',
   '/index.html',

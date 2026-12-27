@@ -348,24 +348,22 @@ export const api = {
           menuCategory?: string | null;
           protein?: string | null;
           cookingMethod?: string | null;
+          translatedDescription?: string | null;
+          confirmedIngredients?: string[];
         }>;
         photoNames?: string[];
       },
     ) =>
       apiRequest<{
-        photos: Array<{
-          name: string;
-          widthPx: number | null;
-          heightPx: number | null;
-          authorAttributions: Array<{ displayName: string; uri: string | null }>;
-          proxyUrl: string;
-        }>;
+        photos: PlacePhotoMeta[];
         matches: Array<{
           dishId: string;
           photoName: string;
           confidence: number;
           reason: string;
         }>;
+        photosAnalyzed?: number;
+        totalBranchPhotos?: number;
         ephemeral: boolean;
         reason?: string;
       }>(`/api/restaurants/${restaurantId}/match-photos`, {

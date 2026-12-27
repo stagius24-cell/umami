@@ -88,7 +88,11 @@ interface AppContextValue {
   }) => void;
   loadMenuById: (menuId: string) => Promise<void>;
   deleteMenuById: (menuId: string) => Promise<void>;
-  linkRestaurantToActiveMenu: (restaurant: Restaurant, runResearch?: boolean) => Promise<void>;
+  linkRestaurantToActiveMenu: (
+    restaurant: Restaurant,
+    runResearch?: boolean,
+    opts?: { linkActiveMenu?: boolean },
+  ) => Promise<void>;
   runParallelResearch: (restaurant: Restaurant, dishNamesHint?: string[]) => Promise<void>;
   cancelActiveResearch: () => void;
   setRankingMode: (mode: RecommendationMode) => void;
@@ -416,7 +420,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const linkRestaurantToActiveMenu = useCallback(
-    async (restaurant: Restaurant, runResearch = false) => {
+    async (
+      restaurant: Restaurant,
+      runResearch = false,
+      opts?: { linkActiveMenu?: boolean },
+    ) => {
       const sameRestaurant = activeMenu?.restaurantId === restaurant.id;
       const unlinkedMenu = Boolean(activeMenu && !activeMenu.restaurantId);
       const switchingBranch = activeRestaurant?.id !== restaurant.id;
@@ -429,10 +437,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       let hints: string[] | undefined;
-      if (activeMenu && (sameRestaurant || (unlinkedMenu && !runResearch))) {
+      if (activeMenu && (opts?.linkActiveMenu || sameRestaurant || (unlinkedMenu && !runResearch))) {
         try {
           const updated = await api.menus.linkRestaurant(activeMenu.id, restaurant.id);
           setActiveMenu(updated.menu);
+          activeMenuRef.current = updated.menu;
           setActiveRestaurant(updated.restaurant ?? restaurant);
           hints = updated.menu.dishes.slice(0, 20).map((d) => d.originalName);
         } catch (err) {

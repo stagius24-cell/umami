@@ -21,7 +21,12 @@ import {
   X,
 } from 'lucide-react';
 import type { Dish, ExternalMapProvider, RankedDish, RecommendationMode } from '@shared/types/domain';
-import { buildDirectionLinks, detectLanguageFromScript } from '@shared/data/mapLinks';
+import {
+  buildDirectionLinks,
+  detectLanguageFromScript,
+  inferCityFromAddress,
+  inferCountryCodeFromAddress,
+} from '@shared/data/mapLinks';
 import { formatCurrency } from '@shared/data/currency';
 import { api, ApiError, type DiscoveryPlace } from '@/lib/api';
 import {
@@ -114,6 +119,7 @@ export function ScanPage() {
   const [dismissedAuto, setDismissedAuto] = useState<Record<string, boolean>>({});
   const [matchingPhotos, setMatchingPhotos] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
+  const [showGenericExamples, setShowGenericExamples] = useState(false);
   const [menuHint, setMenuHint] = useState<{ id: string; name: string } | null>(null);
   const photoRequest = useRef(0);
   const photoScope = activeMenu?.id + ':' + activeRestaurant?.googlePlaceId;
@@ -123,6 +129,7 @@ export function ScanPage() {
     setDismissedAuto({});
     setMatchingPhotos(false);
     setMatchError(null);
+    setShowGenericExamples(false);
     setPhotoDish(null);
     setPlacePhotos([]);
     setPhotosError(null);
@@ -130,6 +137,16 @@ export function ScanPage() {
     setShowPhotos(false);
     return () => { photoRequest.current++; };
   }, [photoScope]);
+
+  useEffect(() => {
+    if (
+      activePlacePhotos.length > 0 &&
+      activeRestaurant &&
+      activeResearch?.restaurantId === activeRestaurant.id
+    ) {
+      setPlacePhotos((prev) => (prev.length > 0 ? prev : activePlacePhotos));
+    }
+  }, [activePlacePhotos, activeResearch?.restaurantId, activeRestaurant]);
 
   // Modals
   const [waiterDish, setWaiterDish] = useState<Dish | null>(null);
@@ -209,14 +226,22 @@ export function ScanPage() {
     const seen = new Set<string>();
     const candidateDishes: Dish[] = [];
     for (const item of recommendation?.topRecommendations ?? []) {
+      if (candidateDishes.length >= 30) break;
       if (!seen.has(item.dish.id)) {
         seen.add(item.dish.id);
         candidateDishes.push(item.dish);
       }
     }
     for (const item of recommendation?.rankedDishes ?? []) {
-      if (candidateDishes.length >= 10) break;
+      if (candidateDishes.length >= 30) break;
       if (item.restrictionStatus === 'blocked' || seen.has(item.dish.id)) continue;
+      seen.add(item.dish.id);
+      candidateDishes.push(item.dish);
+    }
+    // Include blocked dishes too so Vision sees the full menu and doesn't mis-assign their photo elsewhere.
+    for (const item of recommendation?.rankedDishes ?? []) {
+      if (candidateDishes.length >= 30) break;
+      if (seen.has(item.dish.id)) continue;
       seen.add(item.dish.id);
       candidateDishes.push(item.dish);
     }
@@ -227,15 +252,17 @@ export function ScanPage() {
     setMatchError(null);
     try {
       const res = await api.restaurants.matchPhotos(activeRestaurant.id, {
-        dishes: candidateDishes.slice(0, 10).map((d) => ({
+        dishes: candidateDishes.slice(0, 30).map((d) => ({
           id: d.id,
           originalName: d.originalName,
           translatedName: d.translatedName,
           menuCategory: d.menuCategory,
           protein: d.protein,
           cookingMethod: d.cookingMethod,
+          translatedDescription: d.translatedDescription?.slice(0, 240) ?? null,
+          confirmedIngredients: d.confirmedIngredients.slice(0, 8),
         })),
-        photoNames: placePhotos.length > 0 ? placePhotos.slice(0, 6).map((p) => p.name) : undefined,
+        photoNames: placePhotos.length > 0 ? placePhotos.slice(0, 10).map((p) => p.name) : undefined,
       });
       if (request !== photoRequest.current) return;
       if (res.photos.length > 0) setPlacePhotos(res.photos);
@@ -247,11 +274,18 @@ export function ScanPage() {
       }
       setAutoMatched(nextMatches);
       setDismissedAuto(nextDismissed);
-      showToast(
-        res.matches.length > 0
-          ? `${t.scan.matchedPhotosToast} ${res.matches.length}`
-          : t.scan.noMatchedPhotosToast,
-      );
+      const analyzedCount = res.photosAnalyzed ?? 0;
+      if (res.matches.length > 0) {
+        showToast(
+          `Matched ${res.matches.length} of ${analyzedCount || res.matches.length} restaurant photos to dishes.`,
+        );
+      } else if (analyzedCount > 0) {
+        showToast(
+          `Checked ${analyzedCount} Google Maps photos — none clearly showed a single menu dish.`,
+        );
+      } else {
+        showToast('No Google Maps photos were available for this branch.');
+      }
     } catch (err) {
       if (request !== photoRequest.current) return;
       setMatchError(err instanceof Error ? err.message : 'Could not match branch photos to dishes.');
@@ -478,7 +512,7 @@ export function ScanPage() {
         verifiedBranch: true,
       });
       await refreshRestaurants();
-      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch, { linkActiveMenu: true });
       setBranchModalOpen(false);
       showToast(`Confirmed from storefront: ${restaurant.name}`);
     } catch (err) {
@@ -492,8 +526,9 @@ export function ScanPage() {
         googlePlaceId: place.googlePlaceId,
         externalMapProvider: 'google_maps',
         name: place.name,
+        city: inferCityFromAddress(place.formattedAddress),
         formattedAddress: place.formattedAddress,
-        countryCode: place.countryCode,
+        countryCode: place.countryCode ?? inferCountryCodeFromAddress(place.formattedAddress),
         primaryCuisine: place.primaryCuisine,
         priceLevel: place.priceLevel,
         googleMapsUri: place.googleMapsUri,
@@ -501,7 +536,7 @@ export function ScanPage() {
         verifiedBranch: true,
       });
       await refreshRestaurants();
-      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch, { linkActiveMenu: true });
       setBranchModalOpen(false);
       showToast(`Confirmed branch: ${restaurant.name}`);
     } catch (err) {
@@ -526,7 +561,7 @@ export function ScanPage() {
         verifiedBranch: true,
       });
       await refreshRestaurants();
-      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch);
+      await linkRestaurantToActiveMenu(restaurant, settings.enableRestaurantResearch, { linkActiveMenu: true });
       setBranchModalOpen(false);
       showToast(`Linked branch: ${restaurant.name}`);
     } catch (err) {
@@ -568,16 +603,18 @@ export function ScanPage() {
   const diaryPhoto = (dish: Dish) => diaryPhotoByDish.get(dish.id) ??
     diaryPhotoByDish.get(`name:${dish.originalName.trim().toLowerCase()}`) ??
     diaryPhotoByDish.get(`name:${dish.translatedName.trim().toLowerCase()}`);
-  const lookupDishes = (recommendation?.rankedDishes ?? [])
-    .filter(({ dish }) => dish.menuScanId === activeMenu?.id && !diaryPhoto(dish) &&
-      !menuPhotos.has(dish.id) && !branchMatch(dish) &&
-      !(autoMatched[dish.id] && !dismissedAuto[dish.id]))
-    .slice(0, 12)
-    .map(({ dish }) => dish);
-  const online = useDishPhotos(lookupDishes, searchPhotos ? activeMenu?.id : undefined);
-
   const canPick = activeRestaurant?.verifiedBranch && activeRestaurant.googlePlaceId &&
     activeMenu?.restaurantId === activeRestaurant.id && !activeMenu.isDevFixture;
+  const allowGenericExamples = searchPhotos && (!canPick || showGenericExamples);
+  const lookupDishes = allowGenericExamples
+    ? (recommendation?.rankedDishes ?? [])
+        .filter(({ dish }) => dish.menuScanId === activeMenu?.id && !diaryPhoto(dish) &&
+          !menuPhotos.has(dish.id) && !branchMatch(dish) &&
+          !(autoMatched[dish.id] && !dismissedAuto[dish.id]))
+        .slice(0, 12)
+        .map(({ dish }) => dish)
+    : [];
+  const online = useDishPhotos(lookupDishes, allowGenericExamples ? activeMenu?.id : undefined);
   const credit = (photo: typeof placePhotos[number], labelText = 'Google Maps') => (
     <figcaption className="text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">
       {labelText}
@@ -612,8 +649,8 @@ export function ScanPage() {
     const branch = branchMatch(item.dish);
     const restaurantPhoto = branch && !online.failed.has(branch.src) ? branch : null;
     const menuPhoto = selected || restaurantPhoto ? undefined : menuPhotos.get(item.dish.id);
-    const web = searchPhotos ? online.get(item.dish) : null;
-    const candidate = restaurantPhoto ?? (web && !online.failed.has(web.src) ? web : dishPhoto(item.dish.originalName));
+    const web = allowGenericExamples ? online.get(item.dish) : null;
+    const candidate = restaurantPhoto ?? (allowGenericExamples ? (web && !online.failed.has(web.src) ? web : dishPhoto(item.dish.originalName)) : null);
     const example = selected || userPhotoMealId || menuPhoto || !candidate || online.failed.has(candidate.src) ? null : candidate;
     const label = restaurantPhoto ? t.scan.restaurantPhoto : t.scan.examplePhoto;
 
@@ -623,6 +660,8 @@ export function ScanPage() {
         src: selected.proxyUrl,
         alt: item.dish.translatedName,
         label: isAutoSelected ? t.scan.autoMatchedPhoto : 'Google Maps',
+        badge: t.scan.restaurantPhotoBadge,
+        badgeTone: 'restaurant',
         extraCredits: selected.authorAttributions,
       });
     }
@@ -631,6 +670,8 @@ export function ScanPage() {
         src: `/api/diary/photo/${userPhotoMealId}`,
         alt: item.dish.translatedName,
         label: t.scan.yourPhoto,
+        badge: t.scan.yourPhoto,
+        badgeTone: 'user',
       });
     }
     if (menuPhoto && !userPhotoMealId) {
@@ -638,6 +679,8 @@ export function ScanPage() {
         src: menuPhoto,
         alt: item.dish.translatedName,
         label: t.scan.menuPhoto,
+        badge: t.scan.menuPhoto,
+        badgeTone: 'menu',
       });
     }
     if (example) {
@@ -645,6 +688,8 @@ export function ScanPage() {
         src: example.src,
         alt: `${label} · ${item.dish.translatedName}`,
         label,
+        badge: restaurantPhoto ? t.scan.restaurantPhotoBadge : t.scan.examplePhotoBadge,
+        badgeTone: restaurantPhoto ? 'restaurant' : 'example',
         referrerPolicy: 'no-referrer',
         onError: () => online.onFailure(example.src),
         author: example.author,
@@ -1200,6 +1245,17 @@ export function ScanPage() {
                     <span>{matchingPhotos ? t.scan.matchingPhotos : t.scan.matchDishPhotos}</span>
                   </button>
                 )}
+                {canPick && settings.enableRestaurantResearch && (
+                  <button
+                    type="button"
+                    aria-pressed={showGenericExamples}
+                    onClick={() => setShowGenericExamples((v) => !v)}
+                    className="u-btn-secondary text-xs"
+                    data-active={showGenericExamples}
+                  >
+                    <span>{showGenericExamples ? 'Hide examples' : 'Show examples'}</span>
+                  </button>
+                )}
                 {buildDirectionLinks(activeRestaurant).map((link) => (
                   <a
                     key={link.provider}
@@ -1612,6 +1668,9 @@ export function ScanPage() {
         {photoDish && activeRestaurant && (
           <div className="space-y-3 text-sm">
             <p>{t.scan.pickPhoto}</p>
+            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Google Places provides up to 10 photos per restaurant. Tap a photo to assign it, or open Google Images below for more diner photos.
+            </p>
             {settings.enableRestaurantResearch && (
               <button
                 type="button"

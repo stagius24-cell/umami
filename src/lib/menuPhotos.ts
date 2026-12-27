@@ -19,13 +19,16 @@ export async function cropMenuPhotos(pages: CompressedImage[], dishes: Dish[]) {
         const [top, left, bottom, right] = imageRegion;
         const width = (right - left) * image.naturalWidth / 1000;
         const height = (bottom - top) * image.naturalHeight / 1000;
-        if (Math.min(width, height) < 8) continue;
-        const scale = Math.min(1, 192 / Math.max(width, height));
+        if (width < 64 || height < 48) continue;
+        const ratio = width / height;
+        if (ratio < 0.35 || ratio > 2.8) continue;
+        if (right - left > 850 && bottom - top > 850) continue;
+        const scale = Math.min(1, 512 / Math.max(width, height));
         canvas.width = Math.max(1, Math.round(width * scale));
         canvas.height = Math.max(1, Math.round(height * scale));
         ctx.drawImage(image, left * image.naturalWidth / 1000, top * image.naturalHeight / 1000,
           width, height, 0, 0, canvas.width, canvas.height);
-        const thumbnail = canvas.toDataURL('image/jpeg', 0.82);
+        const thumbnail = canvas.toDataURL('image/jpeg', 0.85);
         if (thumbnail !== 'data:,') photos.set(id, thumbnail);
       }
     } catch {

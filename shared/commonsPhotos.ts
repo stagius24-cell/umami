@@ -24,9 +24,10 @@ export function readPhoto(raw: unknown) {
   const meta = info.extmetadata;
   const field = (key: string) => String(meta[key]?.value ?? '');
   const title = parsed.data.title.replace(/^File:/, '');
+  const filterText = [title, field('Categories'), field('ImageDescription'), field('Credit')].join(' ').replace(/[_-]+/g, ' ');
   if (!/\.jpe?g$/i.test(title) || field('Restrictions') ||
-      /generated|midjourney|stable diffusion|illustration|rendering|synthetic|dall.e|\bAI\b/i.test(
-        [title, field('Categories'), field('ImageDescription'), field('Credit')].join(' '))) return null;
+      /generated|midjourney|stable diffusion|illustration|rendering|synthetic|dall.e|\bAI\b|\b(menu|sign|signage|storefront|exterior|interior|building|street|facade|shop|logo|packaging|packet|bottle|supermarket|grocery|poster|banner|flag|map|statue|museum|uncooked|ingredients)\b/i.test(
+        filterText)) return null;
   const src = info.thumburl.split('?')[0];
   if (!/^https:\/\/(thumb|upload)\.wikimedia\.org\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/[^/?#]+\/\d+px-[^/?#]+\.jpe?g$/i.test(src)) return null;
   const link = field('LicenseUrl');
@@ -69,7 +70,7 @@ const COMMONS_ALIASES: Array<[RegExp, string]> = [
   [/bibimbap|비빔밥/i, 'bibimbap'],
   [/bulgogi|불고기/i, 'bulgogi'],
   [/galbi\s*tang|갈비탕/i, 'galbitang'],
-  [/galbi|갈비/i, 'galbi'],
+  [/^(?!.*(?:tang|탕|mandu|만두|jjim|찜)).*(?:galbi|갈비)/i, 'galbi'],
   [/samgyeopsal|삼겹살/i, 'samgyeopsal'],
   [/mul\s*naengmyeon|mol\s*naengmyeon|물냉면/i, 'mul naengmyeon'],
   [/naengmyeon|냉면/i, 'naengmyeon'],
@@ -77,7 +78,8 @@ const COMMONS_ALIASES: Array<[RegExp, string]> = [
   [/seolleongtang|설렁탕/i, 'seolleongtang'],
   [/yukgaejang|육개장/i, 'yukgaejang'],
   [/tteokbokki|떡볶이/i, 'tteokbokki'],
-  [/pajeon|김치전|모듬전|파전/i, 'pajeon'],
+  [/kimchi\s*jeon|김치전/i, 'kimchi jeon'],
+  [/pajeon|모듬전|파전/i, 'pajeon'],
   [/kalguksu|칼국수/i, 'kalguksu'],
   [/tonkatsu|donkatsu|돈까스|돈가스/i, 'tonkatsu'],
   [/ramen|ラーメン/i, 'ramen'],
@@ -88,6 +90,15 @@ const COMMONS_ALIASES: Array<[RegExp, string]> = [
   [/tempura|天ぷら/i, 'tempura'],
 ];
 
+function matchesPartialTerm(fileName: string, term: string): boolean {
+  if (term.length < 4 || fileName.length > term.length + 24) return false;
+  if (/^[a-z0-9 ]+$/i.test(term)) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(fileName);
+  }
+  return fileName.includes(term);
+}
+
 export async function findExample(original: string, translated: string, browserSignal?: AbortSignal) {
   const candidates = new Set<string>();
   const origTerm = photoTerm(original);
@@ -96,13 +107,16 @@ export async function findExample(original: string, translated: string, browserS
   if (transTerm) candidates.add(transTerm);
   const combined = `${original} ${translated}`;
   for (const [pattern, alias] of COMMONS_ALIASES) {
-    if (pattern.test(combined)) candidates.add(alias);
+    if (pattern.test(combined)) {
+      candidates.add(alias);
+      break;
+    }
   }
   for (const name of candidates) {
     const results = await commonsSearch([name], browserSignal);
     const exact = results.find((p) => p.name === name);
     if (exact) return exact.photo;
-    const partial = results.find((p) => p.name.includes(name));
+    const partial = results.find((p) => matchesPartialTerm(p.name, name));
     if (partial) return partial.photo;
   }
   return null;

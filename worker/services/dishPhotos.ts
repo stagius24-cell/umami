@@ -90,10 +90,12 @@ export async function matchBranchPlacesPhotos(
 ): Promise<{
   photos: PlacePhotoMeta[];
   matches: BranchPlacePhotoMatch[];
+  photosAnalyzed: number;
+  totalBranchPhotos: number;
   reason?: 'no_google_place_id';
 }> {
   if (!restaurant.googlePlaceId) {
-    return { photos: [], matches: [], reason: 'no_google_place_id' };
+    return { photos: [], matches: [], photosAnalyzed: 0, totalBranchPhotos: 0, reason: 'no_google_place_id' };
   }
   if (!env.GEMINI_API_KEY || env.GEMINI_API_KEY.trim().length < 8) {
     throw new ProviderNotConfiguredError(
@@ -113,23 +115,23 @@ export async function matchBranchPlacesPhotos(
     const validNames = existingPhotoNames.filter((name) =>
       isValidPlacePhotoForPlace(name, restaurant.googlePlaceId!),
     );
-    candidateNames = Array.from(new Set(validNames)).slice(0, 6);
+    candidateNames = Array.from(new Set(validNames)).slice(0, 10);
   } else {
-    photos = await getPlacePhotos(env, userId, restaurant.googlePlaceId, 8);
-    candidateNames = photos.slice(0, 6).map((p) => p.name);
+    photos = await getPlacePhotos(env, userId, restaurant.googlePlaceId, 10);
+    candidateNames = photos.slice(0, 10).map((p) => p.name);
   }
 
   if (candidateNames.length === 0) {
-    return { photos, matches: [] };
+    return { photos, matches: [], photosAnalyzed: 0, totalBranchPhotos: 0 };
   }
 
   const loaded: Array<{ photoName: string; base64: string; mimeType: 'image/jpeg' | 'image/png' | 'image/webp' }> = [];
-  // Fetch in small batches of 3 to stay well within Worker subrequest/memory budgets.
-  for (let i = 0; i < candidateNames.length; i += 3) {
-    const slice = candidateNames.slice(i, i + 3);
+  // Fetch in batches of 5 at 640px for sharper Vision inspection without extra Places photo cost.
+  for (let i = 0; i < candidateNames.length; i += 5) {
+    const slice = candidateNames.slice(i, i + 5);
     const settled = await Promise.allSettled(
       slice.map(async (photoName) => {
-        const media = await fetchPlacePhotoMedia(env, userId, photoName, 400);
+        const media = await fetchPlacePhotoMedia(env, userId, photoName, 640);
         const mimeType = normalizePhotoMime(media.contentType);
         if (!mimeType) return null;
         const response = new Response(media.body);
@@ -150,7 +152,7 @@ export async function matchBranchPlacesPhotos(
   }
 
   if (loaded.length === 0) {
-    return { photos, matches: [] };
+    return { photos, matches: [], photosAnalyzed: 0, totalBranchPhotos: candidateNames.length };
   }
 
   const rawMatches = await matchPlacePhotosToDishes(
@@ -173,5 +175,10 @@ export async function matchBranchPlacesPhotos(
     })
     .filter((item): item is BranchPlacePhotoMatch => item !== null);
 
-  return { photos, matches };
+  return {
+    photos,
+    matches,
+    photosAnalyzed: loaded.length,
+    totalBranchPhotos: candidateNames.length,
+  };
 }

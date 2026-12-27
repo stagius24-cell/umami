@@ -165,7 +165,7 @@ function mapRawPlace(p: RawPlace): PlaceCandidate {
     goodForGroups: typeof p.goodForGroups === 'boolean' ? p.goodForGroups : null,
     servesVegetarianFood: typeof p.servesVegetarianFood === 'boolean' ? p.servesVegetarianFood : null,
     editorialSummary: p.editorialSummary?.text ?? null,
-    photos: p.photos ? mapRawPlacePhotos(p.photos, 8) : undefined,
+    photos: p.photos ? mapRawPlacePhotos(p.photos, 10) : undefined,
     reviewSample: (p.reviews ?? [])
       .map((rev) => ({
         authorName: rev.authorAttribution?.displayName,
@@ -625,7 +625,7 @@ export async function getPlacePhotos(
   env: WorkerEnv,
   userId: string,
   googlePlaceId: string,
-  maxPhotos = 8,
+  maxPhotos = 10,
 ): Promise<PlacePhotoMeta[]> {
   const apiKey = requirePlacesKey(env);
   const estCost = estimatePlacesCostUsd('details_atmosphere');

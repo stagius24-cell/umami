@@ -6,6 +6,8 @@ export interface CarouselPhotoItem {
   src: string;
   alt: string;
   label: string;
+  badge?: string;
+  badgeTone?: 'restaurant' | 'user' | 'menu' | 'example';
   referrerPolicy?: 'no-referrer';
   onError?: () => void;
   author?: string;
@@ -151,6 +153,22 @@ export function DishPhotoCarousel({
             </button>
           ))}
         </div>
+
+        {/* Origin badge: clearly distinguish real restaurant photos from generic examples */}
+        {current.badge && (
+          <span
+            className="pointer-events-none absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold backdrop-blur-xs"
+            style={
+              current.badgeTone === 'restaurant'
+                ? { backgroundColor: 'var(--primary)', color: 'var(--primary-ink)' }
+                : current.badgeTone === 'example'
+                  ? { backgroundColor: 'rgba(0, 0, 0, 0.55)', color: '#fff' }
+                  : { backgroundColor: 'rgba(0, 0, 0, 0.68)', color: '#fff' }
+            }
+          >
+            {current.badge}
+          </span>
+        )}
 
         {/* Credits link inside the photo (replaces Example photo badge) */}
         {hasAnyCredit && (

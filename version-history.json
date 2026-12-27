@@ -1,5 +1,10 @@
 [
   {
+    "sha": "0a0fa991fa7254956e1d3073fa5b104dc3d74033",
+    "date": "2026-12-27",
+    "summary": "Fix restaurant research reliability, cost, and personalized dish picks"
+  },
+  {
     "sha": "311472a426589464774458368c39f93447b81385",
     "date": "2026-12-26",
     "summary": "Fix hardcoded JP/Tabelog search hints in Gemini restaurant research"
@@ -43,10 +48,5 @@
     "sha": "ddd9d78b20b387a1958daec2915e57d6f5db5ec4",
     "date": "2026-12-25",
     "summary": "Keep specialized dish descriptions for all Top picks and detect romanized Korean menus"
-  },
-  {
-    "sha": "6e7b7b307bae405898e65ac1045a2b3111559dcb",
-    "date": "2026-12-25",
-    "summary": "Keep Workers AI menu prompt concise and retry once on prose output"
   }
 ]
